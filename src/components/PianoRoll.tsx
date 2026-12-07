@@ -37,7 +37,7 @@ export function PianoRoll() {
             const name = NAMES[pitch % 12];
             return { pitch, label: name === 'C' ? `C${Math.floor(pitch / 12) - 1}` : '', black: name.includes('#') };
           }),
-    [isDrums, track?.instrument],
+    [isDrums, track?.instrument, T],
   );
   const rowOf = useMemo(() => new Map(rows.map((r, i) => [r.pitch, i])), [rows]);
 

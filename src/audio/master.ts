@@ -1,6 +1,7 @@
 // Cadeia de master: EQ → compressor de "cola" → saturação → limitador de pico real (+ medidores).
 // Ao vivo o limitador e os medidores rodam num AudioWorklet; na exportação o limitador roda depois da
 // renderização (ver export.ts), para poder acertar o alvo de loudness.
+import { tlAll } from '../i18n/catalog';
 import { driveCurve } from './fxutil';
 import { MultibandComp, StereoImager } from './multiband';
 import workletUrl from './dsp/master.worklet.ts?worker&url';
@@ -50,6 +51,7 @@ export const EXPORT_TARGETS: { id: MasterSettings['exportTarget']; label: string
   { id: 'apple', label: 'Apple Music (-16 LUFS)', lufs: -16 },
   { id: 'loud', label: 'Alto: CD, pista (-9 LUFS)', lufs: -9 },
 ];
+tlAll(EXPORT_TARGETS, (t) => `exportTarget.${t.id}`, ['label']);
 
 type Preset = Omit<MasterSettings, 'exportTarget' | 'exportBits' | 'exportFormat'>;
 
@@ -418,6 +420,7 @@ export const MASTER_PRESETS: { id: string; name: string; desc: string; s: Preset
     },
   },
 ];
+tlAll(MASTER_PRESETS, (p) => `masterPreset.${p.id}`, ['name', 'desc']);
 
 /** Presets agrupados por gênero (para o seletor do painel do master). */
 export const MASTER_GROUPS: { group: string; ids: string[] }[] = [
@@ -429,6 +432,7 @@ export const MASTER_GROUPS: { group: string; ids: string[] }[] = [
   { group: 'Eletrônicos', ids: ['house', 'dnb', 'synthwave'] },
   { group: 'Acústicos e outros', ids: ['jazz', 'orchestral', 'country', 'ambient', 'podcast'] },
 ];
+tlAll(MASTER_GROUPS, (g) => `masterGroup.${g.ids[0]}`, ['group']);
 
 const db = (v: number) => 10 ** (v / 20);
 

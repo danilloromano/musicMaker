@@ -2,8 +2,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { engine } from '../audio/engine';
 import {
-  BAND_COLORS, BAND_NAMES, BAND_TYPES, COMP_PRESETS, DEFAULT_COMP, EQ_F_MAX, EQ_F_MIN, EQ_GAIN_MAX,
-  compOf, defaultEq, eqOf, eqResponse,
+  BAND_COLORS, BAND_TYPES, COMP_PRESETS, DEFAULT_COMP, EQ_F_MAX, EQ_F_MIN, EQ_GAIN_MAX,
+  bandName, compOf, defaultEq, eqOf, eqResponse,
 } from '../audio/trackfx';
 import { useStore } from '../store';
 import { Arp, Sidechain, Track, TrackComp, TrackEq } from '../types';
@@ -166,7 +166,7 @@ export function EqEditor({ track: t }: { track: Track }) {
                 style={{ left: `${x * 100}%`, top: `${y * 100}%`, '--c': color(h) } as React.CSSProperties}
                 onPointerDown={drag(h)}
                 onDoubleClick={() => toggle(h)}
-                title={h === 'hp' ? T.fx.highpass : h === 'lp' ? T.fx.lowpass : BAND_NAMES[h]}
+                title={h === 'hp' ? T.fx.highpass : h === 'lp' ? T.fx.lowpass : bandName(h)}
               >
                 {label(h)}
               </div>
@@ -196,7 +196,7 @@ function BandControls({ h, eq, trackId, selected, color, onSelect, onToggle }: {
   const band = typeof h === 'number' ? eq.bands[h] : null;
   const on = h === 'hp' ? eq.hp.on : h === 'lp' ? eq.lp.on : band!.on;
   const T = useT();
-  const name = h === 'hp' ? T.fx.highpass : h === 'lp' ? T.fx.lowpass : BAND_NAMES[h];
+  const name = h === 'hp' ? T.fx.highpass : h === 'lp' ? T.fx.lowpass : bandName(h);
   const setBand = (patch: Partial<TrackEq['bands'][number]>) =>
     setEq(trackId, (q) => {
       const bands = q.bands.slice();

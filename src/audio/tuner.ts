@@ -142,12 +142,24 @@ export const TUNINGS: Tuning[] = [
   { id: 'ukulele', name: 'Ukulele (G C E A)', group: 'Outros', strings: [67, 60, 64, 69] },
 ];
 
+// Textos traduzíveis (ver i18n/catalog.ts). O grupo fica em português nos dados (serve para agrupar e para
+// saber se é baixo); `tuningGroupName` dá o nome na tela.
+tlAll(TUNINGS, (t) => `tuning.${t.id}`, ['name']);
+for (const g of new Set(TUNINGS.map((t) => t.group))) catalogRegistry.set(`tuningGroup.${g}`, g);
+/** Nome de um grupo de afinações no idioma atual. */
+export const tuningGroupName = (g: string) => translate(`tuningGroup.${g}`, g);
+NOTE_NAMES.forEach((n, i) => catalogRegistry.set(`note.${i}`, n));
+NOTE_NAMES_FLAT.forEach((n, i) => catalogRegistry.set(`noteFlat.${i}`, n));
+/** Nome da nota (Dó, Ré… / C, D…) no idioma atual, com sustenido ou bemol. */
+export const noteName = (pc: number, flats = false) =>
+  flats ? translate(`noteFlat.${pc}`, NOTE_NAMES_FLAT[pc]) : translate(`note.${pc}`, NOTE_NAMES[pc]);
+
 export const tuningOf = (id: string | null | undefined) => TUNINGS.find((t) => t.id === id) ?? TUNINGS[0];
 
 /** Nome (letra e por extenso) de uma nota MIDI na grafia da afinação. */
 export function stringName(midi: number, flats = false) {
   const pc = ((midi % 12) + 12) % 12;
-  return { letter: (flats ? NOTE_LETTERS_FLAT : NOTE_LETTERS)[pc], name: (flats ? NOTE_NAMES_FLAT : NOTE_NAMES)[pc] };
+  return { letter: (flats ? NOTE_LETTERS_FLAT : NOTE_LETTERS)[pc], name: noteName(pc, flats) };
 }
 
 /**
@@ -159,4 +171,5 @@ export function readString(hz: number, t: Tuning, ref = 440): { index: number; c
   let index = 0;
   for (let i = 1; i < t.strings.length; i++) if (Math.abs(m - t.strings[i]) < Math.abs(m - t.strings[index])) index = i;
   return { index, cents: (m - t.strings[index]) * 100 };
-}
+}import { catalogRegistry, tlAll, translate } from '../i18n/catalog';
+

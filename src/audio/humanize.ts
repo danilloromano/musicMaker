@@ -1,5 +1,6 @@
 // Humanizar: tira o "jeito de máquina" das notas com pequenas variações de tempo, força e duração, do jeito
 // que um músico de verdade varia (não um sorteio uniforme qualquer).
+import { tlAll } from '../i18n/catalog';
 import { Note } from '../types';
 
 export const HUMANIZE_LEVELS = [
@@ -7,6 +8,7 @@ export const HUMANIZE_LEVELS = [
   { id: 'medio', name: 'Médio', ms: 10, vel: 9, dur: 0.06, accent: 1 },
   { id: 'forte', name: 'Forte', ms: 18, vel: 14, dur: 0.1, accent: 1.5 },
 ] as const;
+tlAll(HUMANIZE_LEVELS, (l) => `humanize.${l.id}`, ['name']);
 export type HumanizeLevel = (typeof HUMANIZE_LEVELS)[number]['id'];
 
 /** Normal com média 0 e desvio 1, cortada em ±2,5 (nada de nota "perdida" muito longe). */

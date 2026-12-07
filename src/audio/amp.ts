@@ -4,11 +4,13 @@ import { AmpRig, MusicKey, PedalState } from '../types';
 import { workletsReady } from './master';
 import { Curve, GateCurve, curveFn, gateCurveFn, sampleCurve } from './rt/curves';
 import {
-  COMP_REF, EQ_BANDS, HARMONY_DEF, HARMONY_STEPS, KEY_NAMES, REVERB_TYPES, ROTORS, ReverbType, ENSEMBLE, compSettings, delayDiv, ensembleSettings, envFilterSettings, delaySeconds,
+  COMP_REF, EQ_BANDS, HARMONY_DEF, HARMONY_STEPS, KEY_NAMES, REVERB_TYPES, ROTORS, ReverbType, ENSEMBLE, compSettings, DELAY_DIVS, delayDiv, ensembleSettings, envFilterSettings, delaySeconds,
   expMap, freeDelay, harmonyKey, harmonyStep, lfoHarmonics, pitchRatio, pitchSemis, reverbStep, reverbType, rotarySpeed, tremCurveFn, wahFreq,
 } from './rt/pedalMath';
 export { pitchSemis };
 import { AMPS, AmpModel, ToneStackParts, gainPot, magnitude, outGain, powerDrive, powerTube, toneStackZ, triode } from './ampCircuits';
+import { catalogRegistry, tl, tlAll, translate } from '../i18n/catalog';
+import { tr } from '../i18n';
 
 // ---------- Definições ----------
 
@@ -41,7 +43,7 @@ export interface PedalModel {
   params: PedalDef['params'];
 }
 
-const fmtSemis = (s: number) => (s === 12 ? '+8ª' : s === -12 ? '-8ª' : `${s > 0 ? '+' : ''}${s} st`);
+const fmtSemis = (s: number) => (s === 12 ? translate('fmt.octUp', '+8ª') : s === -12 ? translate('fmt.octDown', '-8ª') : `${s > 0 ? '+' : ''}${s} st`);
 
 function delayTimeLabel(v: number, all: number[]) {
   if ((all[7] ?? 0) >= 0.5) return delayDiv(v).name;
@@ -53,8 +55,8 @@ function group(id: string, name: string, models: PedalModel[]): PedalDef {
   return { id, name, color: models[0].color, post: false, params: models[0].params, models };
 }
 
-const fmtHz = (f: number) => (f >= 1000 ? `${(f / 1000).toString().replace('.', ',')}k` : `${f}`);
-const fmtDb = (db: number) => `${db > 0.05 ? '+' : ''}${db.toFixed(1).replace('.', ',')} dB`;
+const fmtHz = (f: number) => (f >= 1000 ? `${tr().num(f / 1000, f % 1000 ? 1 : 0)}k` : `${f}`);
+const fmtDb = (db: number) => `${db > 0.05 ? '+' : ''}${tr().num(db, 1)} dB`;
 
 /** Valores padrão de um pedal: botões e, se houver, a chave. */
 /** Modelo atual de um pedal com modelos (o 1º se nada foi escolhido); undefined nos pedais comuns. */
@@ -82,7 +84,7 @@ export const PEDALS: PedalDef[] = [
   { id: 'harmony', name: 'Harmonizer', color: '#4fc3a1', post: false,
     desc: 'Segunda voz no intervalo escolhido, dentro da escala do tom (terça maior ou menor conforme a nota). Uma nota por vez · Tom da música: segue o tom escolhido na barra de cima (sem tom escolhido, usa o botão Tom e a chave Maior/Menor) · Manual: usa sempre o botão Tom e a chave',
     params: [
-      { label: 'Tom', def: 0, fmt: (v) => KEY_NAMES[harmonyKey(v)] },
+      { label: 'Tom', def: 0, fmt: (v) => translate(`harmonyKey.${harmonyKey(v)}`, KEY_NAMES[harmonyKey(v)]) },
       { label: 'Intervalo', def: HARMONY_DEF, fmt: (v) => HARMONY_STEPS[harmonyStep(v)].name },
       { label: 'Voz', def: 0.6 },
     ],
@@ -188,7 +190,7 @@ export const PEDALS: PedalDef[] = [
       { label: 'Drive', def: 0.2 },
       { label: 'Balanço', def: 0.5 },
       { label: 'Mix', def: 1 },
-      { label: 'Velocidade', def: 0.5, fmt: (v) => `${rotarySpeed(v).toFixed(1).replace('.', ',')}×` },
+      { label: 'Velocidade', def: 0.5, fmt: (v) => `${tr().num(rotarySpeed(v), 1)}×` },
     ],
     toggles: [{ labels: ['Lento', 'Rápido'], titles: ['Lento (coral): giro calmo, ondulação larga', 'Rápido (tremolo): giro rápido, o som "gira" pela sala'], def: 0 }] },
   { id: 'tremolo', name: 'Tremolo', color: '#ff5fa2', post: true,
@@ -221,6 +223,22 @@ export const PEDALS: PedalDef[] = [
     ] },
 ];
 
+// Textos traduzíveis (ver i18n/catalog.ts): nome, descrição, botões e chaves de cada pedal e de cada circuito.
+for (const d of PEDALS) {
+  tl(d, `pedal.${d.id}`, ['name', 'desc']);
+  d.params.forEach((p, i) => tl(p, `pedal.${d.id}.p${i}`, ['label', 'short']));
+  d.toggles?.forEach((t, i) => tl(t, `pedal.${d.id}.t${i}`, ['labels', 'titles']));
+  for (const m of d.models ?? []) {
+    tl(m, `pedal.${m.id}`, ['name', 'desc']);
+    m.params.forEach((p, i) => tl(p, `pedal.${m.id}.p${i}`, ['label', 'short']));
+  }
+}
+tlAll(HARMONY_STEPS, (x) => `harmony.${x.deg}`, ['name']);
+tlAll(REVERB_TYPES, (x) => `reverbType.${x.id}`, ['name']);
+tlAll(DELAY_DIVS, (x) => `delayDiv.${x.beats}`, ['name']);
+KEY_NAMES.forEach((n, i) => catalogRegistry.set(`harmonyKey.${i}`, n));
+tlAll(AMPS, (x) => `amp.${x.id}`, ['name', 'desc']);
+
 
 export { AMPS } from './ampCircuits';
 
@@ -234,14 +252,14 @@ interface CabSpec {
   taps: [number, number][]; // reflexões dentro da caixa: [ms, ganho]
 }
 
-export const CABS: CabSpec[] = [
+export const CABS: CabSpec[] = tlAll([
   { id: '1x12', name: '1x12 Aberta', hp: 85, lp: 5500, lpOrder: 2, peaks: [[115, 3, 1], [900, -2, 1], [2500, 4, 1.4]], taps: [[0.7, 0.25], [1.6, -0.15]] },
   { id: '2x12', name: '2x12 Combo', hp: 75, lp: 5000, lpOrder: 3, peaks: [[100, 4, 1.1], [1800, 3, 1.2], [3200, 2, 2]], taps: [[0.5, 0.3], [1.2, -0.2], [2.3, 0.1]] },
   { id: '4x12', name: '4x12 Fechada', hp: 70, lp: 4500, lpOrder: 4, peaks: [[90, 6, 1.2], [400, -3, 1], [3000, 5, 1.5]], taps: [[0.4, 0.35], [1.1, -0.25], [2.6, 0.15]] },
   { id: '1x8', name: '1x8 Pequena', hp: 220, lp: 3500, lpOrder: 3, peaks: [[1200, 6, 1], [2600, 3, 2]], taps: [[0.3, 0.3], [0.8, -0.2]] },
   { id: '4x10b', name: '4x10 Baixo', hp: 40, lp: 4000, lpOrder: 2, peaks: [[65, 4, 1], [800, 2, 1], [2500, 2, 1.5]], taps: [[0.6, 0.25], [1.5, -0.15]] },
   { id: '8x10b', name: '8x10 Baixo', hp: 35, lp: 3000, lpOrder: 3, peaks: [[80, 5, 1], [500, -2, 1]], taps: [[0.5, 0.3], [1.3, -0.2], [2.2, 0.12]] },
-];
+], (x) => `cab.${x.id}`, ['name']);
 
 export function defaultRig(): AmpRig {
   return {
@@ -271,7 +289,7 @@ function preset(
   return r;
 }
 
-export const RIG_PRESETS: { name: string; make: () => AmpRig }[] = [
+export const RIG_PRESETS: { name: string; make: () => AmpRig }[] = tlAll([
   { name: 'Limpo Cristalino', make: () => preset('clean', { gain: 0.2, treble: 0.6 }, '2x12', { comp: [0.4, 0.5], chorus: [0.25, 0.4, 0.35, 1, 1], reverb: [0.5, 0.55, 0.3, 1] }) },
   { name: 'Funk', make: () => preset('clean', { gain: 0.15, bass: 0.4, mid: 0.45, treble: 0.7, presence: 0.65 }, '1x12', { comp: [0.75, 0.5] }) },
   { name: 'Reggae Skank', make: () => preset('clean', { gain: 0.15, bass: 0.3, mid: 0.6, treble: 0.65 }, '1x12', { delay: [0.4, 0.25, 0.2, 0, 0, 0, 0, 0], reverb: [0.35, 0.5, 0.25, 0] }) },
@@ -313,7 +331,7 @@ export const RIG_PRESETS: { name: string; make: () => AmpRig }[] = [
     octave: [0.4, 0.8, 0.3],
     envfilter: [0.6, 0.25, 0.75, 1, 0, 0],
   }) },
-];
+], (x) => `rigPreset.${x.name}`, ['name']);
 
 // ---------- Impulse responses das caixas (geradas: filtros aplicados a um impulso) ----------
 

@@ -1,5 +1,6 @@
 // Instrumentos virtuais: sintetizadores subtrativos e bateria sintetizada.
 // Tudo recebe um BaseAudioContext para funcionar igual em tempo real e na exportação offline.
+import { tl, tlAll, translate } from '../i18n/catalog';
 import { playKitPiece } from './drumKit';
 import { SampleOpts, SampleSet, loadSampleSets, startSampleVoice } from './sampler';
 import { TonewheelOpts, startTonewheelVoice } from './organ';
@@ -409,6 +410,10 @@ export const DRUM_MAP: { pitch: number; name: string; perc?: boolean }[] = [
   { pitch: 36, name: 'Bumbo' },
 ];
 
+// Textos traduzíveis (ver i18n/catalog.ts): nome e grupo de cada instrumento, nome de cada peça de bateria.
+for (const [id, p] of Object.entries(PRESETS)) tl(p, `instrument.${id}`, ['name', 'group']);
+tlAll(DRUM_MAP, (d) => `drum.${d.pitch}`, ['name']);
+
 /** Instrumento da trilha de percussão: uma trilha de bateria que mostra só as peças de percussão. */
 export const PERC_INSTRUMENT = 'perc';
 
@@ -656,7 +661,7 @@ export function triggerNote(
 export function presetGroups(): { group: string; items: [string, SynthPreset][] }[] {
   const groups = new Map<string, [string, SynthPreset][]>();
   for (const [id, p] of Object.entries(PRESETS)) {
-    const g = p.group ?? 'Outros';
+    const g = p.group ?? translate('instrumentGroup.other', 'Outros');
     if (!groups.has(g)) groups.set(g, []);
     groups.get(g)!.push([id, p]);
   }
