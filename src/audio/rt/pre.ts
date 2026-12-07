@@ -1,7 +1,7 @@
 // Pedais de antes do amp (mono), como os do rack do app (amp.ts): mesmos filtros, curvas e valores.
 import { Curve } from './curves';
 import { Biquad, Highpass1, Shaper, applyGain } from './dsp';
-import { COMP_REF, EQ_BANDS, HARMONY_DEF, HARMONY_STEPS, compSettings, expMap, harmonyKey, harmonyStep, pitchRatio, wahFreq } from './pedalMath';
+import { COMP_REF, EQ_BANDS, HARMONY_DEF, HARMONY_STEPS, compSettings, envFilterSettings, expMap, harmonyKey, harmonyStep, pitchRatio, wahFreq } from './pedalMath';
 import { HarmonyCore, OctaveCore, PitchCore, UnivibeCore } from './cores';
 import { Fx, add, copy, f32, gateTable, num, scale } from './base';
 
@@ -354,6 +354,184 @@ class BoostFet extends Fx {
   }
 }
 
+// ---------- Pedais de baixo ----------
+// Todos misturam o sinal limpo de banda cheia (Blend) com o saturado: o grave continua firme e definido
+// mesmo com muito drive, que é o que separa um drive de baixo de um de guitarra.
+
+/** Mistura de blend: limpo (1 - blend) + sujo (blend × escala do circuito). */
+const blendGains = (blend: number, wetScale: number) => ({ dry: 1 - blend, wet: blend * wetScale });
+
+/** Pré DI de baixo (estilo SansAmp Bass Driver): válvula simulada, simulação de falante, graves e agudos. */
+class BassDi extends Fx {
+  private dryBuf = this.buf();
+  private dry = this.p(0.3);
+  private hp = new Highpass1(this.sr, 40);
+  private pre = this.p();
+  private sh = this.clip('asym');
+  private dc = this.bq('highpass', 25);
+  private cab = this.bq('lowpass', 5000, 0.7);
+  private wet = this.p();
+  private low = this.vb('lowshelf', 90);
+  private high = this.vb('highshelf', 2500);
+  private out = this.p();
+  run(b: Float64Array, n: number) {
+    copy(b, this.dryBuf, n);
+    applyGain(this.dryBuf, n, this.dry);
+    this.hp.run(b, n);
+    applyGain(b, n, this.pre);
+    this.sh.run(b, n);
+    this.dc.run(b, n);
+    this.cab.run(b, n);
+    applyGain(b, n, this.wet);
+    add(b, this.dryBuf, n);
+    this.low.run(b, n);
+    this.high.run(b, n);
+    applyGain(b, n, this.out);
+  }
+  set([drive, blend, bass, treble, level]: number[], snap: boolean) {
+    const g = blendGains(num(blend, 0.7), 0.15);
+    this.dry.set(g.dry, snap);
+    this.wet.set(g.wet, snap);
+    this.pre.set(1 + num(drive, 0.4) ** 2 * 60, snap);
+    this.low.db.set((num(bass, 0.5) - 0.5) * 24, snap);
+    this.high.db.set((num(treble, 0.5) - 0.5) * 24, snap);
+    this.out.set(num(level, 0.5) * 2, snap);
+  }
+}
+
+/**
+ * Drive moderno de baixo (estilo Darkglass): só médios e agudos vão para a distorção (o grave fica no limpo),
+ * Grunt engorda o grave que entra na distorção e Ataque realça o estalo das cordas.
+ */
+class BassModern extends Fx {
+  private dryBuf = this.buf();
+  private dry = this.p(0.4);
+  private hp = new Highpass1(this.sr, 120);
+  private grunt = this.vb('lowshelf', 250);
+  private pre = this.p();
+  private sh = this.clip('diode');
+  private dc = this.bq('highpass', 30);
+  private scoop = this.bq('peaking', 500, 0.8, -4);
+  private attack = this.vb('highshelf', 2500);
+  private fizz = this.bq('lowpass', 6500, 0.7);
+  private wet = this.p();
+  private out = this.p();
+  run(b: Float64Array, n: number) {
+    copy(b, this.dryBuf, n);
+    applyGain(this.dryBuf, n, this.dry);
+    this.hp.run(b, n);
+    this.grunt.run(b, n);
+    applyGain(b, n, this.pre);
+    this.sh.run(b, n);
+    this.dc.run(b, n);
+    this.scoop.run(b, n);
+    this.attack.run(b, n);
+    this.fizz.run(b, n);
+    applyGain(b, n, this.wet);
+    add(b, this.dryBuf, n);
+    applyGain(b, n, this.out);
+  }
+  set([drive, blend, grunt, attack, level]: number[], snap: boolean) {
+    const g = blendGains(num(blend, 0.6), 0.15);
+    this.dry.set(g.dry, snap);
+    this.wet.set(g.wet, snap);
+    this.pre.set(1 + num(drive, 0.5) ** 2 * 150, snap);
+    this.grunt.db.set(num(grunt, 0.5) * 12, snap);
+    this.attack.db.set((num(attack, 0.5) - 0.5) * 24, snap);
+    this.out.set(num(level, 0.5) * 2, snap);
+  }
+}
+
+/** Fuzz de baixo: clipagem dura e tom, com o limpo misturado por baixo para o grave não sumir. */
+class BassFuzz extends Fx {
+  private dryBuf = this.buf();
+  private dry = this.p(0.5);
+  private hp = new Highpass1(this.sr, 60);
+  private pre = this.p();
+  private sh = this.clip('hard');
+  private dc = this.bq('highpass', 30);
+  private tone = this.vb('lowpass', 3000, 0.6);
+  private wet = this.p();
+  private out = this.p();
+  run(b: Float64Array, n: number) {
+    copy(b, this.dryBuf, n);
+    applyGain(this.dryBuf, n, this.dry);
+    this.hp.run(b, n);
+    applyGain(b, n, this.pre);
+    this.sh.run(b, n);
+    this.dc.run(b, n);
+    this.tone.run(b, n);
+    applyGain(b, n, this.wet);
+    add(b, this.dryBuf, n);
+    applyGain(b, n, this.out);
+  }
+  set([fuzz, blend, t, level]: number[], snap: boolean) {
+    const g = blendGains(num(blend, 0.5), 0.15);
+    this.dry.set(g.dry, snap);
+    this.wet.set(g.wet, snap);
+    this.pre.set(2 + num(fuzz, 0.6) * 150, snap);
+    this.tone.f.set(expMap(num(t, 0.5), 800, 8000), snap);
+    this.out.set(num(level, 0.5) * 2, snap);
+  }
+}
+
+/**
+ * Envelope filter (estilo Mu-Tron / Q-Tron, afinado para baixo): a força da nota move a frequência de um
+ * passa-baixas ressonante (o "funk" clássico) ou de um passa-banda. Sobe: a nota abre o filtro; Desce: fecha.
+ * Os coeficientes seguem as fórmulas do BiquadFilterNode (o passa-baixas com ressonância em dB), recalculados
+ * a cada amostra como o nó faz quando a frequência recebe um sinal.
+ */
+class EnvFilter extends Fx {
+  private rect = new Shaper(gateTable('rect'), this.sr);
+  private envLp = this.bq('lowpass', 12);
+  private base = this.p(200);
+  private amount = this.p(0);
+  private qdb = this.p(9);
+  private q = this.p(5);
+  private lpGain = this.p(1);
+  private bpGain = this.p(0);
+  private dry = this.p(0);
+  private l1 = 0; private l2 = 0; private m1 = 0; private m2 = 0;
+  private p1 = 0; private p2 = 0; private n1 = 0; private n2 = 0;
+  run(b: Float64Array, n: number) {
+    const sr = this.sr, nyq = sr / 2;
+    const ramp = (p: { prev: number; value: number }) => [p.prev, (p.value - p.prev) / n] as const;
+    const [b0, db] = ramp(this.base), [a0, da] = ramp(this.amount);
+    const [qd0, dqd] = ramp(this.qdb), [q0, dq] = ramp(this.q);
+    const [lg0, dlg] = ramp(this.lpGain), [bg0, dbg] = ramp(this.bpGain), [d0, dd] = ramp(this.dry);
+    let l1 = this.l1, l2 = this.l2, m1 = this.m1, m2 = this.m2;
+    let p1 = this.p1, p2 = this.p2, n1 = this.n1, n2 = this.n2;
+    for (let i = 0; i < n; i++) {
+      const k = i + 1;
+      const x = b[i];
+      const e = this.envLp.tick(this.rect.tick(x));
+      const f = Math.min(nyq * 0.999, Math.max(1, b0 + db * k + e * (a0 + da * k)));
+      const w = (2 * Math.PI * f) / sr, s = Math.sin(w), c = Math.cos(w);
+      // passa-baixas (Q em dB, como no BiquadFilterNode)
+      const al = s / (2 * 10 ** ((qd0 + dqd * k) / 20));
+      const yl = (((1 - c) / 2) * (x + n2) + (1 - c) * n1 + 2 * c * m1 - (1 - al) * m2) / (1 + al);
+      // passa-banda (Q linear)
+      const ab = s / (2 * (q0 + dq * k));
+      const yb = (ab * x - ab * p2 + 2 * c * l1 - (1 - ab) * l2) / (1 + ab);
+      n2 = n1; n1 = x; m2 = m1; m1 = yl;
+      p2 = p1; p1 = x; l2 = l1; l1 = yb;
+      b[i] = yl * (lg0 + dlg * k) + yb * (bg0 + dbg * k) + x * (d0 + dd * k);
+    }
+    this.l1 = l1; this.l2 = l2; this.m1 = m1; this.m2 = m2;
+    this.p1 = p1; this.p2 = p2; this.n1 = n1; this.n2 = n2;
+  }
+  set(p: number[], snap: boolean) {
+    const s = envFilterSettings(p);
+    this.base.set(s.base, snap);
+    this.amount.set(s.amount, snap);
+    this.qdb.set(s.qdb, snap);
+    this.q.set(s.q, snap);
+    this.lpGain.set(s.lp, snap);
+    this.bpGain.set(s.bp, snap);
+    this.dry.set(s.dry, snap);
+  }
+}
+
 export function makeFx(id: string, sr: number, B: number): Fx | null {
   switch (id) {
     case 'gate': return new Gate(sr, B);
@@ -376,6 +554,10 @@ export function makeFx(id: string, sr: number, B: number): Fx | null {
     case 'harmony': return new Harmony(sr, B);
     case 'univibe': return new Univibe(sr, B);
     case 'wah': return new Wah(sr, B);
+    case 'bdDi': return new BassDi(sr, B);
+    case 'bdModern': return new BassModern(sr, B);
+    case 'bdFuzz': return new BassFuzz(sr, B);
+    case 'envfilter': return new EnvFilter(sr, B);
     default: return null;
   }
 }
@@ -384,7 +566,7 @@ export function makeFx(id: string, sr: number, B: number): Fx | null {
 export const RT_PEDALS = new Set([
   'gate', 'eq', 'boostClean', 'boostFet', 'odGreen', 'odYellow', 'odGold',
   'dist', 'distBlack', 'distBrit', 'distMetal', 'fuzz', 'fuzzMuff', 'fuzzGerm',
-  'comp', 'octave', 'pitch', 'harmony', 'univibe', 'wah',
+  'comp', 'octave', 'pitch', 'harmony', 'univibe', 'wah', 'bdDi', 'bdModern', 'bdFuzz', 'envfilter',
 ]);
 
 

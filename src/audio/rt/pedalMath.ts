@@ -56,6 +56,34 @@ export const EQ_BANDS = [100, 200, 400, 800, 1600, 3200, 6400];
 /** Frequência do wah (Hz) para uma posição 0..1 do pedal; no modo Auto a posição é só o ponto de partida. */
 export const wahFreq = (pos: number, auto: boolean) => expMap(pos, 350, 2400) * (auto ? 0.6 : 1);
 
+/**
+ * Envelope filter: botões [Sensib., Faixa, Resson., Mix, Passa-baixas/Passa-banda, Sobe/Desce] → frequência
+ * de partida e quanto o envelope a move (Hz por unidade do envelope; negativo no Desce), ressonância dos dois
+ * filtros e o ganho de cada caminho. A frequência é base + envelope × amount.
+ */
+export function envFilterSettings([sens, range, res, mix, mode, dir]: number[]) {
+  const v = (x: number | undefined, d: number) => (typeof x === 'number' && Number.isFinite(x) ? x : d);
+  const start = expMap(v(range, 0.35), 100, 800);
+  const amt = expMap(v(sens, 0.5), 1500, 30000);
+  const down = v(dir, 0) >= 0.5;
+  const r = v(res, 0.6);
+  const qdb = r * 18;
+  const q = 1 + r * 9;
+  const m = v(mix, 1);
+  const bandpass = v(mode, 0) >= 0.5;
+  return {
+    // Desce: parte de cima e a nota fecha o filtro
+    base: down ? start + amt * 0.15 : start,
+    amount: down ? -amt : amt,
+    qdb,
+    q,
+    // a ressonância alta sobe o pico (passa-baixas) ou estreita a banda (passa-banda): compensa o volume
+    lp: bandpass ? 0 : m * 10 ** (-qdb / 80),
+    bp: bandpass ? m * (2 + q * 0.9) : 0,
+    dry: 1 - m,
+  };
+}
+
 /** Curva que deforma a senoide do LFO do tremolo: passo 0 = senoide pura, passo 20 = quase quadrada. */
 export function tremCurveFn(step: number) {
   const k = 0.3 + (step / 20) ** 2 * 30;
