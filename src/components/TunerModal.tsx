@@ -3,6 +3,7 @@ import { engine } from '../audio/engine';
 import { NOTE_LETTERS, NOTE_NAMES, TUNINGS, detectPitch, readNote, readString, stringName, tuningOf } from '../audio/tuner';
 import { pref, savePref, useStore } from '../store';
 import { Meter, useRaf } from './ui';
+import { useT } from '../i18n';
 
 /** Dentro disso (em cents) a nota conta como afinada: luz verde. */
 const IN_TUNE = 3;
@@ -23,6 +24,7 @@ export function TunerModal({ onClose }: { onClose: () => void }) {
   const [mute, setMute] = useState(() => pref('mm.tunerMute') !== '0');
   const [tuningId, setTuningId] = useState(() => tuningOf(pref('mm.tuning')).id);
   const tuning = tuningOf(tuningId);
+  const t = useT();
   const box = useRef<HTMLDivElement>(null);
   const note = useRef<HTMLElement>(null);
   const name = useRef<HTMLElement>(null);
@@ -117,19 +119,19 @@ export function TunerModal({ onClose }: { onClose: () => void }) {
 
   return (
     <div className="modal-back" onPointerDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="modal tuner-modal" role="dialog" aria-label="Afinador">
+      <div className="modal tuner-modal" role="dialog" aria-label={t.tuner.title}>
         <div className="modal-head">
-          <h3>Afinador</h3>
-          <button className="modal-x" title="Fechar (Esc)" onClick={onClose}>✕</button>
+          <h3>{t.tuner.title}</h3>
+          <button className="modal-x" title={t.modal.close} onClick={onClose}>✕</button>
         </div>
 
-        <label className="tuner-tuning" title="Afinação do instrumento: o afinador mostra as cordas e quanto falta para cada uma">
-          Afinação
+        <label className="tuner-tuning" title={t.tuner.tuningTitle}>
+          {t.tuner.tuning}
           <select value={tuning.id} onChange={(e) => chooseTuning(e.target.value)}>
             {GROUPS.map((g) => (
               <optgroup key={g} label={g}>
-                {TUNINGS.filter((t) => t.group === g).map((t) => (
-                  <option key={t.id} value={t.id}>{t.name}</option>
+                {TUNINGS.filter((x) => x.group === g).map((x) => (
+                  <option key={x.id} value={x.id}>{x.name}</option>
                 ))}
               </optgroup>
             ))}
@@ -148,11 +150,11 @@ export function TunerModal({ onClose }: { onClose: () => void }) {
         </div>
 
         {tuning.strings.length > 0 && (
-          <div className="tuner-strings" ref={strings} title="Cordas da mais grave (esquerda) para a mais aguda">
+          <div className="tuner-strings" ref={strings} title={t.tuner.stringsTitle}>
             {tuning.strings.map((m, i) => (
               <span key={i}>
                 <b>{stringName(m, tuning.flats).letter}</b>
-                <small>{tuning.strings.length - i}ª</small>
+                <small>{t.tuner.stringNum(tuning.strings.length - i)}</small>
               </span>
             ))}
           </div>
@@ -160,26 +162,26 @@ export function TunerModal({ onClose }: { onClose: () => void }) {
 
         {!inputOpen ? (
           <div className="tuner-off">
-            <p>A entrada de áudio está desligada. Ligue para afinar o instrumento plugado na placa.</p>
-            <button className="primary" onClick={() => void engine.openInput()}>Ligar entrada</button>
+            <p>{t.tuner.inputOff}</p>
+            <button className="primary" onClick={() => void engine.openInput()}>{t.tuner.turnOnInput}</button>
           </div>
         ) : (
           <div className="tuner-level">
-            <small>Nível de entrada</small>
+            <small>{t.tuner.level}</small>
             <Meter input />
           </div>
         )}
 
         <div className="tuner-opts">
-          <label title="Frequência do Lá central: 440 Hz é o padrão; algumas orquestras e gravações antigas usam outra">
-            Lá =
+          <label title={t.tuner.refTitle}>
+            {t.tuner.ref}
             <button onClick={() => { const v = Math.max(430, ref - 1); setRef(v); savePref('mm.tunerRef', String(v)); }}>−</button>
             <b>{ref} Hz</b>
             <button onClick={() => { const v = Math.min(450, ref + 1); setRef(v); savePref('mm.tunerRef', String(v)); }}>+</button>
           </label>
-          <label title="Corta o som da monitoração enquanto o afinador está aberto">
+          <label title={t.tuner.muteTitle}>
             <input type="checkbox" checked={mute} onChange={(e) => { setMute(e.target.checked); savePref('mm.tunerMute', e.target.checked ? '1' : '0'); }} />
-            Silenciar enquanto afina
+            {t.tuner.mute}
           </label>
         </div>
       </div>

@@ -1,5 +1,5 @@
 // Ponte entre a página e o processo de áudio de baixa latência (ASIO/CoreAudio), via processo principal.
-// Com contextIsolation a página não enxerga o ipcRenderer: só estas duas funções.
+// Com contextIsolation a página não enxerga o ipcRenderer: só estas funções.
 const { contextBridge, ipcRenderer } = require('electron');
 
 contextBridge.exposeInMainWorld('audioHost', {
@@ -9,4 +9,9 @@ contextBridge.exposeInMainWorld('audioHost', {
     ipcRenderer.on('audio-host', h);
     return () => ipcRenderer.off('audio-host', h);
   },
+});
+
+// Idioma escolhido na interface: o processo principal traduz o menu do Mac.
+contextBridge.exposeInMainWorld('appLang', {
+  set: (lang) => ipcRenderer.send('app-lang', String(lang)),
 });

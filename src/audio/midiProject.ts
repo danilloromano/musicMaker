@@ -1,4 +1,5 @@
 // Ponte entre arquivos MIDI e o projeto: exportar as notas da música e importar um .mid como trilhas.
+import { tr } from '../i18n';
 import { newTrack, useStore } from '../store';
 import { Region, Track, barBeats, uid } from '../types';
 import { playedNotes } from './arp';
@@ -41,11 +42,11 @@ export async function importMidi(file: File, beat: number, trackId?: string) {
   try {
     song = parseMidi(await file.arrayBuffer());
   } catch (e) {
-    alert(`Não foi possível ler "${file.name}" como MIDI: ${(e as Error).message}.`);
+    alert(tr().engine.notMidi(file.name, (e as Error).message));
     return;
   }
   if (!song.parts.length) {
-    alert(`"${file.name}" não tem notas.`);
+    alert(tr().engine.midiNoNotes(file.name));
     return;
   }
   const st = useStore.getState();

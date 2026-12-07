@@ -1,4 +1,5 @@
 // Salvamento: automático no IndexedDB e manual em arquivo .mmproj (JSON com o áudio embutido).
+import { tr } from '../i18n';
 import { Project, Region } from '../types';
 
 interface RawBuffer {
@@ -130,7 +131,7 @@ export function saveProjectFile(p: Project, buffers: Map<string, AudioBuffer>) {
 
 export async function openProjectFile(file: File, buffers: Map<string, AudioBuffer>): Promise<Project> {
   const data = JSON.parse(await file.text());
-  if (!data?.project?.tracks || !data.project.regions) throw new Error('Arquivo de projeto inválido');
+  if (!data?.project?.tracks || !data.project.regions) throw new Error(tr().engine.badProject);
   for (const [id, raw] of Object.entries<{ sampleRate: number; channels: string[] }>(data.buffers ?? {})) {
     const b = fromRaw({ sampleRate: raw.sampleRate, channels: raw.channels.map(b64ToF32) });
     buffers.set(id, b);

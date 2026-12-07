@@ -112,7 +112,7 @@ function start(req: Extract<HostRequest, { type: 'start' }>) {
   stop();
   const dev = devices().devices.find((d) => d.id === req.deviceId);
   if (!dev) {
-    status = { ...status, error: 'Placa não encontrada. Ela está conectada?' };
+    status = { ...status, error: 'not found', errorCode: 'not-found', errorDevice: undefined };
     return sendStatus();
   }
   const rate = dev.rates.includes(req.rate) ? req.rate : dev.preferredRate;
@@ -133,7 +133,7 @@ function start(req: Extract<HostRequest, { type: 'start' }>) {
       MINIMIZE_LATENCY | SCHEDULE_REALTIME,
       (type, msg) => {
         if (type <= 1) return; // WARNING / DEBUG_WARNING: avisos do driver, não são falha
-        status = { ...status, error: msg };
+        status = { ...status, error: msg, errorCode: undefined, errorDevice: undefined };
         sendStatus();
       },
     );
@@ -148,7 +148,7 @@ function start(req: Extract<HostRequest, { type: 'start' }>) {
     } catch {
       /* nada aberto */
     }
-    status = { ...status, running: false, error: `Não foi possível abrir ${dev.name}: ${(e as Error).message ?? e}` };
+    status = { ...status, running: false, error: String((e as Error).message ?? e), errorCode: 'open-failed', errorDevice: dev.name };
     return sendStatus();
   }
   rt = r;
@@ -162,7 +162,7 @@ function start(req: Extract<HostRequest, { type: 'start' }>) {
   late = 0;
   lastCall = 0;
   const latency = r.getStreamLatency() + req.safety * block;
-  status = { running: true, deviceId: dev.id, buffer: block, rate, latencyMs: (latency / rate) * 1000, error: null };
+  status = { running: true, deviceId: dev.id, buffer: block, rate, latencyMs: (latency / rate) * 1000, error: null, errorCode: undefined, errorDevice: undefined };
   sendStatus();
   meterTimer = setInterval(() => {
     send({

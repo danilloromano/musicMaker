@@ -2,16 +2,15 @@ import { create } from 'zustand';
 import type { ExportReport } from './audio/export';
 import type { Analysis } from './audio/analysis';
 import type { HostStatus, LowLatencyDevice } from './audio/lowLatencyProtocol';
-import { Marker, barBeats, Note, Project, Region, SECTION_NAMES, Track, TrackKind, fitFades, regionLen, uid } from './types';
+import { Marker, barBeats, Note, Project, Region, Track, TrackKind, fitFades, regionLen, uid } from './types';
+import { sectionIndex, tr } from './i18n';
 
 const COLORS = ['#ff7a45', '#38d9c0', '#b98cff', '#ffcf3f', '#ff5fa2', '#5fb4ff', '#9be15d', '#e0b48a'];
-
-const KIND_NAME: Record<TrackKind, string> = { instrument: 'Instrumento', drums: 'Bateria', audio: 'Áudio', bus: 'Grupo' };
 
 export function newTrack(kind: TrackKind, index: number, patch: Partial<Track> = {}): Track {
   return {
     id: uid(),
-    name: `${KIND_NAME[kind]} ${index + 1}`,
+    name: tr().project.trackName(tr().project.kinds[kind], index + 1),
     kind,
     instrument: kind === 'instrument' ? 'grand' : kind,
     volume: 0.8,
@@ -26,7 +25,7 @@ export function newTrack(kind: TrackKind, index: number, patch: Partial<Track> =
 
 export function defaultProject(): Project {
   return {
-    name: 'Minha Música',
+    name: tr().project.defaultName,
     bpm: 120,
     metronome: false,
     tracks: [newTrack('instrument', 0), newTrack('drums', 1)],
@@ -409,8 +408,9 @@ export const useStore = create<State>((set, get) => ({
     if (list.some((m) => Math.abs(m.beat - beat) < 1e-6)) return null;
     // o nome segue o da seção anterior (Intro → Verso → Pré-refrão → Refrão…)
     const prev = list.filter((m) => m.beat < beat).pop();
-    const k = prev ? SECTION_NAMES.indexOf(prev.name) : -1;
-    const name = !prev ? SECTION_NAMES[0] : k >= 0 && k < SECTION_NAMES.length - 1 ? SECTION_NAMES[k + 1] : `Seção ${list.length + 1}`;
+    const names = tr().sections.names;
+    const k = prev ? sectionIndex(prev.name) : -1;
+    const name = !prev ? names[0] : k >= 0 && k < names.length - 1 ? names[k + 1] : tr().sections.numbered(list.length + 1);
     const marker = { id: uid(), beat, name };
     get().update((p) => ({ ...p, markers: sortMarkers([...(p.markers ?? []), marker]) }));
     return marker;

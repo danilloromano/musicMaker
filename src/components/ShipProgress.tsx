@@ -1,4 +1,5 @@
 import { useStore } from '../store';
+import { tr } from '../i18n';
 
 /** Disco voador (desenho original) com um ET verde na cúpula, inclinado para a frente, com luzes piscando. */
 function Ship() {
@@ -49,7 +50,7 @@ export function ShipProgress({ progress, label }: { progress: number | null; lab
     <div
       className={`shipbar ${known ? '' : 'indeterminate'}`}
       role="progressbar"
-      aria-label={label ?? 'Carregando'}
+      aria-label={label ?? tr().ui.loading}
       aria-valuemin={0}
       aria-valuemax={100}
       aria-valuenow={known ? pct : undefined}

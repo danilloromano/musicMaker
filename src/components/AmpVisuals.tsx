@@ -2,17 +2,18 @@ import { AMPS, CABS } from '../audio/amp';
 import { AmpRig } from '../types';
 import { AMP_ART, ArtSvg, CAB_ART } from './AmpArt';
 import { RotaryKnob } from './RotaryKnob';
+import { useT } from '../i18n';
 
 /** Ordem de escolha nos seletores (‹ ›), incluindo as opções "sem amp" e "sem caixa". */
 const AMP_IDS = [...AMPS.map((a) => a.id), 'none'];
 
 const KNOBS = [
-  ['gain', 'Ganho', 0.3],
-  ['bass', 'Graves', 0.5],
-  ['mid', 'Médios', 0.5],
-  ['treble', 'Agudos', 0.5],
-  ['presence', 'Presença', 0.5],
-  ['master', 'Master', 0.5],
+  ['gain', 0.3],
+  ['bass', 0.5],
+  ['mid', 0.5],
+  ['treble', 0.5],
+  ['presence', 0.5],
+  ['master', 0.5],
 ] as const;
 
 function cycle<T>(list: T[], cur: T, dir: 1 | -1): T {
@@ -21,11 +22,12 @@ function cycle<T>(list: T[], cur: T, dir: 1 | -1): T {
 }
 
 function Picker({ label, name, onPrev, onNext }: { label: string; name: string; onPrev: () => void; onNext: () => void }) {
+  const t = useT();
   return (
     <div className="picker" aria-label={label}>
-      <button title={`${label} anterior`} onClick={onPrev}>‹</button>
+      <button title={t.rack.prev(label)} onClick={onPrev}>‹</button>
       <span>{name}</span>
-      <button title={`Próximo ${label.toLowerCase()}`} onClick={onNext}>›</button>
+      <button title={t.rack.next(label)} onClick={onNext}>›</button>
     </div>
   );
 }
@@ -36,29 +38,30 @@ export function AmpHead({ rig, power, set }: { rig: AmpRig; power: boolean; set:
   const art = AMP_ART[rig.amp] ?? AMP_ART.none;
   const choose = (dir: 1 | -1) => set({ amp: cycle(AMP_IDS, rig.amp, dir) }, true);
   const lit = power && !!model;
+  const t = useT();
   return (
     <div className="amp-wrap">
       <div className={`amphead m-${model ? rig.amp : 'none'}`} title={model?.desc}>
         <ArtSvg w={art.w} h={art.h} draw={art.draw} lit={lit} />
         {/* o desenho tem 6 px de margem à esquerda e 2 px em cima (viewBox) */}
         <div className="amphead-panel" style={{ left: art.panel.x + 6, top: art.panel.y + 2, width: art.panel.w, height: art.panel.h }}>
-          <span className="amphead-model">{model?.name ?? 'Sem amp'}</span>
+          <span className="amphead-model">{model?.name ?? t.rack.noAmp}</span>
           {model ? (
             <div className="amphead-knobs">
-              {KNOBS.map(([k, label, def]) => (
-                <RotaryKnob key={k} label={label} size={32} value={rig.knobs[k]} reset={def} onChange={(v) => set({ knobs: { ...rig.knobs, [k]: v } })} />
+              {KNOBS.map(([k, def]) => (
+                <RotaryKnob key={k} label={t.rack.knobs[k]} size={32} value={rig.knobs[k]} reset={def} onChange={(v) => set({ knobs: { ...rig.knobs, [k]: v } })} />
               ))}
             </div>
           ) : (
-            <div className="amphead-bypass">Sinal direto: só pedais e caixa</div>
+            <div className="amphead-bypass">{t.rack.bypass}</div>
           )}
           <div className="amphead-power">
-            <i className={`jewel ${lit ? 'on' : ''}`} title={power ? 'Ligado' : 'Rack desligado'} />
-            <small>Power</small>
+            <i className={`jewel ${lit ? 'on' : ''}`} title={power ? t.rack.powerOn : t.rack.powerOff} />
+            <small>{t.rack.power}</small>
           </div>
         </div>
       </div>
-      <Picker label="Amplificador" name={model?.desc ?? 'O sinal passa só pelos pedais e pela caixa'} onPrev={() => choose(-1)} onNext={() => choose(1)} />
+      <Picker label={t.rack.amp} name={model?.desc ?? t.rack.ampNone} onPrev={() => choose(-1)} onNext={() => choose(1)} />
     </div>
   );
 }
@@ -82,9 +85,10 @@ export function CabView({
     const cabB = cycle(idsB, rig.cabB ?? 'none', dir);
     set({ cabB: cabB === 'none' ? undefined : cabB, cabBlend: rig.cabBlend ?? 0.5 }, true);
   };
-  const nameB = rig.cabB === 'user' ? `IR: ${rig.irBName}` : CABS.find((c) => c.id === rig.cabB)?.name ?? 'Sem caixa B';
+  const t = useT();
+  const nameB = rig.cabB === 'user' ? `IR: ${rig.irBName}` : CABS.find((c) => c.id === rig.cabB)?.name ?? t.rack.cabBNone;
   const spec = CABS.find((c) => c.id === rig.cab);
-  const name = rig.cab === 'user' ? `IR: ${rig.irName}` : rig.cab === 'none' ? 'Sem caixa (linha)' : spec?.name ?? rig.cab;
+  const name = rig.cab === 'user' ? `IR: ${rig.irName}` : rig.cab === 'none' ? t.rack.cabNone : spec?.name ?? rig.cab;
   const art = CAB_ART[rig.cab] ?? CAB_ART.none;
   return (
     <div className="cab-wrap">
@@ -93,25 +97,25 @@ export function CabView({
         {rig.cab === 'user' && <span className="cabinet-tag">IR</span>}
       </div>
       <div className="cab-tools">
-        <Picker label="Caixa" name={name} onPrev={() => choose(-1)} onNext={() => choose(1)} />
-        <button onClick={onLibrary} title="Biblioteca de IRs: carregar arquivos .wav de caixa e microfone e escolher para a caixa A ou B">IRs…</button>
-        <div className="cab-mix"><RotaryKnob label="Mix" size={26} value={rig.cabMix} reset={1} onChange={(v) => set({ cabMix: v })} /></div>
+        <Picker label={t.rack.cab} name={name} onPrev={() => choose(-1)} onNext={() => choose(1)} />
+        <button onClick={onLibrary} title={t.rack.irsTitle}>{t.rack.irs}</button>
+        <div className="cab-mix"><RotaryKnob label={t.rack.mix} size={26} value={rig.cabMix} reset={1} onChange={(v) => set({ cabMix: v })} /></div>
       </div>
       <div className="cab-tools">
-        <Picker label="Caixa B" name={nameB} onPrev={() => chooseB(-1)} onNext={() => chooseB(1)} />
+        <Picker label={t.rack.cabB} name={nameB} onPrev={() => chooseB(-1)} onNext={() => chooseB(1)} />
         {rig.cabB && (
-          <div className="cab-mix" title="Mistura entre a caixa A e a B (como dois microfones na mesma caixa)">
+          <div className="cab-mix" title={t.rack.blendTitle}>
             <RotaryKnob label="A / B" size={26} value={rig.cabBlend ?? 0.5} reset={0.5} fmt={(v) => `${Math.round((1 - v) * 100)}/${Math.round(v * 100)}`} onChange={(v) => set({ cabBlend: v })} />
           </div>
         )}
-        <div className="cab-mix" title="Corte de graves depois da caixa (tira o embolado)">
-          <RotaryKnob label="Graves" size={26} value={lowV(rig.cabLow)} reset={0} fmt={(v) => (lowHz(v) ? `${fmtHz(lowHz(v))} Hz` : 'off')} onChange={(v) => set({ cabLow: lowHz(v) || undefined })} />
+        <div className="cab-mix" title={t.rack.lowCutTitle}>
+          <RotaryKnob label={t.rack.lowCut} size={26} value={lowV(rig.cabLow)} reset={0} fmt={(v) => (lowHz(v) ? `${fmtHz(lowHz(v))} Hz` : t.rack.off)} onChange={(v) => set({ cabLow: lowHz(v) || undefined })} />
         </div>
-        <div className="cab-mix" title="Corte de agudos depois da caixa (tira o chiado)">
-          <RotaryKnob label="Agudos" size={26} value={highV(rig.cabHigh)} reset={1} fmt={(v) => (highHz(v) ? `${fmtHz(highHz(v))} Hz` : 'off')} onChange={(v) => set({ cabHigh: highHz(v) || undefined })} />
+        <div className="cab-mix" title={t.rack.highCutTitle}>
+          <RotaryKnob label={t.rack.highCut} size={26} value={highV(rig.cabHigh)} reset={1} fmt={(v) => (highHz(v) ? `${fmtHz(highHz(v))} Hz` : t.rack.off)} onChange={(v) => set({ cabHigh: highHz(v) || undefined })} />
         </div>
       </div>
-      {irMissing && <small className="warn">Arquivo do IR não encontrado.</small>}
+      {irMissing && <small className="warn">{t.rack.irMissing}</small>}
     </div>
   );
 }

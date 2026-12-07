@@ -1,3 +1,4 @@
+import { tr } from '../i18n';
 import { pref, savePref, useStore } from '../store';
 import { MasterSettings, barBeats, barClicks, meterOf, Note, Project, Region, Track, freezeKey, projectEnd, regionGainAt, regionLen, uid } from '../types';
 import { PRESETS, Voice, loadInstruments, playDrum, startVoice, triggerNote } from './instruments';
@@ -202,7 +203,7 @@ class Engine {
     // a nave só aparece se demorar
     if (fresh.length) {
       const all = Promise.all(fresh);
-      const slow = setTimeout(() => void withLoading('Ajustando o áudio ao novo andamento…', () => all), 300);
+      const slow = setTimeout(() => void withLoading(tr().engine.retiming, () => all), 300);
       void all.then(() => clearTimeout(slow));
     }
   }
@@ -245,7 +246,7 @@ class Engine {
       const id = ++this.pendingPlay;
       const done = wait.catch(() => {});
       // a nave de carregamento só aparece se demorar (o mais comum é já estar quase pronto)
-      const slow = setTimeout(() => void withLoading('Carregando os instrumentos…', () => done), 250);
+      const slow = setTimeout(() => void withLoading(tr().engine.loadingInstruments, () => done), 250);
       void done.then(() => {
         clearTimeout(slow);
         if (id === this.pendingPlay && !this.playing) this.play(delay);
@@ -362,7 +363,7 @@ class Engine {
   /** Carrega uma música de referência (A/B): guarda o áudio, analisa e liga ao projeto. */
   async importReference(file: File) {
     this.ensure();
-    const buf = await withLoading('Carregando a referência…', async () => this.ctx.decodeAudioData(await file.arrayBuffer()));
+    const buf = await withLoading(tr().engine.loadingReference, async () => this.ctx.decodeAudioData(await file.arrayBuffer()));
     const bufferId = uid();
     this.buffers.set(bufferId, buf);
     void saveBufferLocal(bufferId, buf);
@@ -641,9 +642,9 @@ class Engine {
     if (!t || t.kind === 'bus') return;
     if (s.recording?.trackId === trackId) return;
     const project = s.project;
-    const buf = await withLoading(`Congelando "${t.name}"…`, () => renderFrozen(project, trackId, this.buffers, this.ctx.sampleRate));
+    const buf = await withLoading(tr().engine.freezing(t.name), () => renderFrozen(project, trackId, this.buffers, this.ctx.sampleRate));
     if (!buf) {
-      alert('Não há nada para congelar nesta trilha ainda.');
+      alert(tr().engine.nothingToFreeze);
       return;
     }
     const bufferId = uid();
@@ -672,24 +673,24 @@ class Engine {
     const track = s.project.tracks.find((t) => t.id === s.selectedTrackId);
     if (!track) return;
     if (track.kind === 'bus') {
-      alert('Trilhas de grupo não gravam: selecione uma trilha de instrumento, bateria ou áudio.');
+      alert(tr().engine.busNoRecord);
       return;
     }
     this.ensure();
     if (this.mixer.frozenOf(s.project, track)) {
-      alert('Esta trilha está congelada: descongele (botão ❄ no cabeçalho dela) para gravar.');
+      alert(tr().engine.frozenNoRecord);
       return;
     }
     // a gravação começa a tocar na hora (a contagem já está agendada): os sons precisam estar prontos antes
     const loading = this.preload();
-    if (loading) await withLoading('Carregando os instrumentos…', () => loading.catch(() => {}));
+    if (loading) await withLoading(tr().engine.loadingInstruments, () => loading.catch(() => {}));
     // punch-in: grava só dentro do trecho (se já está tocando e passou do começo, a partir de agora)
     const pr = s.project.punch;
     let punch: { start: number; end: number } | undefined;
     if (pr?.on && pr.end - pr.start >= 0.25) {
       punch = { start: this.playing ? Math.max(pr.start, this.getBeat()) : pr.start, end: pr.end };
       if (punch.start >= punch.end - 0.05) {
-        alert('O cursor já passou do trecho de punch-in: pare e grave de novo (a música volta um compasso antes do trecho).');
+        alert(tr().engine.pastPunch);
         return;
       }
     }
@@ -699,7 +700,7 @@ class Engine {
       try {
         await rec.start();
       } catch (e) {
-        alert('Não foi possível iniciar a gravação: ' + (e as Error).message);
+        alert(tr().engine.recordFailed((e as Error).message));
         return;
       }
       this.recorder = rec;
@@ -770,7 +771,7 @@ class Engine {
         const bufferId = uid();
         this.buffers.set(bufferId, buf);
         void saveBufferLocal(bufferId, buf);
-        recs.push({ id: '', trackId: rec.trackId, name: 'Gravação', start: passes[i].beat, length: 0, bufferId, offset: 0, duration: buf.duration });
+        recs.push({ id: '', trackId: rec.trackId, name: tr().engine.recording, start: passes[i].beat, length: 0, bufferId, offset: 0, duration: buf.duration });
       });
       if (!recs.length) return;
       s.update((p) => addRecordedTakes(p, rec.trackId, recs));
@@ -787,7 +788,7 @@ class Engine {
       const start = Math.floor(rec.startBeat / bb + 1e-6) * bb;
       const length = Math.max(bb, Math.ceil((end - start) / bb - 1e-6) * bb);
       const notes = this.recNotes.map((n) => ({ ...n, start: Math.max(0, n.start - start) }));
-      const r = s.addRegion({ trackId: rec.trackId, name: 'Gravação', start, length, notes });
+      const r = s.addRegion({ trackId: rec.trackId, name: tr().engine.recording, start, length, notes });
       s.set({ selectedRegionId: r.id, editingRegionId: r.id });
     }
     this.recNotes = [];
@@ -810,7 +811,7 @@ class Engine {
       this.buffers.set(bufferId, buf);
       void saveBufferLocal(bufferId, buf);
       s.deleteAudioRange(trackId, start, start + (buf.duration * this.bpm) / 60);
-      const r = s.addRegion({ trackId, name: 'Punch', start, length: 0, bufferId, offset: 0, duration: buf.duration });
+      const r = s.addRegion({ trackId, name: tr().engine.punch, start, length: 0, bufferId, offset: 0, duration: buf.duration });
       mergeHistory();
       useStore.getState().set({ selectedRegionId: r.id, audioEditId: r.id });
       return;
@@ -830,7 +831,7 @@ class Engine {
     }));
     const r = s.addRegion({
       trackId,
-      name: 'Punch',
+      name: tr().engine.punch,
       start,
       length: end - start,
       notes: notes.map((n) => ({ ...n, start: n.start - start, duration: Math.min(n.duration, end - n.start) })),
@@ -853,16 +854,16 @@ class Engine {
   async refreshInputs() {
     try {
       const devices = await navigator.mediaDevices.enumerateDevices();
-      const list = (kind: MediaDeviceKind, name: string) =>
+      const list = (kind: MediaDeviceKind, name: (n: number) => string) =>
         devices
           .filter((d) => d.kind === kind && d.deviceId && d.deviceId !== 'default' && d.deviceId !== 'communications')
-          .map((d, i) => ({ id: d.deviceId, label: d.label || `${name} ${i + 1}`, group: d.groupId }));
+          .map((d, i) => ({ id: d.deviceId, label: d.label || name(i + 1), group: d.groupId }));
       // "default" é o dispositivo padrão do sistema: o groupId dele diz qual placa física é
       const dflt = (kind: MediaDeviceKind) =>
         devices.find((d) => d.kind === kind && d.deviceId === 'default')?.groupId ?? '';
       useStore.getState().set({
-        inputs: list('audioinput', 'Entrada'),
-        outputs: list('audiooutput', 'Saída'),
+        inputs: list('audioinput', tr().engine.inputN),
+        outputs: list('audiooutput', tr().engine.outputN),
         defaultGroups: { input: dflt('audioinput'), output: dflt('audiooutput') },
       });
     } catch {
@@ -921,10 +922,10 @@ class Engine {
       const err = e as DOMException;
       alert(
         err.name === 'OverconstrainedError' || err.name === 'NotFoundError'
-          ? 'O dispositivo de entrada escolhido não foi encontrado. Confira se a placa está conectada e escolha outro na lista.'
+          ? tr().engine.deviceNotFound
           : err.name === 'NotAllowedError'
-            ? `O acesso à entrada de áudio foi bloqueado. Libere o microfone para o app em ${micSettingsPath()}.`
-            : 'Não foi possível abrir a entrada de áudio: ' + err.message,
+            ? tr().engine.micBlocked(micSettingsPath())
+            : tr().engine.inputFailed(err.message),
       );
       void this.refreshInputs();
       return false;
@@ -1011,7 +1012,7 @@ class Engine {
     try {
       buf = await this.ctx.decodeAudioData(await file.arrayBuffer());
     } catch {
-      alert(`Não foi possível ler "${file.name}" como áudio.`);
+      alert(tr().engine.notAudio(file.name));
       return;
     }
     const s = useStore.getState();
@@ -1029,7 +1030,7 @@ class Engine {
    */
   async loadIr(files: File[], trackId?: string, slot: 'a' | 'b' = 'a') {
     this.ensure();
-    const { added, errors } = await withLoading('Carregando impulse response…', () => addIrFiles(this.ctx, files, this.buffers));
+    const { added, errors } = await withLoading(tr().engine.loadingIr, () => addIrFiles(this.ctx, files, this.buffers));
     if (errors.length) alert(errors.join('\n'));
     if (trackId && added[0]) await this.useIr(trackId, added[0], slot);
     return added;
@@ -1038,7 +1039,7 @@ class Engine {
   /** Usa um IR da biblioteca na caixa A ou B do rack da trilha. */
   async useIr(trackId: string, ir: IrEntry, slot: 'a' | 'b' = 'a') {
     if (!(await loadIrBuffer(ir.id, this.buffers))) {
-      alert(`O IR "${ir.name}" não foi encontrado na biblioteca.`);
+      alert(tr().engine.irNotFound(ir.name));
       return;
     }
     // o projeto guarda uma cópia (continua funcionando mesmo se o IR sair da biblioteca)

@@ -2,6 +2,7 @@
 // os visuais são originais (sem logotipos nem trade dress de marcas).
 // O painel de controles (botões giratórios) é posicionado por cima, na área `panel` de cada desenho.
 import { ReactNode, useId } from 'react';
+import { tr } from '../i18n';
 
 export interface Art {
   w: number;
@@ -150,7 +151,7 @@ export const AMP_ART: Record<string, Art> = {
         {vents(40, 32, 24, 12, lit ? '#d42a14' : '#2c0e0c').map((v) => v)}
         <rect x="20" y="54" width="450" height="72" rx="3" fill="#0e0e0f" stroke="#5a5d62" strokeWidth="1.2" />
         <rect x="28" y="132" width="434" height="14" rx="2" fill="#0b0b0c" />
-        <text x="245" y="143" textAnchor="middle" fontFamily="Consolas, monospace" fontWeight="800" fontSize="10" letterSpacing="5" fill="#ff4a3d">ALIEN STUDIO · ALTO GANHO</text>
+        <text x="245" y="143" textAnchor="middle" fontFamily="Consolas, monospace" fontWeight="800" fontSize="10" letterSpacing="5" fill="#ff4a3d">ALIEN STUDIO · {tr().rack.highGain}</text>
         {[[14, 14], [476, 14], [14, 146], [476, 146]].map(([x, y]) => <circle key={`${x}${y}`} cx={x} cy={y} r="3" fill="#6a6e74" stroke="#111" />)}
       </>
     ),
@@ -322,7 +323,7 @@ export const CAB_ART: Record<string, { w: number; h: number; draw: (p: string) =
         <rect y="6" width="110" height="70" rx="8" fill="#3a3d42" stroke="#5a5e65" strokeWidth="2" />
         <rect x="-4" y="30" width="10" height="16" rx="2" fill="#666" /><rect x="104" y="30" width="10" height="16" rx="2" fill="#666" />
         <text x="55" y="42" textAnchor="middle" fontFamily="Consolas, monospace" fontWeight="800" fontSize="18" fill="#e5e5e5">DI</text>
-        <text x="55" y="60" textAnchor="middle" fontFamily="Consolas, monospace" fontWeight="700" fontSize="8" letterSpacing="1" fill="#aaa">SEM CAIXA</text>
+        <text x="55" y="60" textAnchor="middle" fontFamily="Consolas, monospace" fontWeight="700" fontSize="8" letterSpacing="1" fill="#aaa">{tr().rack.noCab}</text>
       </>
     ),
   },

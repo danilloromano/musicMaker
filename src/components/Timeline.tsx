@@ -10,6 +10,7 @@ import { KIND_ICON, Meter, Slider, Spectrum, useRaf } from './ui';
 import { MarkerLane, MarkerLines, jumpMarker } from './Markers';
 import { ChordLane, ChordTools } from './ChordLane';
 import { clearUnusedTakes, compRange, deleteTake, takePieces, trackTakes, pickWholeTake } from '../audio/takes';
+import { useT } from '../i18n';
 
 const HEADER_W = 264;
 export const LOOP_MIME = 'application/x-mm-loop';
@@ -23,6 +24,7 @@ export function Timeline() {
   const loop = project.loop;
   const punch = project.punch;
   const st = useStore.getState();
+  const T = useT();
 
   const bb = barBeats(project);
   // a grade do piano roll (fora da timeline) também desenha os compassos com este tamanho
@@ -209,29 +211,29 @@ export function Timeline() {
         <div className="ruler-row">
           <div className="corner" style={{ width: HEADER_W }}>
             <div className="corner-line">
-              <span>Nova trilha:</span>
-              <button title="Trilha de instrumento virtual" onClick={() => add('instrument')}>🎹</button>
-              <button title="Trilha de bateria" onClick={() => add('drums')}>🥁</button>
+              <span>{T.timeline.newTrack}</span>
+              <button title={T.timeline.newInstrument} onClick={() => add('instrument')}>🎹</button>
+              <button title={T.timeline.newDrums} onClick={() => add('drums')}>🥁</button>
               <button
-                title="Trilha de percussão: bongô, conga, chocalho, agogô, pandeirola, triângulo, cuíca…"
+                title={T.timeline.newPerc}
                 onClick={() => {
                   const n = useStore.getState().project.tracks.filter((x) => x.instrument === PERC_INSTRUMENT).length;
-                  st.addTrack('drums', { instrument: PERC_INSTRUMENT, name: `Percussão ${n + 1}` });
+                  st.addTrack('drums', { instrument: PERC_INSTRUMENT, name: T.timeline.percName(n + 1) });
                 }}
               >
                 🪘
               </button>
-              <button title="Trilha de áudio (microfone / arquivo)" onClick={() => add('audio')}>🎤</button>
-              <button title="Trilha de grupo: soma outras trilhas (ex.: toda a bateria) para ajustar juntas" onClick={() => add('bus')}>🎚️</button>
+              <button title={T.timeline.newAudio} onClick={() => add('audio')}>🎤</button>
+              <button title={T.timeline.newBus} onClick={() => add('bus')}>🎚️</button>
             </div>
             <div className="corner-line">
-              <span>Seções:</span>
-              <button title="Novo marcador de seção no compasso do cursor (M)" onClick={() => st.addMarker(engine.getBeat())}>+ Marcador</button>
-              <button title="Seção anterior (,)" onClick={() => jumpMarker(-1)}>◀</button>
-              <button title="Próxima seção (.)" onClick={() => jumpMarker(1)}>▶</button>
+              <span>{T.timeline.sections}</span>
+              <button title={T.timeline.addMarkerTitle} onClick={() => st.addMarker(engine.getBeat())}>{T.timeline.addMarker}</button>
+              <button title={T.timeline.prevSection} onClick={() => jumpMarker(-1)}>◀</button>
+              <button title={T.timeline.nextSection} onClick={() => jumpMarker(1)}>▶</button>
             </div>
             <div className="corner-line">
-              <span>Acordes:</span>
+              <span>{T.timeline.chords}</span>
               <ChordTools />
             </div>
           </div>
@@ -243,7 +245,7 @@ export function Timeline() {
               <div
                 className={`loop-band ${loop.on ? 'on' : ''}`}
                 style={{ left: loop.start * ppb, width: (loop.end - loop.start) * ppb }}
-                title="Trecho do loop: arraste para mover, pelas bordas para ajustar. Duplo clique liga/desliga."
+                title={T.timeline.loopBand}
                 onPointerDown={(e) => dragLoop(e, 'move')}
                 onDoubleClick={() => st.toggleLoop(engine.getBeat())}
               >
@@ -255,7 +257,7 @@ export function Timeline() {
               <div
                 className={`punch-band ${punch.on ? 'on' : ''}`}
                 style={{ left: punch.start * ppb, width: (punch.end - punch.start) * ppb }}
-                title="Trecho de punch-in: a gravação só substitui o que está aqui. Arraste para mover, pelas bordas para ajustar. Duplo clique liga/desliga."
+                title={T.timeline.punchBand}
                 onPointerDown={(e) => dragLoop(e, 'move', 'punch')}
                 onDoubleClick={() => st.togglePunch(engine.getBeat())}
               >
@@ -296,7 +298,7 @@ export function Timeline() {
                   }}
                 >
                   <div className="region-name">
-                    {r.harmony && !r.noFollow && project.chords?.length ? <span className="follow-tag" title="Segue a trilha de acordes">♫ </span> : null}
+                    {r.harmony && !r.noFollow && project.chords?.length ? <span className="follow-tag" title={T.timeline.followsChords}>♫ </span> : null}
                     {r.name}
                     {r.gain !== undefined && r.gain !== 1 && <small> · {gainDb(r.gain)}</small>}
                   </div>
@@ -308,21 +310,20 @@ export function Timeline() {
               {recording?.trackId === t.id && <div className="rec-overlay" ref={recEl} />}
               {t.kind === 'bus' && (
                 <div className="lane-hint">
-                  Grupo: {project.tracks.filter((c) => c.output === t.id).map((c) => c.name).join(', ') || 'nenhuma trilha ainda'} · escolha a saída das
-                  trilhas na aba Mixer
+                  {T.timeline.busHint(project.tracks.filter((c) => c.output === t.id).map((c) => c.name).join(', '))}
                 </div>
               )}
               {(t.kind === 'instrument' || t.kind === 'drums') && !project.regions.some((r) => r.trackId === t.id) && (
                 <div className="lane-hint">
                   {t.kind === 'drums'
                     ? t.instrument === PERC_INSTRUMENT
-                      ? 'Escolha um ritmo de percussão no seletor ao lado · ou duplo clique para criar uma região e desenhar'
-                      : 'Escolha um estilo de bateria no seletor ao lado · ou arraste um loop'
-                    : 'Duplo clique para criar uma região · ou arraste um loop'}
+                      ? T.timeline.percHint
+                      : T.timeline.drumsHint
+                    : T.timeline.instrumentHint}
                 </div>
               )}
               {t.kind === 'audio' && !project.regions.some((r) => r.trackId === t.id) && !recording && (
-                <div className="lane-hint">Selecione a trilha e aperte ● para gravar · ou solte um arquivo de áudio</div>
+                <div className="lane-hint">{T.timeline.audioHint}</div>
               )}
             </div>
           </div>
@@ -332,9 +333,9 @@ export function Timeline() {
         ))}
 
         <div className="dropzone" style={{ marginLeft: HEADER_W }}>
-          Arraste loops ou arquivos de áudio para cá para criar uma nova trilha
+          {T.timeline.dropzone}
         </div>
-        <div className="playhead" ref={head} style={{ left: HEADER_W }} onPointerDown={scrub} title="Arraste para mover o cursor" />
+        <div className="playhead" ref={head} style={{ left: HEADER_W }} onPointerDown={scrub} title={T.timeline.playhead} />
       </div>
     </div>
   );
@@ -346,6 +347,7 @@ export function Timeline() {
  */
 function DrumStylePicker({ track: t }: { track: Track }) {
   const isPerc = t.instrument === PERC_INSTRUMENT;
+  const T = useT();
   // mostra o estilo da região selecionada desta trilha, se ela veio de um estilo
   const current = useStore((s) => {
     const r = s.project.regions.find((x) => x.id === s.selectedRegionId && x.trackId === t.id);
@@ -356,13 +358,13 @@ function DrumStylePicker({ track: t }: { track: Track }) {
     <select
       className="th-style"
       value={current}
-      title={hasSel ? 'Trocar o ritmo da região selecionada' : `Inserir um ritmo de ${isPerc ? 'percussão' : 'bateria'} na posição do cursor`}
+      title={hasSel ? T.timeline.styleSwap : isPerc ? T.timeline.styleInsertPerc : T.timeline.styleInsertDrums}
       onChange={(e) => {
         if (e.target.value) applyDrumStyle(e.target.value, t.id, engine.getBeat());
         e.currentTarget.blur();
       }}
     >
-      <option value="">{hasSel ? 'Trocar…' : isPerc ? 'Ritmo…' : 'Estilo…'}</option>
+      <option value="">{hasSel ? T.timeline.swap : isPerc ? T.timeline.rhythm : T.timeline.style}</option>
       {(isPerc ? PERC_STYLES : DRUM_STYLES).map((g) => (
         <optgroup key={g.group} label={g.group}>
           {g.ids.map((id) => {
@@ -377,6 +379,7 @@ function DrumStylePicker({ track: t }: { track: Track }) {
 
 /** Viradas automáticas: de quantos em quantos compassos (na região selecionada ou em toda a trilha). */
 function FillPicker({ track: t }: { track: Track }) {
+  const T = useT();
   const value = useStore((s) => {
     const rs = s.project.regions.filter((x) => x.trackId === t.id && x.notes);
     return (rs.find((x) => x.id === s.selectedRegionId) ?? rs[0])?.fills ?? 0;
@@ -386,15 +389,15 @@ function FillPicker({ track: t }: { track: Track }) {
     <select
       className="th-fills"
       value={value}
-      title={`Viradas automáticas ${hasSel ? 'na região selecionada' : 'em todas as regiões da trilha'}`}
+      title={hasSel ? T.timeline.fillsSel : T.timeline.fillsAll}
       onChange={(e) => {
         setTrackFills(t.id, +e.target.value);
         e.currentTarget.blur();
       }}
     >
-      <optgroup label="Virada a cada">
+      <optgroup label={T.timeline.fillEvery}>
         {FILL_CHOICES.map((n) => (
-          <option key={n} value={n}>{n ? `${n} comp.` : 'Sem virada'}</option>
+          <option key={n} value={n}>{n ? T.timeline.fillBars(n) : T.timeline.noFill}</option>
         ))}
       </optgroup>
     </select>
@@ -410,6 +413,7 @@ function freezeState(t: Track): 'on' | 'stale' | 'off' {
 
 function TrackHeader({ track: t }: { track: Track }) {
   const st = useStore.getState();
+  const T = useT();
   useStore((s) => s.project.regions); // o estado do congelamento depende das regiões da trilha
   const nTakes = useStore((s) => (t.kind === 'audio' ? trackTakes(s.project, t.id).length : 0));
   const up = (patch: Partial<Track>, history = false) => st.updateTrack(t.id, patch, history);
@@ -423,11 +427,11 @@ function TrackHeader({ track: t }: { track: Track }) {
       <div className="th-top">
         <span className="th-icon">{KIND_ICON[t.kind]}</span>
         <input className="th-name" value={t.name} onChange={(e) => up({ name: e.target.value })} />
-        <button className={`ms ${t.mute ? 'mute' : ''}`} title="Mudo" onClick={() => up({ mute: !t.mute }, true)}>M</button>
-        <button className={`ms ${t.solo ? 'solo' : ''}`} title="Solo" onClick={() => up({ solo: !t.solo }, true)}>S</button>
+        <button className={`ms ${t.mute ? 'mute' : ''}`} title={T.timeline.mute} onClick={() => up({ mute: !t.mute }, true)}>M</button>
+        <button className={`ms ${t.solo ? 'solo' : ''}`} title={T.timeline.solo} onClick={() => up({ solo: !t.solo }, true)}>S</button>
         <button
           className={`ms auto ${t.autoView ? 'on' : ''} ${activeLanes(t).length ? 'has' : ''}`}
-          title="Automação: volume, pan e envios mudando ao longo da música"
+          title={T.timeline.automation}
           onClick={() => up({ autoView: t.autoView ? undefined : activeLanes(t)[0]?.param ?? 'volume' }, false)}
         >
           A
@@ -435,7 +439,7 @@ function TrackHeader({ track: t }: { track: Track }) {
         {nTakes > 1 && (
           <button
             className={`ms takes ${t.takesView ? 'on' : ''}`}
-            title={`Takes (${nTakes} gravações): abre as faixas para escolher o melhor pedaço de cada uma`}
+            title={T.timeline.takes(nTakes)}
             onClick={() => up({ takesView: !t.takesView || undefined }, false)}
           >
             T
@@ -446,23 +450,23 @@ function TrackHeader({ track: t }: { track: Track }) {
             className={`ms freeze ${frozen}`}
             title={
               frozen === 'on'
-                ? 'Trilha congelada: o instrumento e os pedais/amp já estão renderizados em áudio (alivia o processador). Clique para descongelar.'
+                ? T.timeline.frozenOn
                 : frozen === 'stale'
-                  ? 'A trilha mudou depois de congelar e está tocando ao vivo. Clique para congelar de novo.'
-                  : 'Congelar: renderiza o instrumento e os pedais/amp em áudio para aliviar o processador. Volume, pan, EQ, compressor e envios continuam ajustáveis; mudar notas ou pedais volta a tocar ao vivo.'
+                  ? T.timeline.frozenStale
+                  : T.timeline.freeze
             }
             onClick={() => (frozen === 'on' ? engine.unfreezeTrack(t.id) : void engine.freezeTrack(t.id))}
           >
             ❄
           </button>
         )}
-        <button className="ms x" title="Excluir trilha" onClick={() => st.removeTrack(t.id)}>✕</button>
+        <button className="ms x" title={T.timeline.deleteTrack} onClick={() => st.removeTrack(t.id)}>✕</button>
       </div>
       <div className="th-bot">
         {t.kind === 'instrument' ? (
           <select
             value={t.instrument}
-            title="Instrumento"
+            title={T.timeline.instrument}
             onChange={(e) => {
               up({ instrument: e.target.value }, true);
               e.currentTarget.blur();
@@ -475,11 +479,11 @@ function TrackHeader({ track: t }: { track: Track }) {
             ))}
           </select>
         ) : (
-          t.kind === 'drums' ? (t.instrument === PERC_INSTRUMENT ? <DrumStylePicker track={t} /> : <><DrumStylePicker track={t} /><FillPicker track={t} /></>) : t.kind === 'bus' ? <span className="th-input">Grupo</span> : <InputButton />
+          t.kind === 'drums' ? (t.instrument === PERC_INSTRUMENT ? <DrumStylePicker track={t} /> : <><DrumStylePicker track={t} /><FillPicker track={t} /></>) : t.kind === 'bus' ? <span className="th-input">{T.timeline.group}</span> : <InputButton />
 
         )}
-        <Slider className="vol" title="Volume" min={0} max={1} step={0.01} value={t.volume} reset={0.8} onChange={(v) => up({ volume: v })} />
-        <Slider className="pan" title="Pan (duplo clique centraliza)" min={-1} max={1} step={0.05} value={t.pan} reset={0} onChange={(v) => up({ pan: v })} />
+        <Slider className="vol" title={T.timeline.volume} min={0} max={1} step={0.01} value={t.volume} reset={0.8} onChange={(v) => up({ volume: v })} />
+        <Slider className="pan" title={T.timeline.pan} min={-1} max={1} step={0.05} value={t.pan} reset={0} onChange={(v) => up({ pan: v })} />
       </div>
       <Meter trackId={t.id} />
       <Spectrum trackId={t.id} color={t.color} points={64} />
@@ -494,10 +498,11 @@ function TrackHeader({ track: t }: { track: Track }) {
 function InputButton() {
   const open = useStore((s) => s.inputOpen);
   const channel = useStore((s) => s.inputChannel);
+  const T = useT();
   return (
     <select
       className={`th-input ${open ? 'on' : ''}`}
-      title="Canal da placa de áudio onde a guitarra ou o microfone está ligado"
+      title={T.timeline.inputTitle}
       value={open ? String(channel) : 'off'}
       onChange={(e) => {
         const v = e.target.value;
@@ -515,11 +520,11 @@ function InputButton() {
         void engine.openInput();
       }}
     >
-      <option value="off">Entrada desligada</option>
-      <option value="0">● Entrada 1</option>
-      <option value="1">● Entrada 2</option>
-      <option value="2">● Entradas 1 + 2</option>
-      <option value="config">Configurar…</option>
+      <option value="off">{T.timeline.inputOff}</option>
+      <option value="0">{T.timeline.input1}</option>
+      <option value="1">{T.timeline.input2}</option>
+      <option value="2">{T.timeline.input12}</option>
+      <option value="config">{T.timeline.inputConfig}</option>
     </select>
   );
 }
@@ -553,6 +558,7 @@ function Fades({ region: r, pxPerSec }: { region: Region; pxPerSec: number }) {
   const d = r.duration ?? 0;
   const fi = r.fadeIn ?? 0;
   const fo = r.fadeOut ?? 0;
+  const T = useT();
   const drag = (e: React.PointerEvent, which: 'fadeIn' | 'fadeOut') => {
     if (e.button !== 0) return;
     e.stopPropagation();
@@ -586,14 +592,14 @@ function Fades({ region: r, pxPerSec }: { region: Region; pxPerSec: number }) {
       <div
         className="fade-h"
         style={{ left: Math.min(fi * pxPerSec, d * pxPerSec - 9) }}
-        title="Fade-in: arraste para a direita (duplo clique zera)"
+        title={T.timeline.fadeIn}
         onPointerDown={(e) => drag(e, 'fadeIn')}
         onDoubleClick={(e) => reset(e, 'fadeIn')}
       />
       <div
         className="fade-h"
         style={{ right: Math.min(fo * pxPerSec, d * pxPerSec - 9) }}
-        title="Fade-out: arraste para a esquerda (duplo clique zera)"
+        title={T.timeline.fadeOut}
         onPointerDown={(e) => drag(e, 'fadeOut')}
         onDoubleClick={(e) => reset(e, 'fadeOut')}
       />
@@ -645,6 +651,7 @@ function TakeRows({ track: t, width, ppb }: { track: Track; width: number; ppb: 
   const st = useStore.getState();
   const takes = trackTakes(project, t.id).reverse();
   const [sel, setSel] = useState<{ n: number; a: number; b: number } | null>(null);
+  const T = useT();
 
   const down = (e: React.PointerEvent, n: number) => {
     if (e.button !== 0) return;
@@ -692,12 +699,12 @@ function TakeRows({ track: t, width, ppb }: { track: Track; width: number; ppb: 
         return (
           <div key={n} className="row take-row" style={{ height: TAKE_H }}>
             <div className="th take-th" style={{ width: HEADER_W, ['--c' as string]: t.color }}>
-              <span className={`take-label ${playing ? 'on' : ''}`}>Take {n}</span>
-              <button title="Usar este take inteiro" onClick={() => st.update((p) => pickWholeTake(p, t.id, n))}>Usar</button>
-              <button className="x" title="Apagar este take (onde ele tocava, entra o take mais novo que tem áudio ali)" onClick={() => st.update((p) => deleteTake(p, t.id, n))}>✕</button>
+              <span className={`take-label ${playing ? 'on' : ''}`}>{T.timeline.take(n)}</span>
+              <button title={T.timeline.useTakeTitle} onClick={() => st.update((p) => pickWholeTake(p, t.id, n))}>{T.timeline.useTake}</button>
+              <button className="x" title={T.timeline.deleteTake} onClick={() => st.update((p) => deleteTake(p, t.id, n))}>✕</button>
               {i === 0 && (project.takes ?? []).some((r) => r.trackId === t.id) && (
-                <button title="Descartar os pedaços que não estão em uso (fica só o que está tocando)" onClick={() => st.update((p) => clearUnusedTakes(p, t.id))}>
-                  Limpar
+                <button title={T.timeline.clearTakesTitle} onClick={() => st.update((p) => clearUnusedTakes(p, t.id))}>
+                  {T.timeline.clearTakes}
                 </button>
               )}
             </div>
@@ -707,7 +714,7 @@ function TakeRows({ track: t, width, ppb }: { track: Track; width: number; ppb: 
                   key={r.id}
                   className={`take-piece ${active ? 'on' : ''}`}
                   style={{ left: r.start * ppb, width: Math.max(3, regionLen(r, project.bpm) * ppb), ['--c' as string]: t.color }}
-                  title={active ? 'Tocando' : 'Clique para usar este pedaço · arraste para usar só um trecho'}
+                  title={active ? T.timeline.takePlaying : T.timeline.takePick}
                 >
                   <Wave region={r} color={t.color} />
                 </div>
@@ -734,6 +741,7 @@ function AutomationRow({ track: t, width, ppb }: { track: Track; width: number; 
   const points = lane?.points ?? [];
   const st = useStore.getState();
   const svg = useRef<SVGSVGElement>(null);
+  const T = useT();
 
   const y = (v: number) => 4 + (1 - (v - info.min) / (info.max - info.min)) * (AUTO_H - 8);
   const vAt = (py: number) => Math.min(info.max, Math.max(info.min, info.min + (1 - (py - 4) / (AUTO_H - 8)) * (info.max - info.min)));
@@ -799,15 +807,15 @@ function AutomationRow({ track: t, width, ppb }: { track: Track; width: number; 
   return (
     <div className="row auto-row">
       <div className="th auto-th" style={{ width: HEADER_W, ['--c' as string]: t.color }}>
-        <span className="auto-label">Automação</span>
+        <span className="auto-label">{T.timeline.automationLabel}</span>
         <select value={info.id} onChange={(e) => st.updateTrack(t.id, { autoView: e.target.value }, false)}>
           {params.map((p) => (
             <option key={p.id} value={p.id}>{used.includes(p.id) ? '● ' : ''}{p.name}</option>
           ))}
         </select>
         <div className="auto-tools">
-          <span className="auto-val">{points.length ? `${points.length} ponto${points.length > 1 ? 's' : ''}` : `fixo: ${info.format(info.base(t))}`}</span>
-          {points.length > 0 && <button title="Apagar todos os pontos deste parâmetro" onClick={() => save([], true)}>Limpar</button>}
+          <span className="auto-val">{points.length ? T.timeline.points(points.length) : T.timeline.fixed(info.format(info.base(t)))}</span>
+          {points.length > 0 && <button title={T.timeline.clearPointsTitle} onClick={() => save([], true)}>{T.timeline.clearPoints}</button>}
         </div>
       </div>
       <div className="lane auto-lane" style={{ width, height: AUTO_H }}>
@@ -816,11 +824,11 @@ function AutomationRow({ track: t, width, ppb }: { track: Track; width: number; 
           {line && <path d={line} className="auto-line" style={{ stroke: t.color }} />}
           {points.map((p, i) => (
             <circle key={i} data-i={i} cx={p.beat * ppb} cy={y(p.value)} r={5} className="auto-pt" style={{ fill: t.color }}>
-              <title>{`${info.format(p.value)} · compasso ${barBeatLabel(project, p.beat)} (duplo clique apaga)`}</title>
+              <title>{T.timeline.pointTitle(info.format(p.value), barBeatLabel(project, p.beat))}</title>
             </circle>
           ))}
         </svg>
-        {!points.length && <div className="lane-hint auto-hint">Clique para criar pontos e arraste para desenhar a curva de {info.name.toLowerCase()}</div>}
+        {!points.length && <div className="lane-hint auto-hint">{T.timeline.autoHint(info.name.toLowerCase())}</div>}
       </div>
     </div>
   );

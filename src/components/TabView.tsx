@@ -6,6 +6,7 @@ import { TUNINGS, Tuning, tuningOf } from '../audio/tuner';
 import { asciiTab, chordShape, fingering, stringLabel } from '../audio/tab';
 import { pref, savePref, useStore } from '../store';
 import { Project, TabNote, TabTech, Tablature, barBeats, projectEnd, uid } from '../types';
+import { tr, useT } from '../i18n';
 
 const BASS_INSTR = new Set(['ebass', 'dbass', 'bass']);
 
@@ -31,9 +32,9 @@ function songChords(p: Project): { chords: ChordEvent[]; fromLoops: boolean } {
 /** Seções da música (marcadores) com início e fim. */
 function sections(p: Project, total: number) {
   const m = p.markers ?? [];
-  if (!m.length) return [{ name: 'Música', start: 0, end: total }];
+  if (!m.length) return [{ name: tr().tab.song, start: 0, end: total }];
   const out = m.map((x, i) => ({ name: x.name, start: x.beat, end: m[i + 1]?.beat ?? total }));
-  if (out[0].start > 0) out.unshift({ name: 'Início', start: 0, end: out[0].start });
+  if (out[0].start > 0) out.unshift({ name: tr().tab.start, start: 0, end: out[0].start });
   return out;
 }
 
@@ -44,10 +45,11 @@ export function TabView() {
     setMode(m);
     savePref('mm.tabMode', m);
   };
+  const t = useT();
   const seg = (
     <div className="seg">
-      <button className={mode === 'tab' ? 'on' : ''} onClick={() => choose('tab')}>Tablatura</button>
-      <button className={mode === 'chart' ? 'on' : ''} onClick={() => choose('chart')}>Cifra</button>
+      <button className={mode === 'tab' ? 'on' : ''} onClick={() => choose('tab')}>{t.tab.tab}</button>
+      <button className={mode === 'chart' ? 'on' : ''} onClick={() => choose('chart')}>{t.tab.chart}</button>
     </div>
   );
   if (mode === 'tab') return <TabEditor seg={seg} />;
@@ -65,24 +67,24 @@ export function TabView() {
 // ---------- editor de tablatura ----------
 
 /** Durações oferecidas (em tempos = semínimas). */
-const DURS: { d: number; label: string; name: string }[] = [
-  { d: 4, label: '1', name: 'Semibreve (4 tempos)' },
-  { d: 2, label: '1/2', name: 'Mínima (2 tempos)' },
-  { d: 1, label: '1/4', name: 'Semínima (1 tempo)' },
-  { d: 0.5, label: '1/8', name: 'Colcheia (½ tempo)' },
-  { d: 0.25, label: '1/16', name: 'Semicolcheia (¼ de tempo)' },
-  { d: 0.125, label: '1/32', name: 'Fusa (⅛ de tempo)' },
+const DURS: { d: number; label: string }[] = [
+  { d: 4, label: '1' },
+  { d: 2, label: '1/2' },
+  { d: 1, label: '1/4' },
+  { d: 0.5, label: '1/8' },
+  { d: 0.25, label: '1/16' },
+  { d: 0.125, label: '1/32' },
 ];
 
-/** Técnicas: tecla, marca na tablatura e nome. */
-const TECHS: { t: TabTech; key: string; mark: string; name: string }[] = [
-  { t: 'h', key: 'H', mark: 'h', name: 'Hammer-on (ligado para cima)' },
-  { t: 'p', key: 'P', mark: 'p', name: 'Pull-off (ligado para baixo)' },
-  { t: '/', key: '/', mark: '/', name: 'Slide subindo' },
-  { t: '\\', key: '\\', mark: '\\', name: 'Slide descendo' },
-  { t: 'b', key: 'B', mark: 'b', name: 'Bend (puxar a corda 1 tom)' },
-  { t: '~', key: 'V', mark: '~', name: 'Vibrato' },
-  { t: 'pm', key: 'M', mark: '', name: 'Palm mute (abafado com a mão)' },
+/** Técnicas: tecla e marca na tablatura (o nome vem do idioma: t.tab.techs). */
+const TECHS: { t: TabTech; key: string; mark: string }[] = [
+  { t: 'h', key: 'H', mark: 'h' },
+  { t: 'p', key: 'P', mark: 'p' },
+  { t: '/', key: '/', mark: '/' },
+  { t: '\\', key: '\\', mark: '\\' },
+  { t: 'b', key: 'B', mark: 'b' },
+  { t: '~', key: 'V', mark: '~' },
+  { t: 'pm', key: 'M', mark: '' },
 ];
 const markOf = (t?: TabTech) => (t ? TECHS.find((x) => x.t === t)?.mark ?? '' : '');
 
@@ -101,7 +103,7 @@ function updateTab(id: string, fn: (t: Tablature) => Tablature, history = true) 
 
 function newTablature(p: Project, patch: Partial<Tablature> = {}): Tablature {
   const n = (p.tabs?.length ?? 0) + 1;
-  return { id: uid(), name: `Tablatura ${n}`, tuning: 'gtr', bars: 4, notes: [], ...patch };
+  return { id: uid(), name: tr().tab.newName(n), tuning: 'gtr', bars: 4, notes: [], ...patch };
 }
 
 /** Notas MIDI de uma tablatura (para ouvir ou levar para uma trilha). Notas mortas não soam. */
@@ -154,7 +156,7 @@ function tabText(p: Project, tab: Tablature, per: number): string {
     ...tab.notes.filter((n) => n.tech === 'pm').map((n) => ({ beat: n.beat, text: 'PM' })),
     ...songChords(p).chords.filter((c) => c.beat < tab.bars * bb).map((c) => ({ beat: c.beat, text: chordName(c) })),
   ];
-  const head = `${p.name || 'Música'} — ${tab.name}\nAfinação: ${tuning.name} · ${p.bpm} BPM\n\n`;
+  const head = tr().tab.textHead(p.name || tr().tab.song, tab.name, tuning.name, p.bpm);
   return head + asciiTab(notes, tuning.strings, bb, tab.bars, per, labels);
 }
 
@@ -206,6 +208,7 @@ function TabEditor({ seg }: { seg: React.ReactNode }) {
   const digit = useRef<{ at: number; key: string; val: number } | null>(null);
   const boxRef = useRef<HTMLDivElement>(null);
   const [importId, setImportId] = useState('');
+  const T = useT();
 
   const tuning = tuningOf(tab?.tuning);
   const strings = tuning.strings;
@@ -437,7 +440,7 @@ function TabEditor({ seg }: { seg: React.ReactNode }) {
 
   const importSelect = (
     <label>
-      Gerar de uma trilha
+      {T.tab.fromTrack}
       <select
         value={importId}
         onChange={(e) => {
@@ -446,9 +449,9 @@ function TabEditor({ seg }: { seg: React.ReactNode }) {
           if (t) create(t);
         }}
         disabled={!playable.length}
-        title="Cria uma tablatura com as notas de uma trilha MIDI do projeto, em cordas e casas tocáveis (dá para editar depois)"
+        title={T.tab.fromTrackTitle}
       >
-        <option value="">{playable.length ? 'Escolha…' : 'Nenhuma trilha com notas'}</option>
+        <option value="">{playable.length ? T.tab.choose : T.tab.noTracks}</option>
         {playable.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
       </select>
     </label>
@@ -460,10 +463,10 @@ function TabEditor({ seg }: { seg: React.ReactNode }) {
         <div className="roll-bar">{seg}</div>
         <div className="tab-scroll">
           <div className="tab-empty">
-            <h2>Editor de tablatura</h2>
-            <p>Escreva as tablaturas das suas músicas: escolha a afinação, clique numa corda e digite a casa.</p>
+            <h2>{T.tab.editor}</h2>
+            <p>{T.tab.intro}</p>
             <div className="tab-empty-actions">
-              <button className="primary" onClick={() => create(newTablature(project))}>+ Nova tablatura</button>
+              <button className="primary" onClick={() => create(newTablature(project))}>{T.tab.newTab}</button>
               {importSelect}
             </div>
           </div>
@@ -501,29 +504,29 @@ function TabEditor({ seg }: { seg: React.ReactNode }) {
       <div className="roll-bar">
         {seg}
         <label>
-          Tablatura
+          {T.tab.tab}
           <select value={tab.id} onChange={(e) => select(e.target.value)}>
             {tabs.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
           </select>
         </label>
-        <button title="Nova tablatura em branco" onClick={() => create(newTablature(project, { tuning: tab.tuning }))}>+ Nova</button>
+        <button title={T.tab.newBlankTitle} onClick={() => create(newTablature(project, { tuning: tab.tuning }))}>{T.tab.newBlank}</button>
         <button
-          title="Renomear esta tablatura"
+          title={T.tab.renameTitle}
           onClick={() => {
-            const name = prompt('Nome da tablatura', tab.name)?.trim();
+            const name = prompt(T.tab.namePrompt, tab.name)?.trim();
             if (name) updateTab(tab.id, (t) => ({ ...t, name }));
           }}
         >
-          Renomear
+          {T.tab.rename}
         </button>
         <button
-          title="Apagar esta tablatura (dá para desfazer com Ctrl+Z)"
-          onClick={() => confirm(`Apagar a tablatura "${tab.name}"?`) && st().update((p) => ({ ...p, tabs: (p.tabs ?? []).filter((t) => t.id !== tab.id) }))}
+          title={T.tab.deleteTitle}
+          onClick={() => confirm(T.tab.deleteConfirm(tab.name)) && st().update((p) => ({ ...p, tabs: (p.tabs ?? []).filter((t) => t.id !== tab.id) }))}
         >
-          Apagar
+          {T.tab.delete}
         </button>
         <label>
-          Afinação
+          {T.tab.tuning}
           <select
             value={tuning.id}
             onChange={(e) => {
@@ -542,31 +545,31 @@ function TabEditor({ seg }: { seg: React.ReactNode }) {
         {importSelect}
       </div>
       <div className="roll-bar tab-tools">
-        <button className={`play ${playing ? 'on' : ''}`} title="Ouvir a partir do compasso do cursor (Espaço, com a tablatura selecionada)" onClick={() => void play()}>
-          {playing ? '■ Parar' : '▶ Ouvir'}
+        <button className={`play ${playing ? 'on' : ''}`} title={T.tab.playTitle} onClick={() => void play()}>
+          {playing ? T.tab.stop : T.tab.play}
         </button>
-        <div className="seg" title="Duração das notas (+ e − mudam; . pontua)">
+        <div className="seg" title={T.tab.durTitle}>
           {DURS.map((x) => (
-            <button key={x.d} className={dur === x.d ? 'on' : ''} title={x.name} onClick={() => setDur(x.d)}>{x.label}</button>
+            <button key={x.d} className={dur === x.d ? 'on' : ''} title={T.tab.durs[x.d]} onClick={() => setDur(x.d)}>{x.label}</button>
           ))}
-          <button className={dotted ? 'on' : ''} title="Pontuada: dura metade a mais (tecla .)" onClick={() => setDur(dur, !dotted)}>•</button>
+          <button className={dotted ? 'on' : ''} title={T.tab.dottedTitle} onClick={() => setDur(dur, !dotted)}>•</button>
         </div>
-        <div className="seg" title="Técnicas da nota no cursor">
+        <div className="seg" title={T.tab.techTitle}>
           {TECHS.map((x) => (
-            <button key={x.t} className={here?.tech === x.t ? 'on' : ''} disabled={!here} title={`${x.name} — tecla ${x.key}`} onClick={() => toggleTech(x.t)}>
+            <button key={x.t} className={here?.tech === x.t ? 'on' : ''} disabled={!here} title={T.tab.techKey(T.tab.techs[x.t], x.key)} onClick={() => toggleTech(x.t)}>
               {x.t === 'pm' ? 'PM' : x.mark}
             </button>
           ))}
-          <button className={here?.fret === -1 ? 'on' : ''} title="Nota morta (abafada, sem altura) — tecla X" onClick={() => writeFret(-1)}>x</button>
+          <button className={here?.fret === -1 ? 'on' : ''} title={T.tab.deadNote} onClick={() => writeFret(-1)}>x</button>
         </div>
         <div className="seg">
-          <button title="Inserir um compasso vazio antes do compasso do cursor" onClick={insertBar}>+ Compasso</button>
-          <button title="Apagar o compasso do cursor" onClick={deleteBar}>− Compasso</button>
-          <button title="Copiar o compasso do cursor (Ctrl+C)" onClick={copyBar}>Copiar</button>
-          <button title="Colar no compasso do cursor (Ctrl+V)" onClick={pasteBar}>Colar</button>
+          <button title={T.tab.addBarTitle} onClick={insertBar}>{T.tab.addBar}</button>
+          <button title={T.tab.delBarTitle} onClick={deleteBar}>{T.tab.delBar}</button>
+          <button title={T.tab.copyTitle} onClick={copyBar}>{T.tab.copy}</button>
+          <button title={T.tab.pasteTitle} onClick={pasteBar}>{T.tab.paste}</button>
         </div>
         <label>
-          Compassos por linha
+          {T.tab.barsPerLine}
           <select
             value={per}
             onChange={(e) => {
@@ -579,7 +582,7 @@ function TabEditor({ seg }: { seg: React.ReactNode }) {
         </label>
         <span className="tab-spacer" />
         <button
-          title="Cria uma trilha MIDI com esta tablatura (guitarra ou baixo), para tocar junto com a música e passar pelo amp"
+          title={T.tab.makeTrackTitle}
           disabled={!tab.notes.some((x) => x.fret >= 0)}
           onClick={() => {
             const s = st();
@@ -587,18 +590,18 @@ function TabEditor({ seg }: { seg: React.ReactNode }) {
             s.addRegion({ trackId: track.id, name: tab.name, start: 0, length: tab.bars * bb, notes: tabPitches(tab).map((x) => ({ ...x, id: uid() })) });
           }}
         >
-          Criar trilha
+          {T.tab.makeTrack}
         </button>
-        <button title="Copiar a tablatura como texto (para colar em mensagem, e-mail, site de cifras…)" onClick={() => void copy(tabText(project, tab, per))}>Copiar texto</button>
-        <button title="Imprimir (ou salvar em PDF pela janela de impressão)" onClick={() => window.print()}>Imprimir</button>
+        <button title={T.tab.copyTextTitle} onClick={() => void copy(tabText(project, tab, per))}>{T.tab.copyText}</button>
+        <button title={T.tab.printTitle} onClick={() => window.print()}>{T.tab.print}</button>
       </div>
       <div className="tab-scroll print-area">
         <div className="tab-sheet tab-editor" ref={boxRef} tabIndex={0} onKeyDown={onKeyDown}>
-          <h2>{project.name || 'Música'} <small>— {tab.name} · {tuning.name} · {project.bpm} BPM</small></h2>
+          <h2>{project.name || T.tab.song} <small>— {tab.name} · {tuning.name} · {project.bpm} BPM</small></h2>
           <p className="tab-help">
-            Clique numa corda e digite a casa (0–24) · <kbd>←</kbd><kbd>→</kbd> anda · <kbd>↑</kbd><kbd>↓</kbd> troca de corda · <kbd>Del</kbd> apaga ·{' '}
-            <kbd>X</kbd> nota morta · <kbd>H</kbd> <kbd>P</kbd> <kbd>/</kbd> <kbd>\</kbd> <kbd>B</kbd> <kbd>V</kbd> <kbd>M</kbd> técnicas · <kbd>+</kbd><kbd>−</kbd> duração ·{' '}
-            <kbd>Espaço</kbd> ouvir
+            {T.tab.help.click} <kbd>←</kbd><kbd>→</kbd> {T.tab.help.walk} <kbd>↑</kbd><kbd>↓</kbd> {T.tab.help.string} <kbd>Del</kbd> {T.tab.help.erase}{' '}
+            <kbd>X</kbd> {T.tab.help.dead} <kbd>H</kbd> <kbd>P</kbd> <kbd>/</kbd> <kbd>\</kbd> <kbd>B</kbd> <kbd>V</kbd> <kbd>M</kbd> {T.tab.help.techs} <kbd>+</kbd><kbd>−</kbd> {T.tab.help.dur}{' '}
+            <kbd>{T.tab.help.space}</kbd> {T.tab.help.listen}
           </p>
           {lines}
         </div>
@@ -718,11 +721,12 @@ const TabLine = memo(function TabLine(props: {
 // ---------- cifra ----------
 
 function ChartControls() {
+  const t = useT();
   return (
     <>
-      <span className="hint">Os acordes por seção. Sem a trilha de acordes, a cifra sai dos loops.</span>
-      <button title="Copiar a cifra como texto" onClick={() => void copy(chartText(useStore.getState().project))}>Copiar texto</button>
-      <button title="Imprimir (ou salvar em PDF pela janela de impressão)" onClick={() => window.print()}>Imprimir</button>
+      <span className="hint">{t.tab.chartHint}</span>
+      <button title={t.tab.copyChartTitle} onClick={() => void copy(chartText(useStore.getState().project))}>{t.tab.copyText}</button>
+      <button title={t.tab.printTitle} onClick={() => window.print()}>{t.tab.print}</button>
     </>
   );
 }
@@ -750,7 +754,7 @@ function chartRows(p: Project) {
 
 function chartText(p: Project): string {
   const { secs } = chartRows(p);
-  let out = `${p.name || 'Música'}\n${p.bpm} BPM\n\n`;
+  let out = `${p.name || tr().tab.song}\n${p.bpm} BPM\n\n`;
   for (const s of secs) {
     out += `[${s.name}]\n`;
     for (let i = 0; i < s.bars.length; i += 4) out += '| ' + s.bars.slice(i, i + 4).map((b) => b.join(' ').padEnd(8)).join(' | ') + ' |\n';
@@ -761,15 +765,16 @@ function chartText(p: Project): string {
 
 function ChordChart() {
   const project = useStore((s) => s.project);
-  const { secs, chords, fromLoops } = useMemo(() => chartRows(project), [project]);
+  const t = useT();
+  const { secs, chords, fromLoops } = useMemo(() => chartRows(project), [project, t]);
   if (!chords.length) {
-    return <div className="empty">Ainda não há acordes. Escreva na trilha de acordes (embaixo das seções) ou use loops de baixo, acordes ou melodia.</div>;
+    return <div className="empty">{t.tab.noChords}</div>;
   }
   const unique = [...new Map(chords.map((c) => [chordName(c).split('/')[0], c])).values()];
   return (
     <div className="chart">
-      <h2>{project.name || 'Música'} <small>— {project.bpm} BPM</small></h2>
-      {fromLoops && <p className="hint">Sem trilha de acordes: estes são os acordes em que os loops foram escritos.</p>}
+      <h2>{project.name || t.tab.song} <small>— {project.bpm} BPM</small></h2>
+      {fromLoops && <p className="hint">{t.tab.fromLoops}</p>}
       <div className="chart-shapes">
         {unique.map((c) => <ChordDiagram key={chordName(c)} c={c} />)}
       </div>
@@ -794,11 +799,12 @@ function ChordDiagram({ c }: { c: ChordEvent }) {
   const shape = chordShape(c);
   const name = chordName({ root: c.root, q: c.q, flat: c.flat });
   const W = 70, H = 86, L = 12, T = 22, SW = 10, FH = 12;
+  const tt = useT();
   if (!shape) {
     return (
       <div className="chord-diagram">
         <b>{name}</b>
-        <small>sem desenho</small>
+        <small>{tt.tab.noShape}</small>
       </div>
     );
   }

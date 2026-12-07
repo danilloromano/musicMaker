@@ -11,8 +11,9 @@ import { ARP_MODES, ARP_RATES, DEFAULT_ARP } from '../audio/arp';
 import { FEEL_LEVELS, feelOf } from '../audio/feel';
 import { outputOf, sendAmount, sendsOf, sidechainOf } from '../audio/routing';
 import { KIND_ICON, Reduction, Slider, Spectrum } from './ui';
+import { tr, useT } from '../i18n';
 
-const num = (v: number, d = 1) => v.toFixed(d).replace('.', ',');
+const num = (v: number, d = 1) => tr().num(v, d);
 const hz = (f: number) => (f >= 1000 ? `${num(f / 1000, f >= 10000 ? 1 : 2)} kHz` : `${Math.round(f)} Hz`);
 const signed = (v: number) => `${v > 0 ? '+' : ''}${num(v)} dB`;
 
@@ -46,6 +47,7 @@ export function EqEditor({ track: t }: { track: Track }) {
   const [sel, setSel] = useState<Handle>(1);
   const plot = useRef<HTMLDivElement>(null);
   const lastWheel = useRef(0);
+  const T = useT();
 
   const curve = useMemo(() => {
     const db = eqResponse(eq, FREQS);
@@ -131,14 +133,14 @@ export function EqEditor({ track: t }: { track: Track }) {
 
   const handles: Handle[] = ['hp', 0, 1, 2, 3, 'lp'];
   const color = (h: Handle) => (h === 'hp' || h === 'lp' ? '#5fb4ff' : BAND_COLORS[h]);
-  const label = (h: Handle) => (h === 'hp' ? 'PA' : h === 'lp' ? 'PB' : String(h + 1));
+  const label = (h: Handle) => (h === 'hp' ? T.fx.hpShort : h === 'lp' ? T.fx.lpShort : String(h + 1));
 
   return (
     <div className="fx-card wide eq-card">
       <div className="eq-head">
-        <h4>Equalizador</h4>
-        <small className="eq-tip">Arraste os pontos · roda do mouse num médio ajusta a largura · duplo clique liga/desliga</small>
-        <button className="eq-reset" onClick={() => setEq(t.id, () => defaultEq(), true)}>Zerar EQ</button>
+        <h4>{T.fx.eq}</h4>
+        <small className="eq-tip">{T.fx.eqTip}</small>
+        <button className="eq-reset" onClick={() => setEq(t.id, () => defaultEq(), true)}>{T.fx.eqReset}</button>
       </div>
       <div className="eq-graph">
         <Spectrum trackId={t.id} color={t.color} points={200} labels className="eq-spec" />
@@ -164,7 +166,7 @@ export function EqEditor({ track: t }: { track: Track }) {
                 style={{ left: `${x * 100}%`, top: `${y * 100}%`, '--c': color(h) } as React.CSSProperties}
                 onPointerDown={drag(h)}
                 onDoubleClick={() => toggle(h)}
-                title={h === 'hp' ? 'Passa-altas' : h === 'lp' ? 'Passa-baixas' : BAND_NAMES[h]}
+                title={h === 'hp' ? T.fx.highpass : h === 'lp' ? T.fx.lowpass : BAND_NAMES[h]}
               >
                 {label(h)}
               </div>
@@ -193,7 +195,8 @@ function BandControls({ h, eq, trackId, selected, color, onSelect, onToggle }: {
 }) {
   const band = typeof h === 'number' ? eq.bands[h] : null;
   const on = h === 'hp' ? eq.hp.on : h === 'lp' ? eq.lp.on : band!.on;
-  const name = h === 'hp' ? 'Passa-altas' : h === 'lp' ? 'Passa-baixas' : BAND_NAMES[h];
+  const T = useT();
+  const name = h === 'hp' ? T.fx.highpass : h === 'lp' ? T.fx.lowpass : BAND_NAMES[h];
   const setBand = (patch: Partial<TrackEq['bands'][number]>) =>
     setEq(trackId, (q) => {
       const bands = q.bands.slice();
@@ -204,7 +207,7 @@ function BandControls({ h, eq, trackId, selected, color, onSelect, onToggle }: {
   return (
     <div className={`eq-band ${selected ? 'sel' : ''} ${on ? '' : 'off'}`} style={{ '--c': color } as React.CSSProperties} onPointerDown={onSelect}>
       <div className="eq-band-head">
-        <button className={on ? 'toggle on' : 'toggle'} onClick={onToggle} title={on ? 'Desligar' : 'Ligar'}>{on ? '●' : '○'}</button>
+        <button className={on ? 'toggle on' : 'toggle'} onClick={onToggle} title={on ? T.fx.turnOff : T.fx.turnOn}>{on ? '●' : '○'}</button>
         <b>{name}</b>
       </div>
       {h === 'hp' && (
@@ -214,7 +217,7 @@ function BandControls({ h, eq, trackId, selected, color, onSelect, onToggle }: {
           <div className="presets">
             {([12, 24] as const).map((s) => (
               <button key={s} className={eq.hp.slope === s ? 'on' : ''} onClick={() => setEq(trackId, (q) => ({ ...q, hp: { ...q.hp, slope: s } }), true)}>
-                {s} dB/oit
+                {T.fx.slope(s)}
               </button>
             ))}
           </div>
@@ -230,12 +233,12 @@ function BandControls({ h, eq, trackId, selected, color, onSelect, onToggle }: {
         <>
           <span className="eq-v">{hz(band.freq)} · {signed(band.gain)}</span>
           <FreqSlider value={band.freq} min={EQ_F_MIN} max={EQ_F_MAX} reset={def.bands[h as number].freq} onChange={(f) => setBand({ freq: f })} />
-          <Slider min={-EQ_GAIN_MAX} max={EQ_GAIN_MAX} step={0.5} value={band.gain} reset={0} onChange={(g) => setBand({ gain: g })} title="Ganho" />
+          <Slider min={-EQ_GAIN_MAX} max={EQ_GAIN_MAX} step={0.5} value={band.gain} reset={0} onChange={(g) => setBand({ gain: g })} title={T.fx.gain} />
           {BAND_TYPES[h as number] === 'peaking' && (
             <>
-              <span className="eq-v small">Largura Q {num(band.q, 2)}</span>
+              <span className="eq-v small">{T.fx.width(num(band.q, 2))}</span>
               <Slider min={0} max={1000} step={1} value={(Math.log(band.q / 0.2) / Math.log(60)) * 1000} reset={(Math.log(1 / 0.2) / Math.log(60)) * 1000}
-                onChange={(v) => setBand({ q: Math.round(0.2 * 60 ** (v / 1000) * 100) / 100 })} title="Largura (Q): baixo = largo, alto = estreito" />
+                onChange={(v) => setBand({ q: Math.round(0.2 * 60 ** (v / 1000) * 100) / 100 })} title={T.fx.widthTitle} />
             </>
           )}
         </>
@@ -249,12 +252,13 @@ function BandControls({ h, eq, trackId, selected, color, onSelect, onToggle }: {
 export function CompEditor({ track: t }: { track: Track }) {
   const c = compOf(t.fx);
   const set = (k: keyof TrackComp) => (v: number) => setComp(t.id, (x) => ({ ...x, [k]: v }));
+  const T = useT();
   const active = COMP_PRESETS.find((p) => (Object.keys(p.c) as (keyof typeof p.c)[]).every((k) => p.c[k] === c[k]));
   return (
     <div className="fx-card comp-card">
       <div className="eq-head">
-        <h4>Compressor</h4>
-        <button className={c.on ? 'toggle on' : 'toggle'} onClick={() => setComp(t.id, (x) => ({ ...x, on: !x.on }), true)}>{c.on ? 'Ligado' : 'Desligado'}</button>
+        <h4>{T.fx.comp}</h4>
+        <button className={c.on ? 'toggle on' : 'toggle'} onClick={() => setComp(t.id, (x) => ({ ...x, on: !x.on }), true)}>{c.on ? T.fx.on : T.fx.off}</button>
       </div>
       <div className="presets">
         {COMP_PRESETS.map((p) => (
@@ -265,12 +269,12 @@ export function CompEditor({ track: t }: { track: Track }) {
       </div>
       <div className="comp-body">
         <div className="comp-sliders">
-          <CRow label="Limiar" v={`${num(c.threshold)} dB`}><Slider min={-60} max={0} step={0.5} value={c.threshold} reset={DEFAULT_COMP.threshold} onChange={set('threshold')} /></CRow>
-          <CRow label="Razão" v={`${num(c.ratio)} : 1`}><Slider min={1} max={20} step={0.1} value={c.ratio} reset={DEFAULT_COMP.ratio} onChange={set('ratio')} /></CRow>
-          <CRow label="Ataque" v={`${num(c.attack, c.attack < 10 ? 1 : 0)} ms`}><Slider min={0.1} max={100} step={0.1} value={c.attack} reset={DEFAULT_COMP.attack} onChange={set('attack')} /></CRow>
-          <CRow label="Recuperação" v={`${Math.round(c.release)} ms`}><Slider min={10} max={1000} step={5} value={c.release} reset={DEFAULT_COMP.release} onChange={set('release')} /></CRow>
-          <CRow label="Joelho" v={`${num(c.knee)} dB`}><Slider min={0} max={30} step={0.5} value={c.knee} reset={DEFAULT_COMP.knee} onChange={set('knee')} /></CRow>
-          <CRow label="Compensação" v={signed(c.makeup)}><Slider min={0} max={24} step={0.5} value={c.makeup} reset={0} onChange={set('makeup')} /></CRow>
+          <CRow label={T.fx.threshold} v={`${num(c.threshold)} dB`}><Slider min={-60} max={0} step={0.5} value={c.threshold} reset={DEFAULT_COMP.threshold} onChange={set('threshold')} /></CRow>
+          <CRow label={T.fx.ratio} v={`${num(c.ratio)} : 1`}><Slider min={1} max={20} step={0.1} value={c.ratio} reset={DEFAULT_COMP.ratio} onChange={set('ratio')} /></CRow>
+          <CRow label={T.fx.attack} v={`${num(c.attack, c.attack < 10 ? 1 : 0)} ms`}><Slider min={0.1} max={100} step={0.1} value={c.attack} reset={DEFAULT_COMP.attack} onChange={set('attack')} /></CRow>
+          <CRow label={T.fx.release} v={`${Math.round(c.release)} ms`}><Slider min={10} max={1000} step={5} value={c.release} reset={DEFAULT_COMP.release} onChange={set('release')} /></CRow>
+          <CRow label={T.fx.knee} v={`${num(c.knee)} dB`}><Slider min={0} max={30} step={0.5} value={c.knee} reset={DEFAULT_COMP.knee} onChange={set('knee')} /></CRow>
+          <CRow label={T.fx.makeup} v={signed(c.makeup)}><Slider min={0} max={24} step={0.5} value={c.makeup} reset={0} onChange={set('makeup')} /></CRow>
         </div>
         <TransferCurve c={c} />
       </div>
@@ -321,13 +325,14 @@ export function SendsCard({ track: t }: { track: Track }) {
   const sends = useStore((s) => sendsOf(s.project));
   const tracks = useStore((s) => s.project.tracks);
   const buses = tracks.filter((b) => b.kind === 'bus');
+  const T = useT();
   const setSend = (id: string, v: number) => {
     const tr = fresh(t.id);
     if (tr) useStore.getState().updateTrack(t.id, { sends: { ...tr.sends, [id]: v } }, false);
   };
   return (
     <div className="fx-card sends-card">
-      <h4>Envios e saída</h4>
+      <h4>{T.fx.sends}</h4>
       {sends.map((s) => (
         <CRow key={s.id} label={s.name} v={`${Math.round(sendAmount(t, s.id) * 100)}%`}>
           <Slider min={0} max={1} step={0.01} value={sendAmount(t, s.id)} reset={0} onChange={(v) => setSend(s.id, v)} />
@@ -335,14 +340,14 @@ export function SendsCard({ track: t }: { track: Track }) {
       ))}
       {t.kind !== 'bus' && (
         <>
-          <span className="m-label">Saída</span>
+          <span className="m-label">{T.fx.output}</span>
           <select className="out-select" value={outputOf(t, tracks)?.id ?? ''} onChange={(e) => useStore.getState().updateTrack(t.id, { output: e.target.value || undefined })}>
-            <option value="">Master</option>
-            {buses.map((b) => <option key={b.id} value={b.id}>Grupo: {b.name}</option>)}
+            <option value="">{T.fx.master}</option>
+            {buses.map((b) => <option key={b.id} value={b.id}>{T.fx.groupName(b.name)}</option>)}
           </select>
         </>
       )}
-      <small className="hint">Os efeitos de envio (tipo de reverb, tempo do eco) se configuram na aba Mixer.</small>
+      <small className="hint">{T.fx.sendsHint}</small>
     </div>
   );
 }
@@ -352,30 +357,31 @@ export function SidechainCard({ track: t }: { track: Track }) {
   const tracks = useStore((s) => s.project.tracks);
   const sc = sidechainOf(t);
   const sources = tracks.filter((x) => x.id !== t.id && x.kind !== 'bus');
+  const T = useT();
   const set = (patch: Partial<Sidechain>, history = false) => {
     const tr = fresh(t.id);
     if (tr) useStore.getState().updateTrack(t.id, { fx: { ...tr.fx, sidechain: { ...sidechainOf(tr), ...patch } } }, history);
   };
   return (
     <div className="fx-card sc-card">
-      <h4>Sidechain</h4>
-      <span className="m-label">Abaixar quando toca</span>
+      <h4>{T.fx.sidechain}</h4>
+      <span className="m-label">{T.fx.duckWhen}</span>
       <select className="out-select" value={sc.source ?? ''} onChange={(e) => set({ source: e.target.value || null }, true)}>
-        <option value="">Desligado</option>
+        <option value="">{T.fx.off}</option>
         {sources.map((x) => <option key={x.id} value={x.id}>{KIND_ICON[x.kind]} {x.name}</option>)}
       </select>
       {sc.source && (
         <>
-          <CRow label="Quanto abaixa" v={`-${num(sc.depth)} dB`}><Slider min={1} max={30} step={0.5} value={sc.depth} reset={9} onChange={(v) => set({ depth: v })} /></CRow>
-          <CRow label="Sensibilidade" v={`${Math.round(sc.sens * 100)}%`}><Slider min={0} max={0.95} step={0.01} value={sc.sens} reset={0.6} onChange={(v) => set({ sens: v })} /></CRow>
-          <CRow label="Volta em" v={`${Math.round(sc.release)} ms`}><Slider min={30} max={800} step={5} value={sc.release} reset={180} onChange={(v) => set({ release: v })} /></CRow>
+          <CRow label={T.fx.depth} v={`-${num(sc.depth)} dB`}><Slider min={1} max={30} step={0.5} value={sc.depth} reset={9} onChange={(v) => set({ depth: v })} /></CRow>
+          <CRow label={T.fx.sens} v={`${Math.round(sc.sens * 100)}%`}><Slider min={0} max={0.95} step={0.01} value={sc.sens} reset={0.6} onChange={(v) => set({ sens: v })} /></CRow>
+          <CRow label={T.fx.back} v={`${Math.round(sc.release)} ms`}><Slider min={30} max={800} step={5} value={sc.release} reset={180} onChange={(v) => set({ release: v })} /></CRow>
           <Reduction get={() => {
             const g = engine.ready ? engine.duckLevel(t.id) : 1;
             return 20 * Math.log10(Math.max(1e-4, g));
           }} />
         </>
       )}
-      <small className="hint">O "bombeado" do pop e do eletrônico: o bumbo abaixa o baixo ou o pad para cada batida aparecer.</small>
+      <small className="hint">{T.fx.sidechainHint}</small>
     </div>
   );
 }
@@ -387,9 +393,10 @@ export function SidechainCard({ track: t }: { track: Track }) {
 export function FeelCard({ track: t }: { track: Track }) {
   const level = feelOf(t);
   const cur = FEEL_LEVELS.find((l) => l.id === level) ?? FEEL_LEVELS[1];
+  const T = useT();
   return (
     <div className="fx-card feel-card">
-      <h4>Toque humano</h4>
+      <h4>{T.fx.feel}</h4>
       <div className="presets">
         {FEEL_LEVELS.map((l) => (
           <button key={l.id} className={level === l.id ? 'on' : ''} title={l.desc} onClick={() => useStore.getState().updateTrack(t.id, { feel: l.id })}>
@@ -397,13 +404,14 @@ export function FeelCard({ track: t }: { track: Track }) {
           </button>
         ))}
       </div>
-      <small className="hint">{cur.desc}. {t.kind === 'drums' ? 'Na bateria: chimbal com a dinâmica da mão do baterista, bumbo e caixa firmes no tempo.' : 'Nos acordes, os dedos não caem exatamente juntos.'} As notas escritas não mudam.</small>
+      <small className="hint">{cur.desc}. {t.kind === 'drums' ? T.fx.feelDrums : T.fx.feelChords} {T.fx.feelSame}</small>
     </div>
   );
 }
 
 export function ArpCard({ track: t }: { track: Track }) {
   const arp = t.arp ?? { ...DEFAULT_ARP, on: false };
+  const T = useT();
   const set = (patch: Partial<Arp>, history = true) => {
     const tr = fresh(t.id);
     if (tr) useStore.getState().updateTrack(t.id, { arp: { ...(tr.arp ?? { ...DEFAULT_ARP, on: false }), ...patch } }, history);
@@ -411,27 +419,27 @@ export function ArpCard({ track: t }: { track: Track }) {
   return (
     <div className="fx-card arp-card">
       <div className="arp-head">
-        <h4>Arpejador</h4>
-        <button className={arp.on ? 'toggle on' : 'toggle'} onClick={() => set({ on: !arp.on })}>{arp.on ? 'Ligado' : 'Desligado'}</button>
+        <h4>{T.fx.arp}</h4>
+        <button className={arp.on ? 'toggle on' : 'toggle'} onClick={() => set({ on: !arp.on })}>{arp.on ? T.fx.on : T.fx.off}</button>
       </div>
-      <span className="m-label">Modo</span>
+      <span className="m-label">{T.fx.mode}</span>
       <select value={arp.mode} disabled={!arp.on} onChange={(e) => { set({ mode: e.target.value as Arp['mode'] }); e.currentTarget.blur(); }}>
         {ARP_MODES.map((m) => <option key={m.id} value={m.id} title={m.title}>{m.name}</option>)}
       </select>
-      <span className="m-label">Velocidade</span>
+      <span className="m-label">{T.fx.speed}</span>
       <select value={arp.rate} disabled={!arp.on} onChange={(e) => { set({ rate: +e.target.value }); e.currentTarget.blur(); }}>
         {ARP_RATES.map((r) => <option key={r.name} value={r.beats}>{r.name}</option>)}
       </select>
-      <span className="m-label">Oitavas</span>
+      <span className="m-label">{T.fx.octaves}</span>
       <div className="presets">
         {[1, 2, 3, 4].map((o) => (
           <button key={o} disabled={!arp.on || arp.mode === 'chord'} className={arp.octaves === o ? 'on' : ''} onClick={() => set({ octaves: o })}>{o}</button>
         ))}
       </div>
-      <CRow label="Duração" v={`${Math.round(arp.gate * 100)}%`}>
+      <CRow label={T.fx.gate} v={`${Math.round(arp.gate * 100)}%`}>
         <Slider min={0.1} max={1} step={0.01} value={arp.gate} reset={DEFAULT_ARP.gate} onChange={(v) => set({ gate: v }, false)} />
       </CRow>
-      <small className="hint">Segure um acorde (teclado, MIDI ou notas longas no Piano Roll) e ele vira arpejo no tempo da música. A gravação guarda o acorde: dá para trocar o arpejo depois.</small>
+      <small className="hint">{T.fx.arpHint}</small>
     </div>
   );
 }

@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { SPECTRUM_BINS, engine } from '../audio/engine';
 import { useStore } from '../store';
+import { tr, useT } from '../i18n';
 
 /** Executa `cb` a cada quadro de animação (playhead, medidores). */
 export function useRaf(cb: () => void) {
@@ -158,7 +159,7 @@ export function Spectrum({ trackId, color, points, labels = false, className = '
   return <canvas className={`spectrum ${className}`} ref={ref} />;
 }
 
-const fmtDb = (v: number) => (Number.isFinite(v) ? v.toFixed(1).replace('.', ',') : '–∞');
+const fmtDb = (v: number) => (Number.isFinite(v) ? tr().num(v, 1) : '–∞');
 
 /** Barra de redução de ganho (0 a -12 dB), atualizada a cada quadro. */
 export function Reduction({ get }: { get: () => number }) {
@@ -171,8 +172,9 @@ export function Reduction({ get }: { get: () => number }) {
     if (bar.current) bar.current.style.width = `${Math.min(100, (-shown.current / 12) * 100)}%`;
     if (txt.current) txt.current.textContent = `${fmtDb(shown.current)} dB`;
   });
+  const t = useT();
   return (
-    <div className="m-gr" title="Redução de ganho">
+    <div className="m-gr" title={t.ui.reduction}>
       <div className="m-gr-track"><div className="m-gr-fill" ref={bar} /></div>
       <span ref={txt} />
     </div>

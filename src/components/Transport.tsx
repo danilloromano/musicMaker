@@ -3,7 +3,8 @@ import { engine, renderWav } from '../audio/engine';
 import { masterOf } from '../audio/master';
 import { download, openProjectFile, saveProjectFile } from '../audio/persist';
 import { defaultProject, savePref, useStore } from '../store';
-import { KEY_LETTERS, barBeatLabel, barBeats, keyLabel, keyNamePt } from '../types';
+import { KEY_LETTERS, barBeatLabel, barBeats, keyLabel } from '../types';
+import { LANGS, Lang, useLang, useT } from '../i18n';
 import { importFiles } from '../audio/importFiles';
 import { withLoading } from '../loading';
 import { Meter, useRaf } from './ui';
@@ -29,6 +30,8 @@ export function Transport() {
   const loopOn = useStore((s) => !!s.project.loop?.on);
   const lyricsOpen = useStore((s) => s.lyricsOpen);
   const st = useStore.getState();
+  const t = useT();
+  const lang = useLang((s) => s.lang);
 
   const lcd = useRef<HTMLSpanElement>(null);
   const clock = useRef<HTMLSpanElement>(null);
@@ -62,17 +65,17 @@ export function Transport() {
       await engine.whenStretched();
       const project = useStore.getState().project;
       const fmt = (masterOf(project.master).exportFormat ?? 'wav').toUpperCase();
-      const { blob, ext, report } = await withLoading(`Exportando ${fmt}…`, (progress) => renderWav(project, engine.buffers, progress));
-      download(blob, `${project.name || 'musica'}.${ext}`);
+      const { blob, ext, report } = await withLoading(t.transport.exportingFmt(fmt), (progress) => renderWav(project, engine.buffers, progress));
+      download(blob, `${project.name || t.transport.defaultFileName}.${ext}`);
       st.set({ lastExport: report });
     } catch (e) {
-      alert('Falha ao exportar: ' + (e as Error).message);
+      alert(t.transport.exportFailed((e as Error).message));
     }
     setExporting(false);
   };
 
   const newProject = () => {
-    if (!confirm('Começar um projeto novo? O projeto atual será descartado (salve antes se quiser mantê-lo).')) return;
+    if (!confirm(t.transport.newProjectConfirm)) return;
     engine.stop();
     engine.seek(0);
     st.loadProject(defaultProject());
@@ -83,25 +86,25 @@ export function Transport() {
       <input
         className="proj-name"
         value={project.name}
-        title="Nome do projeto"
+        title={t.transport.projectName}
         onChange={(e) => st.update((p) => ({ ...p, name: e.target.value }), false)}
       />
       <div className="group">
-        <button className="tbtn" title="Voltar ao início (Enter ou Esc)" onClick={() => engine.seek(0)}>⏮</button>
-        <button className={`tbtn ${playing ? 'on' : ''}`} title="Tocar / parar (Espaço)" onClick={() => engine.toggle()}>
+        <button className="tbtn" title={t.transport.toStart} onClick={() => engine.seek(0)}>⏮</button>
+        <button className={`tbtn ${playing ? 'on' : ''}`} title={t.transport.playStop} onClick={() => engine.toggle()}>
           {playing ? '■' : '▶'}
         </button>
         <button
           className={`tbtn rec ${recording ? 'on' : ''}`}
-          title="Gravar na trilha selecionada (R)"
+          title={t.transport.record}
           onClick={() => void engine.toggleRecord()}
         >
           ●
         </button>
       </div>
       <div className="lcd">
-        <div><span className="lcd-big" ref={lcd}>1.1</span><small>compasso</small></div>
-        <div><span className="lcd-big" ref={clock}>0:00.0</span><small>tempo</small></div>
+        <div><span className="lcd-big" ref={lcd}>1.1</span><small>{t.transport.bar}</small></div>
+        <div><span className="lcd-big" ref={clock}>0:00.0</span><small>{t.transport.time}</small></div>
         <div>
           <input
             className="lcd-big bpm"
@@ -110,72 +113,72 @@ export function Transport() {
             onBlur={commitBpm}
             onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
           />
-          <small>bpm</small>
+          <small>{t.transport.bpm}</small>
         </div>
       </div>
       <button
         className={project.metronome ? 'toggle on' : 'toggle'}
-        title="Metrônomo (opções de compasso, subdivisão e treino no ▾ ao lado)"
+        title={t.transport.metronomeTitle}
         onClick={() => st.update((p) => ({ ...p, metronome: !p.metronome }), false)}
       >
-        <span className="ico">♩</span><span className="lbl"> Metrônomo</span>
+        <span className="ico">♩</span><span className="lbl"> {t.transport.metronome}</span>
       </button>
       <MetronomeMenu />
       <button
         className={countIn ? 'toggle on' : 'toggle'}
-        title="Contar 1 compasso no metrônomo antes de começar a gravar"
+        title={t.transport.countInTitle}
         onClick={() => {
           st.set({ countIn: !countIn });
           savePref('mm.countIn', countIn ? '0' : '1');
         }}
       >
-        <span className="ico">①</span><span className="lbl"> Contagem</span>
+        <span className="ico">①</span><span className="lbl"> {t.transport.countIn}</span>
       </button>
       <button
         className={project.punch?.on ? 'toggle on punch' : 'toggle'}
-        title="Punch-in (I): a gravação só substitui o trecho vermelho da régua, começando um compasso antes para você entrar no tempo. Arraste a faixa vermelha para ajustar o trecho."
+        title={t.transport.punchTitle}
         onClick={() => st.togglePunch(engine.getBeat())}
       >
-        <span className="ico">⤓</span><span className="lbl"> Punch</span>
+        <span className="ico">⤓</span><span className="lbl"> {t.transport.punch}</span>
       </button>
       <button
         className={loopOn ? 'toggle on' : 'toggle'}
-        title="Tocar um trecho em repetição (C). Ajuste o trecho arrastando a faixa na régua; Shift + arrastar na régua marca um novo trecho."
+        title={t.transport.loopTitle}
         onClick={() => st.toggleLoop(engine.getBeat())}
       >
-        <span className="ico">🔁</span><span className="lbl"> Loop</span>
+        <span className="ico">🔁</span><span className="lbl"> {t.transport.loop}</span>
       </button>
-      <button className={tuner ? 'toggle on' : 'toggle'} title="Afinador: afine a guitarra ou o baixo plugado na entrada" onClick={() => setTuner(true)}>
-        <span className="ico">♮</span><span className="lbl"> Afinador</span>
+      <button className={tuner ? 'toggle on' : 'toggle'} title={t.transport.tunerTitle} onClick={() => setTuner(true)}>
+        <span className="ico">♮</span><span className="lbl"> {t.transport.tuner}</span>
       </button>
       <button
         className={lyricsOpen ? 'toggle on' : 'toggle'}
-        title="Letra da música: abre ao lado da timeline para ler enquanto toca e grava"
+        title={t.transport.lyricsTitle}
         onClick={() => {
           savePref('mm.lyricsOpen', lyricsOpen ? '0' : '1');
           st.set({ lyricsOpen: !lyricsOpen });
         }}
       >
-        <span className="ico">📝</span><span className="lbl"> Letra</span>
+        <span className="ico">📝</span><span className="lbl"> {t.transport.lyrics}</span>
       </button>
       {tuner && <TunerModal onClose={() => setTuner(false)} />}
       {gen && <SongGenModal onClose={() => setGen(false)} />}
       <select
         className="key-select"
         value={project.key ? `${project.key.root}:${project.key.minor ? 1 : 0}` : ''}
-        title={project.key ? `Tom da música: ${keyNamePt(project.key)} (o Piano Roll destaca as notas da escala)` : 'Tom da música: escolha para o Piano Roll destacar as notas da escala'}
-        aria-label="Tom da música"
+        title={project.key ? t.transport.keyTitleSet(t.keys.name(project.key)) : t.transport.keyTitleUnset}
+        aria-label={t.transport.keyAria}
         onChange={(e) => {
           const v = e.target.value;
           st.update((p) => ({ ...p, key: v ? { root: +v.split(':')[0], minor: v.endsWith(':1') } : undefined }));
           e.currentTarget.blur();
         }}
       >
-        <option value="">Tom</option>
-        <optgroup label="Maior">
+        <option value="">{t.transport.key}</option>
+        <optgroup label={t.keys.major}>
           {KEY_LETTERS.map((_, i) => <option key={i} value={`${i}:0`}>{keyLabel({ root: i, minor: false })}</option>)}
         </optgroup>
-        <optgroup label="Menor">
+        <optgroup label={t.keys.minor}>
           {KEY_LETTERS.map((_, i) => <option key={i} value={`${i}:1`}>{keyLabel({ root: i, minor: true })}</option>)}
         </optgroup>
       </select>
@@ -183,32 +186,44 @@ export function Transport() {
       <div className="spacer" />
 
       <div className="group">
-        <button title={`Desfazer (${shortcut('Z')})`} disabled={!canUndo} onClick={st.undo}>↶</button>
-        <button title={`Refazer (${redoShortcut()})`} disabled={!canRedo} onClick={st.redo}>↷</button>
+        <button title={t.transport.undo(shortcut('Z'))} disabled={!canUndo} onClick={st.undo}>↶</button>
+        <button title={t.transport.redo(redoShortcut())} disabled={!canRedo} onClick={st.redo}>↷</button>
       </div>
       <div className="group">
-        <button className="gen-btn" title="Gerar música: monta o esboço de uma música inteira a partir de um estilo" onClick={() => setGen(true)}>✨ Gerar música</button>
-        <button title="Novo projeto" onClick={newProject}>Novo</button>
-        <button title="Abrir projeto (.mmproj)" onClick={() => openRef.current?.click()}>Abrir</button>
-        <button title={`Salvar projeto em arquivo (${shortcut('S')})`} onClick={saveProject}>Salvar</button>
+        <button className="gen-btn" title={t.transport.generateTitle} onClick={() => setGen(true)}>{t.transport.generate}</button>
+        <button title={t.transport.newProjectTitle} onClick={newProject}>{t.transport.newProject}</button>
+        <button title={t.transport.openTitle} onClick={() => openRef.current?.click()}>{t.transport.open}</button>
+        <button title={t.transport.saveTitle(shortcut('S'))} onClick={saveProject}>{t.transport.save}</button>
       </div>
-      <label className="zoom" title="Zoom da timeline">
+      <label className="zoom" title={t.transport.zoom}>
         🔍
         <input type="range" min={8} max={80} step={1} value={ppb} onChange={(e) => st.set({ ppb: +e.target.value })} />
       </label>
       <Meter className="master" />
+      <select
+        className="lang-select"
+        value={lang}
+        title={t.lang.title}
+        aria-label={t.lang.label}
+        onChange={(e) => {
+          useLang.getState().setLang(e.target.value as Lang);
+          e.currentTarget.blur();
+        }}
+      >
+        {LANGS.map((l) => <option key={l.id} value={l.id}>🌐 {l.name}</option>)}
+      </select>
       <div className="group">
-        <button title="Importar áudio (WAV, MP3, OGG…) ou MIDI (.mid): entra no compasso do cursor" onClick={() => importRef.current?.click()}>
-          Importar
+        <button title={t.transport.importTitle} onClick={() => importRef.current?.click()}>
+          {t.transport.import}
         </button>
         <button
-          title="Exportar as notas em MIDI (.mid): uma trilha por instrumento, com andamento, compasso, seções e cifras — para abrir em outro programa"
-          onClick={() => exportMidi() || alert('Não há notas para exportar: o MIDI leva as trilhas de instrumento e de bateria.')}
+          title={t.transport.midiTitle}
+          onClick={() => exportMidi() || alert(t.transport.midiEmpty)}
         >
-          MIDI
+          {t.transport.midi}
         </button>
-        <button className="primary" disabled={exporting} title="Exportar a música (formato e volume na aba Master)" onClick={() => void exportWav()}>
-          {exporting ? 'Exportando…' : `Exportar ${(masterOf(project.master).exportFormat ?? 'wav').toUpperCase()}`}
+        <button className="primary" disabled={exporting} title={t.transport.exportTitle} onClick={() => void exportWav()}>
+          {exporting ? t.transport.exporting : t.transport.export((masterOf(project.master).exportFormat ?? 'wav').toUpperCase())}
         </button>
       </div>
 
@@ -223,10 +238,10 @@ export function Transport() {
           if (!f) return;
           try {
             engine.stop();
-            st.loadProject(await withLoading('Abrindo projeto…', () => openProjectFile(f, engine.buffers)));
+            st.loadProject(await withLoading(t.transport.opening, () => openProjectFile(f, engine.buffers)));
             engine.seek(0);
           } catch (err) {
-            alert('Não foi possível abrir o projeto: ' + (err as Error).message);
+            alert(t.transport.openFailed((err as Error).message));
           }
         }}
       />

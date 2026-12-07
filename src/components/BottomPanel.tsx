@@ -15,18 +15,9 @@ import { TabView } from './TabView';
 import { LOOP_MIME } from './Timeline';
 import { KIND_ICON, Meter, Slider, Spectrum } from './ui';
 import { inputSettingsPath, isMac } from '../platform';
+import { useT } from '../i18n';
 
-const TABS: [BottomTab, string][] = [
-  ['loops', 'Loops'],
-  ['editor', 'Piano Roll'],
-  ['fx', 'Efeitos'],
-  ['amp', 'Amp & Pedais'],
-  ['keys', 'Teclado'],
-  ['audio', 'Editor de Áudio'],
-  ['tab', 'Tablatura & Cifra'],
-  ['mixer', 'Mixer'],
-  ['master', 'Master'],
-];
+const TABS: BottomTab[] = ['loops', 'editor', 'fx', 'amp', 'keys', 'audio', 'tab', 'mixer', 'master'];
 
 const PANEL_H = 320; // altura padrão (duplo clique na alça volta para ela)
 const PANEL_MIN = 140;
@@ -72,17 +63,18 @@ export function BottomPanel() {
   const track = useStore((s) => s.project.tracks.find((t) => t.id === s.selectedTrackId));
   const set = useStore.getState().set;
   const panel = usePanelHeight();
+  const t = useT();
   return (
     <section className="bottom" style={{ height: panel.h }}>
       <div
         className="bottom-resize"
-        title="Arraste para aumentar ou diminuir o painel (duplo clique: tamanho padrão)"
+        title={t.bottom.resize}
         onPointerDown={panel.onPointerDown}
         onDoubleClick={panel.reset}
       />
       <nav className="tabs">
-        {TABS.map(([id, label]) => (
-          <button key={id} className={tab === id ? 'on' : ''} onClick={() => set({ bottomTab: id })}>{label}</button>
+        {TABS.map((id) => (
+          <button key={id} className={tab === id ? 'on' : ''} onClick={() => set({ bottomTab: id })}>{t.bottom.tabs[id]}</button>
         ))}
         {track && <span className="tabs-track">{KIND_ICON[track.kind]} {track.name}</span>}
       </nav>
@@ -93,9 +85,9 @@ export function BottomPanel() {
         {tab === 'mixer' && <MixerPanel />}
         {tab === 'master' && <MasterPanel />}
         {tab === 'tab' && <TabView />}
-        {tab === 'fx' && (track ? <Fx track={track} /> : <div className="empty">Selecione uma trilha.</div>)}
-        {tab === 'amp' && (track ? <AmpRack track={track} /> : <div className="empty">Selecione uma trilha.</div>)}
-        {tab === 'keys' && (track && track.kind !== 'audio' && track.kind !== 'bus' ? <Keys track={track} /> : <div className="empty">Selecione uma trilha de instrumento ou bateria para tocar.</div>)}
+        {tab === 'fx' && (track ? <Fx track={track} /> : <div className="empty">{t.bottom.selectTrack}</div>)}
+        {tab === 'amp' && (track ? <AmpRack track={track} /> : <div className="empty">{t.bottom.selectTrack}</div>)}
+        {tab === 'keys' && (track && track.kind !== 'audio' && track.kind !== 'bus' ? <Keys track={track} /> : <div className="empty">{t.bottom.selectPlayable}</div>)}
       </div>
     </section>
   );
@@ -115,6 +107,7 @@ function Loops() {
     savePref('mm.loopStyle', id);
   };
   const add = (l: Loop) => addLoop(l, engine.getBeat(), useStore.getState().selectedTrackId ?? undefined);
+  const t = useT();
   return (
     <div className="loops by-style">
       <nav className="style-list">
@@ -130,17 +123,17 @@ function Loops() {
       <div className="style-body">
         <div className="style-head">
           <h3>{style.name}</h3>
-          <button className="primary" title="Bateria, baixo, acordes e melodia deste estilo, cada um numa trilha nova, no compasso do cursor" onClick={() => addStyleBand(style, engine.getBeat())}>
-            ＋ Banda completa
+          <button className="primary" title={t.loops.fullBandTitle} onClick={() => addStyleBand(style, engine.getBeat())}>
+            {t.loops.fullBand}
           </button>
-          <span className="hint">As quatro partes estão no mesmo tom e combinam entre si. Arraste um loop para a timeline ou use ＋.</span>
+          <span className="hint">{t.loops.hint}</span>
         </div>
         <div className="style-parts">
           {STYLE_PARTS.map((part) => (
-            <LoopColumn key={part.key} title={part.category} loops={style[part.key].map((id) => LOOPS.find((l) => l.id === id)!)} add={add} />
+            <LoopColumn key={part.key} title={t.loops.parts[part.key]} loops={style[part.key].map((id) => LOOPS.find((l) => l.id === id)!)} add={add} />
           ))}
           {percOfStyle(style.id).length > 0 && (
-            <LoopColumn title="Percussão" loops={percOfStyle(style.id).map((id) => LOOPS.find((l) => l.id === id)!)} add={add} />
+            <LoopColumn title={t.loops.parts.perc} loops={percOfStyle(style.id).map((id) => LOOPS.find((l) => l.id === id)!)} add={add} />
           )}
         </div>
       </div>
@@ -149,6 +142,7 @@ function Loops() {
 }
 
 function LoopColumn({ title, loops, add }: { title: string; loops: Loop[]; add: (l: Loop) => void }) {
+  const t = useT();
   return (
     <div className="loop-cat">
       <h4>{title}</h4>
@@ -157,16 +151,16 @@ function LoopColumn({ title, loops, add }: { title: string; loops: Loop[]; add: 
               key={l.id}
               className="loop"
               draggable
-              title="Arraste para a timeline"
+              title={t.loops.drag}
               onDragStart={(e) => {
                 e.dataTransfer.setData(LOOP_MIME, l.id);
                 e.dataTransfer.effectAllowed = 'copy';
               }}
             >
-              <button title="Ouvir" onClick={() => engine.previewNotes(l.kind, l.instrument, l.notes)}>▶</button>
-              <span className="loop-name">{l.name}{i > 0 && <em> · variação</em>}</span>
-              <small>{l.bars} comp.</small>
-              <button title="Adicionar na posição do cursor" onClick={() => add(l)}>＋</button>
+              <button title={t.loops.listen} onClick={() => engine.previewNotes(l.kind, l.instrument, l.notes)}>▶</button>
+              <span className="loop-name">{l.name}{i > 0 && <em>{t.loops.variation}</em>}</span>
+              <small>{t.loops.bars(l.bars)}</small>
+              <button title={t.loops.addAtCursor} onClick={() => add(l)}>＋</button>
             </div>
       ))}
     </div>
@@ -178,12 +172,13 @@ function LoopColumn({ title, loops, add }: { title: string; loops: Loop[]; add: 
 
 function Fx({ track: t }: { track: Track }) {
   const st = useStore.getState();
+  const T = useT();
   return (
     <div className="fx">
       {t.kind === 'audio' && <AudioInput />}
       {t.kind === 'instrument' && (
         <div className="fx-card wide">
-          <h4>Instrumento</h4>
+          <h4>{T.input.instrument}</h4>
           {presetGroups().map((g) => (
             <div key={g.group} className="preset-group">
               <small>{g.group}</small>
@@ -227,6 +222,7 @@ function LowLatencyRow() {
   const meter = useStore((s) => s.llMeter);
   const open = useStore((s) => s.inputOpen);
   const track = useStore((s) => s.project.tracks.find((t) => t.id === s.selectedTrackId));
+  const t = useT();
   if (!available) return null;
   const missing = lowLatencyMissing(track);
   const low = engineSel === 'low';
@@ -236,23 +232,23 @@ function LowLatencyRow() {
     <>
       <div className="input-row">
         <label>
-          Monitoração
+          {t.input.monitoring}
           <select
-            title="Por onde você ouve o instrumento enquanto toca"
+            title={t.input.monitoringTitle}
             value={engineSel}
             onChange={(e) => {
               setLowLatency({ monitorEngine: e.target.value as 'system' | 'low' });
               e.currentTarget.blur();
             }}
           >
-            <option value="system">Áudio do sistema (~70 ms)</option>
-            <option value="low">{api}: baixa latência (~10 ms)</option>
+            <option value="system">{t.input.systemAudio}</option>
+            <option value="low">{t.input.lowLatency(api)}</option>
           </select>
         </label>
         {low && (
           <>
             <label>
-              Placa {api}
+              {t.input.board(api)}
               <select
                 value={deviceId ?? ''}
                 onFocus={refreshLowLatencyDevices}
@@ -261,26 +257,26 @@ function LowLatencyRow() {
                   e.currentTarget.blur();
                 }}
               >
-                {!devices.length && <option value="">Nenhuma placa {api} encontrada</option>}
+                {!devices.length && <option value="">{t.input.noBoard(api)}</option>}
                 {devices.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
               </select>
             </label>
             <label>
-              Buffer
+              {t.input.buffer}
               <select
-                title="Menor = menos atraso. Se ouvir estalos, aumente."
+                title={t.input.bufferTitle}
                 value={buffer}
                 onChange={(e) => {
                   setLowLatency({ llBuffer: +e.target.value });
                   e.currentTarget.blur();
                 }}
               >
-                {LL_BUFFERS.map((b) => <option key={b} value={b}>{b} amostras</option>)}
+                {LL_BUFFERS.map((b) => <option key={b} value={b}>{t.input.samples(b)}</option>)}
               </select>
             </label>
-            <label className="check" title="Um bloco a mais de folga na saída: evita estalos raros ao custo de ~1,5 ms">
+            <label className="check" title={t.input.safeTitle}>
               <input type="checkbox" checked={safe} onChange={(e) => setLowLatency({ llSafe: e.target.checked })} />
-              Folga contra estalos
+              {t.input.safe}
             </label>
           </>
         )}
@@ -288,19 +284,16 @@ function LowLatencyRow() {
       {low && (
         <small className={status.error ? 'input-warn' : 'input-hint'}>
           {status.error
-            ? `⚠ ${status.error}`
+            ? `⚠ ${status.errorCode === 'not-found' ? t.input.llNotFound : status.errorCode === 'open-failed' ? t.input.llOpenFailed(status.errorDevice ?? api, status.error) : status.error}`
             : !devices.length
-              ? `Nenhum driver ${api} encontrado. Instale o driver da sua placa de áudio (ou o ASIO4ALL) e abra esta lista de novo.`
+              ? t.input.noDriver(api)
               : status.running
-                ? `● ${api} ligado: ${status.latencyMs.toFixed(1).replace('.', ',')} ms de ida e volta (buffer de ${status.buffer})` +
-                  ` · processamento ${load}%` +
-                  (meter?.late ? ` · ${meter.late} atraso(s) do processo: se ouvir estalos, aumente o buffer ou ligue a folga` : '') +
-                  (missing.length
-                    ? `. Ainda fora da monitoração (só na gravação/reprodução): ${missing.join(', ')}.`
-                    : '.')
+                ? t.input.running(api, t.num(status.latencyMs, 1), status.buffer, load) +
+                  (meter?.late ? t.input.late(meter.late) : '') +
+                  (missing.length ? t.input.notMonitored(missing.join(', ')) : '.')
                 : open
-                  ? `Abrindo a placa pelo ${api}…`
-                  : `A placa abre pelo ${api} quando você ligar a entrada. A gravação continua pelo caminho normal.`}
+                  ? t.input.opening(api)
+                  : t.input.opensLater(api)}
         </small>
       )}
     </>
@@ -327,12 +320,13 @@ function AudioInput() {
   // taxa que o app usaria se reiniciasse agora (no automático, a da placa aberta por último; a entrada
   // guarda a taxa dela antes de atualizar inputRate, então isto acompanha a placa aberta)
   const pendingRate = wantedRate(rateSetting);
+  const t = useT();
 
   const changeOutput = async (id: string | null) => {
     set({ outputDeviceId: id });
     savePref('mm.outputDevice', id ?? '');
     if (!(await engine.applyOutput())) {
-      alert('Não foi possível usar essa saída de áudio. O som continua saindo pela saída padrão do sistema.');
+      alert(t.input.outputFailed);
       set({ outputDeviceId: null });
       savePref('mm.outputDevice', '');
     }
@@ -355,10 +349,10 @@ function AudioInput() {
 
   return (
     <div className="fx-card wide input-card">
-      <h4>Entrada e saída de áudio — guitarra, microfone, placa de áudio</h4>
+      <h4>{t.input.title}</h4>
       <div className="input-row">
         <label>
-          Dispositivo
+          {t.input.device}
           <select
             value={deviceId ?? ''}
             onChange={(e) => {
@@ -366,13 +360,13 @@ function AudioInput() {
               e.currentTarget.blur();
             }}
           >
-            <option value="">Padrão do sistema</option>
+            <option value="">{t.input.systemDefault}</option>
             {inputs.map((i) => <option key={i.id} value={i.id}>{i.label}</option>)}
-            {missing && <option value={deviceId}>(dispositivo desconectado)</option>}
+            {missing && <option value={deviceId}>{t.input.disconnected}</option>}
           </select>
         </label>
         <label>
-          Canal
+          {t.input.channel}
           <select
             value={channel}
             onChange={(e) => {
@@ -380,30 +374,30 @@ function AudioInput() {
               e.currentTarget.blur();
             }}
           >
-            <option value={0}>Entrada 1</option>
-            <option value={1}>Entrada 2</option>
-            <option value={2}>1 + 2 (somadas)</option>
+            <option value={0}>{t.input.input1}</option>
+            <option value={1}>{t.input.input2}</option>
+            <option value={2}>{t.input.input12}</option>
           </select>
         </label>
         <label>
-          Saída
+          {t.input.output}
           <select
-            title="Por onde o som do app sai. Para menos atraso ao monitorar, use a saída da mesma placa da entrada."
+            title={t.input.outputTitle}
             value={outputId ?? ''}
             onChange={(e) => {
               void changeOutput(e.target.value || null);
               e.currentTarget.blur();
             }}
           >
-            <option value="">Padrão do sistema</option>
+            <option value="">{t.input.systemDefault}</option>
             {outputs.map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}
-            {outMissing && <option value={outputId}>(dispositivo desconectado)</option>}
+            {outMissing && <option value={outputId}>{t.input.disconnected}</option>}
           </select>
         </label>
         <label>
-          Taxa
+          {t.input.rate}
           <select
-            title="Taxa de amostragem do app. Automática: a mesma da placa de entrada, sem conversão no caminho."
+            title={t.input.rateTitle}
             value={rateSetting}
             onChange={(e) => {
               const v = e.target.value as typeof rateSetting;
@@ -412,57 +406,55 @@ function AudioInput() {
               e.currentTarget.blur();
             }}
           >
-            <option value="auto">Automática (da placa)</option>
+            <option value="auto">{t.input.rateAuto}</option>
             {RATES.map((r) => <option key={r} value={String(r)}>{r} Hz</option>)}
           </select>
         </label>
         <button className={open ? 'toggle on' : 'toggle'} onClick={() => (open ? engine.closeInput() : void engine.openInput())}>
-          {open ? 'Entrada ligada' : 'Ligar entrada'}
+          {open ? t.input.inputOn : t.input.inputOff}
         </button>
         <button
           className={monitor ? 'toggle on' : 'toggle'}
-          title="Ouvir a entrada pela trilha selecionada, com os efeitos dela. Use fones para evitar microfonia."
+          title={t.input.monitorTitle}
           onClick={() => {
             set({ monitor: !monitor });
             if (!monitor && !open) void engine.openInput();
           }}
         >
-          🎧 Monitorar
+          {t.input.monitor}
         </button>
         <div className="input-meter">
-          <small>Nível de entrada</small>
+          <small>{t.input.level}</small>
           <Meter input />
         </div>
       </div>
       <LowLatencyRow />
       {open && muted && (
         <div className="input-warn">
-          ⚠ Esta entrada está no mudo no {isMac ? 'Mac' : 'Windows'}, então não chega som nenhum ao app. Tire do mudo{' '}
-          {isMac ? 'em ' : ''}{inputSettingsPath()} (ou escolha outro dispositivo acima).
+          {t.input.muted(isMac ? 'Mac' : 'Windows', isMac ? t.input.mutedWhereMac(inputSettingsPath()) : inputSettingsPath())}
         </div>
       )}
       {splitBoards && (
         <div className="input-warn">
-          ⚠ A entrada e a saída estão em placas diferentes. O som da guitarra demora mais para chegar às caixas.
+          {t.input.split}
           {sameBoardOut ? (
             <>
               {' '}
               <button className="link" onClick={() => void changeOutput(sameBoardOut.id)}>
-                Usar a saída {sameBoardOut.label}
+                {t.input.useOutput(sameBoardOut.label)}
               </button>{' '}
-              e ligue as caixas ou o fone nela.
+              {t.input.useOutputAfter}
             </>
           ) : (
-            ' Para monitorar com menos atraso, ligue as caixas ou o fone na própria placa de áudio.'
+            t.input.splitAdvice
           )}
         </div>
       )}
       {appRate && pendingRate && pendingRate !== appRate ? (
         <div className="input-warn">
-          ⚠ O app está rodando a {appRate} Hz{rateSetting === 'auto' && inputRate ? ` e a placa a ${inputRate} Hz` : ''}. Para
-          passar a {pendingRate} Hz o áudio precisa reiniciar (o projeto continua salvo).{' '}
+          {t.input.rateRestart(appRate, rateSetting === 'auto' ? inputRate : null, pendingRate)}{' '}
           <button className="link" disabled={recording} onClick={() => void engine.restartAudio()}>
-            Reiniciar o áudio agora
+            {t.input.restartNow}
           </button>
         </div>
       ) : (
@@ -471,18 +463,16 @@ function AudioInput() {
         appRate &&
         inputRate !== appRate && (
           <div className="input-warn">
-            ⚠ A placa está a {inputRate} Hz e o app a {appRate} Hz, então o som é convertido no caminho (mais atraso).
-            Escolha a taxa "Automática" ou coloque a placa em {appRate} Hz{' '}
-            {isMac ? 'no app Configuração de Áudio e MIDI' : 'no Painel de controle de som (Propriedades → Avançado)'}.
+            {t.input.rateMismatch(inputRate, appRate, isMac ? t.input.rateWhereMac : t.input.rateWhereWin)}
           </div>
         )
       )}
       <small className="input-hint">
         {open && channels < 2 && channel === 1
-          ? 'Este dispositivo só entrega 1 canal ao sistema, então está sendo usada a Entrada 1.'
+          ? t.input.oneChannel
           : open
-            ? 'Toque o instrumento: o medidor deve se mexer. Se ficar parado, troque o canal (em placas de 2 entradas a guitarra entra só em uma) ou o dispositivo.'
-            : 'Conecte a placa, escolha-a na lista e clique em "Ligar entrada". Depois é só apertar ● para gravar nesta trilha.'}
+            ? t.input.playToTest
+            : t.input.howTo}
       </small>
     </div>
   );
@@ -497,6 +487,7 @@ export const KEY_ROW = ['a', 'w', 's', 'e', 'd', 'f', 't', 'g', 'y', 'h', 'u', '
 function Keys({ track }: { track: Track }) {
   const octave = useStore((s) => s.octave);
   const set = useStore.getState().set;
+  const t = useT();
   const hold = (pitch: number) => ({
     onPointerDown: (e: React.PointerEvent) => {
       e.preventDefault();
@@ -520,10 +511,10 @@ function Keys({ track }: { track: Track }) {
   return (
     <div className="kb-wrap">
       <div className="kb-side">
-        <button onClick={() => set({ octave: Math.max(0, octave - 1) })} title="Oitava abaixo (Z)">− Oitava</button>
+        <button onClick={() => set({ octave: Math.max(0, octave - 1) })} title={t.keyboard.octaveDownTitle}>{t.keyboard.octaveDown}</button>
         <strong>C{octave}</strong>
-        <button onClick={() => set({ octave: Math.min(7, octave + 1) })} title="Oitava acima (X)">+ Oitava</button>
-        <small>Toque também pelas teclas<br />A S D F G H J K (brancas)<br />W E T Y U (pretas)</small>
+        <button onClick={() => set({ octave: Math.min(7, octave + 1) })} title={t.keyboard.octaveUpTitle}>{t.keyboard.octaveUp}</button>
+        <small>{t.keyboard.help}<br />{t.keyboard.whites}<br />{t.keyboard.blacks}</small>
       </div>
       <div className="kb">
         {Array.from({ length: OCTS }, (_, o) =>

@@ -75,7 +75,12 @@ export interface HostStatus {
   rate: number;
   /** ida e volta informada pelo driver + folga (ms) */
   latencyMs: number;
+  /** mensagem do driver (ou do motivo da falha); a interface traduz pelo `errorCode` quando houver */
   error: string | null;
+  /** o que deu errado, para a interface mostrar no idioma dela (o processo de áudio não tem os textos) */
+  errorCode?: 'not-found' | 'open-failed';
+  /** placa envolvida no erro */
+  errorDevice?: string;
 }
 
 /** Processo de áudio → interface */
