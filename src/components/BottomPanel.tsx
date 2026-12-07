@@ -1,7 +1,7 @@
 import { RATES, engine, wantedRate } from '../audio/engine';
 import { lowLatencyMissing, refreshLowLatencyDevices, setLowLatency } from '../audio/lowLatency';
-import { DRUM_MAP, presetGroups } from '../audio/instruments';
-import { LOOPS, Loop, STYLES, STYLE_GROUPS, STYLE_PARTS, addLoop, addStyleBand } from '../audio/loops';
+import { drumRowsFor, presetGroups } from '../audio/instruments';
+import { LOOPS, Loop, STYLES, STYLE_GROUPS, STYLE_PARTS, addLoop, addStyleBand, percOfStyle } from '../audio/loops';
 import { useEffect, useState } from 'react';
 import { BottomTab, pref, savePref, useStore } from '../store';
 import { Track } from '../types';
@@ -139,6 +139,9 @@ function Loops() {
           {STYLE_PARTS.map((part) => (
             <LoopColumn key={part.key} title={part.category} loops={style[part.key].map((id) => LOOPS.find((l) => l.id === id)!)} add={add} />
           ))}
+          {percOfStyle(style.id).length > 0 && (
+            <LoopColumn title="Percussão" loops={percOfStyle(style.id).map((id) => LOOPS.find((l) => l.id === id)!)} add={add} />
+          )}
         </div>
       </div>
     </div>
@@ -505,7 +508,7 @@ function Keys({ track }: { track: Track }) {
   if (track.kind === 'drums') {
     return (
       <div className="pads">
-        {[...DRUM_MAP].reverse().map((d) => (
+        {[...drumRowsFor(track.instrument)].reverse().map((d) => (
           <button key={d.pitch} className="pad" {...hold(d.pitch)}>{d.name}</button>
         ))}
       </div>

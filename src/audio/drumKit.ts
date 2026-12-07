@@ -417,6 +417,11 @@ const SAMPLED: Record<number, { piece: string; level: number; rate?: number }> =
   79: { piece: 'cuicaHi', level: 0.32 },
   80: { piece: 'triangleMute', level: 0.5 },
   81: { piece: 'triangleOpen', level: 0.5 },
+  58: { piece: 'vibraslap', level: 0.4 },
+  71: { piece: 'whistleShort', level: 0.3 },
+  72: { piece: 'whistleLong', level: 0.3 },
+  83: { piece: 'sleighbells', level: 0.45 },
+  84: { piece: 'belltree', level: 0.4 },
 };
 
 /** peça → camadas (da mais fraca à mais forte) → repetições do mesmo golpe */
@@ -506,6 +511,8 @@ const CHOKE: Record<number, { group: string; rings: boolean }> = {
   81: { group: 'tri', rings: true },
   78: { group: 'cuica', rings: true },
   79: { group: 'cuica', rings: true },
+  71: { group: 'whistle', rings: true },
+  72: { group: 'whistle', rings: true },
 };
 const chokeOuts = new Map<string, WeakMap<AudioNode, { t: number; g?: GainNode }[]>>();
 

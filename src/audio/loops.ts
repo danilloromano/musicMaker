@@ -8,7 +8,7 @@ type N = Omit<Note, 'id'>;
 export interface Loop {
   id: string;
   name: string;
-  category: 'Bateria' | 'Baixo' | 'Acordes' | 'Melodia';
+  category: 'Bateria' | 'Percussão' | 'Baixo' | 'Acordes' | 'Melodia';
   kind: 'instrument' | 'drums';
   instrument: string;
   bars: number;
@@ -31,6 +31,128 @@ function drums(id: string, name: string, bars: number, pat: Record<number, strin
   }
   return { id, name, category: 'Bateria', kind: 'drums', instrument: 'drums', bars, notes };
 }
+
+/** Ritmo de percussão: escrito como a bateria, toca numa trilha de percussão (só as peças de percussão). */
+const perc = (id: string, name: string, pat: Record<number, string>, div = 4): Loop => ({
+  ...drums(id, name, 2, pat, div),
+  category: 'Percussão',
+  instrument: 'perc',
+});
+
+/**
+ * Ritmos de percussão (números do General MIDI): 60/61 bongôs, 62/63 conga abafada/aberta, 64 tumba,
+ * 65/66 timbales, 67/68 agogô, 69 cabasa, 70 chocalho/ganzá, 73/74 guiro, 75 claves, 76/77 woodblock,
+ * 78/79 cuíca, 80/81 triângulo, 54 pandeirola, 56 cowbell, 83 guizos, 39 palmas.
+ */
+const PERC_LOOPS: Loop[] = [
+  // Brasileiros
+  perc('p-samba', 'Samba (batucada)', {
+    70: 'xoox',
+    54: '..x...x...x...x.',
+    67: 'x.x..x.x..x.x...',
+    68: '...x......x...x.',
+    79: '..x...x.....x...',
+    78: 'x.......x..x....',
+  }),
+  perc('p-pagode', 'Pagode (pandeiro e repique)', {
+    54: 'xoox',
+    62: '..o..o....o..o..',
+    63: '.......x......x.',
+    64: 'x.......x.......',
+    70: 'o.o.o.o.o.o.o.o.',
+  }),
+  perc('p-bossa', 'Bossa Nova', {
+    70: 'xooo',
+    75: 'x..x..x...x..x....x..x...x..x...',
+    69: '..o...o...o...o.',
+  }),
+  perc('p-baiao', 'Baião / Forró', {
+    80: 'xx.xxx.xxx.xxx.x',
+    81: '..x...x...x...x.',
+    64: 'x..x....x..x....',
+    70: 'o.o.o.o.o.o.o.o.',
+  }),
+  perc('p-axe', 'Samba-reggae / Axé', {
+    64: '....x.......x.xx',
+    66: '..x...x...x...x.',
+    65: 'x.ox.oxox.ox.ox.',
+    70: 'xoxo',
+    67: 'x...x.x.x...x.x.',
+  }),
+  perc('p-maracatu', 'Maracatu', {
+    56: 'x.x..x.x..x.x...',
+    64: 'x..x..x.x..x..x.',
+    70: 'xoxo',
+    66: '....x.......x...',
+  }),
+  perc('p-ijexa', 'Ijexá (afoxé)', {
+    67: 'x.x.x...x.x.x...',
+    68: '......x.......x.',
+    70: 'o.o.o.o.o.o.o.o.',
+    62: 'x.......x.......',
+    63: '...x..x....x..x.',
+  }),
+  // Latinos
+  perc('p-salsa', 'Salsa (clave, conga, bongô)', {
+    75: 'x..x..x...x.x...',
+    56: 'x...x...x...x...',
+    62: 'o.o.x.o.o.o.....',
+    63: '............x.x.',
+    60: 'x.o.o.o.x.o.o.o.',
+    61: '.......x.......x',
+    74: 'x.......x.......',
+    73: '....x.x.....x.x.',
+  }),
+  perc('p-cumbia', 'Cumbia (guacharaca)', {
+    74: 'x...x...x...x...',
+    73: '..xx..xx..xx..xx',
+    70: 'x.x.x.x.x.x.x.x.',
+    62: '..x.......x.....',
+    63: '......x.......x.',
+  }),
+  perc('p-bachata', 'Bachata (güira e bongô)', {
+    73: 'x.xxx.xxx.xxx.xx',
+    60: 'x.o.x.o.x.o.x.o.',
+    61: '...x.......x....',
+  }),
+  perc('p-bolero', 'Bolero (maracas e bongô)', {
+    70: 'x.o.x.o.x.o.x.o.',
+    75: 'x..x..x...x.x...',
+    60: 'x.oo..o.x.oo..o.',
+    61: '....x.......x...',
+  }),
+  // Groove, pop e outros
+  perc('p-pop', 'Pop (chocalho e pandeirola)', {
+    70: 'ooxo',
+    54: '....x.......x...',
+  }),
+  perc('p-funk', 'Funk / Disco (congas e pandeirola)', {
+    54: 'oxox',
+    63: '..x...x...xx..x.',
+    62: 'x.......x.......',
+    56: '..x...x...x...x.',
+  }),
+  perc('p-reggae', 'Reggae (chocalho e bongô)', {
+    70: 'o.x.o.x.o.x.o.x.',
+    60: '......x.......x.',
+    61: '...x.......x....',
+  }),
+  perc('p-afro', 'Afrobeats (shaker e congas)', {
+    70: 'xooo',
+    63: '..x..x....x..x..',
+    62: 'x.......x.......',
+    76: 'x..x..x...x.....',
+  }),
+  perc('p-hiphop', 'Hip-hop / Lo-fi (shaker e bongô)', {
+    70: 'x.o.x.o.x.o.x.oo',
+    60: '..x.......x..x..',
+    61: 'x......x........',
+  }),
+  perc('p-natal', 'Guizos (natal)', {
+    83: 'x.o.x.o.x.o.x.o.',
+    81: 'x...............................',
+  }),
+];
 
 /** seq: [início, nota, duração] dentro de um ciclo de `cycle` tempos, repetido até preencher. */
 function mel(
@@ -937,6 +1059,7 @@ export const LOOPS: Loop[] = [
     [8, 77, 1.5], [9.5, 79, 0.5], [10, 72, 1], [11, 67, 1],
     [12, 74, 1.5], [13.5, 71, 0.5], [14, 67, 2],
   ], 16, 90),
+  ...PERC_LOOPS,
   mel('m-arp', 'Arpejo Pluck', 'Melodia', 'pluck', 4, arp(MINOR), 16, 90),
   mel('m-arp-pop', 'Arpejo Brilhante', 'Melodia', 'bell', 4, arp(POP.map((c) => c.map((p) => p + 12))), 16, 75),
   mel('m-lead', 'Frase Lead', 'Melodia', 'lead', 4, [
@@ -951,7 +1074,8 @@ export const LOOPS: Loop[] = [
 export function addLoop(loop: Loop, beat: number, trackId?: string) {
   const s = useStore.getState();
   const target =
-    s.project.tracks.find((t) => t.id === trackId && t.kind === loop.kind) ??
+    // percussão vai para trilha de percussão e bateria para trilha de bateria (cada uma mostra as suas peças)
+    s.project.tracks.find((t) => t.id === trackId && t.kind === loop.kind && (t.kind !== 'drums' || (t.instrument === 'perc') === (loop.instrument === 'perc'))) ??
     s.addTrack(loop.kind, { name: loop.name, instrument: loop.instrument });
   const start = Math.max(0, Math.floor(beat / BEATS_PER_BAR) * BEATS_PER_BAR);
   const r = useStore.getState().addRegion({
@@ -1074,6 +1198,43 @@ export const DRUM_STYLES: { group: string; ids: string[] }[] = STYLE_GROUPS.map(
   ids: STYLES.filter((x) => x.group === group).flatMap((x) => x.drums),
 }));
 
+/** Ritmos de percussão que combinam com cada estilo (o primeiro é o principal). */
+const PERC_OF: Record<string, string[]> = {
+  samba: ['p-samba', 'p-pagode'],
+  pagode: ['p-pagode', 'p-samba'],
+  bossa: ['p-bossa'],
+  baiao: ['p-baiao'],
+  axe: ['p-axe'],
+  maracatu: ['p-maracatu'],
+  ijexa: ['p-ijexa'],
+  sertanejo: ['p-pop'],
+  salsa: ['p-salsa'],
+  cumbia: ['p-cumbia'],
+  bachata: ['p-bachata'],
+  bolero: ['p-bolero'],
+  pop: ['p-pop', 'p-natal'],
+  ballad: ['p-pop', 'p-natal'],
+  funk: ['p-funk'],
+  disco: ['p-funk'],
+  motown: ['p-pop'],
+  reggae: ['p-reggae'],
+  afrobeat: ['p-afro'],
+  afrobeats: ['p-afro'],
+  amapiano: ['p-afro'],
+  hiphop: ['p-hiphop'],
+  lofi: ['p-hiphop'],
+};
+
+/** Ritmos de percussão de um estilo (vazio se ele não tiver). */
+export const percOfStyle = (styleId: string) => PERC_OF[styleId] ?? [];
+
+/** Ritmos de percussão agrupados por gênero (para o seletor no cabeçalho da trilha de percussão). */
+export const PERC_STYLES: { group: string; ids: string[] }[] = [
+  { group: 'Brasileiros', ids: ['p-samba', 'p-pagode', 'p-bossa', 'p-baiao', 'p-axe', 'p-maracatu', 'p-ijexa'] },
+  { group: 'Latinos', ids: ['p-salsa', 'p-cumbia', 'p-bachata', 'p-bolero'] },
+  { group: 'Pop, groove e outros', ids: ['p-pop', 'p-funk', 'p-reggae', 'p-afro', 'p-hiphop', 'p-natal'] },
+];
+
 /** Estilos com viradas de bateria eletrônica (rufos e chimbal) em vez de tons e caixa. */
 const ELECTRO_DRUMS = new Set(['d-hiphop', 'd-trap', 'd-house', 'd-dembow', 'd-techno', 'd-dnb', 'd-lofi', 'd-ukg', 'd-dubstep', 'd-jersey', 'd-synthwave']);
 
@@ -1118,7 +1279,7 @@ export function applyDrumStyle(loopId: string, trackId: string, beat: number) {
   }
   const length = Math.max(4, loop.bars) * BEATS_PER_BAR;
   const start = Math.max(0, Math.floor(beat / BEATS_PER_BAR) * BEATS_PER_BAR);
-  const fills = DEFAULT_FILLS;
+  const fills = loop.category === 'Percussão' ? 0 : DEFAULT_FILLS; // percussão não faz virada de tons
   const notes = withFills({ name: loop.name, length }, fills, tile(loop, length));
   const r = s.addRegion({ trackId, name: loop.name, start, length, fills, notes });
   useStore.getState().set({ selectedRegionId: r.id, selectedTrackId: trackId });
