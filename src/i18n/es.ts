@@ -33,7 +33,7 @@ export const es: Messages = {
     metronome: 'Metrónomo',
     metronomeTitle: 'Metrónomo (opciones de compás, subdivisión y práctica en el ▾ de al lado)',
     countIn: 'Cuenta',
-    countInTitle: 'Contar 1 compás con el metrónomo antes de empezar a grabar',
+    countInTitle: 'Cuenta: 4 clics antes de empezar a grabar (clic para apagarla o encenderla)',
     punch: 'Punch',
     punchTitle:
       'Punch-in (I): la grabación solo reemplaza el tramo rojo de la regla, empezando un compás antes para que entres a tiempo. Arrastra la franja roja para ajustar el tramo.',

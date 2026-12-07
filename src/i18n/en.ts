@@ -33,7 +33,7 @@ export const en: Messages = {
     metronome: 'Metronome',
     metronomeTitle: 'Metronome (time signature, subdivision and practice options in the ▾ next to it)',
     countIn: 'Count-in',
-    countInTitle: 'Count 1 bar on the metronome before recording starts',
+    countInTitle: 'Count-in: 4 clicks before recording starts (click to turn it off or on)',
     punch: 'Punch',
     punchTitle:
       'Punch-in (I): recording only replaces the red stretch of the ruler, starting one bar earlier so you can come in on time. Drag the red band to adjust it.',
