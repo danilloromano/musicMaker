@@ -7,6 +7,8 @@ import { newTrack } from '../store';
 import { Marker, MusicKey, Note, Project, Region, Track, uid } from '../types';
 import { ChordEvent, ChordQ } from './chords';
 import { LOOPS, Loop, STYLES, Style, loopHarmony, tile, withFills } from './loops';
+import { sectionName, tr } from '../i18n';
+import { tlAll } from '../i18n/catalog';
 
 // ---------- estruturas ----------
 
@@ -37,6 +39,7 @@ export const SONG_FORMS: SongForm[] = [
     sections: [['Intro', 4], ['Refrão', 8], ['Solo', 16], ['Refrão', 8], ['Final', 4]],
   },
 ];
+tlAll(SONG_FORMS, (f) => `songForm.${f.id}`, ['name']);
 
 /** Andamento típico de cada estilo (BPM). */
 const STYLE_BPM: Record<string, number> = {
@@ -165,10 +168,10 @@ export function generateSong(base: Project, o: SongOptions): Project {
   const drums = part(style.drums), drumsB = part(style.drums, 1);
   const bass = part(style.bass), chords = part(style.chords), melody = part(style.melody), melodyB = part(style.melody, 1);
   const tracks: Track[] = [
-    newTrack('drums', 0, { name: `Bateria ${style.name}` }),
-    newTrack('instrument', 1, { name: `Baixo ${style.name}`, instrument: bass.instrument }),
-    newTrack('instrument', 2, { name: `Acordes ${style.name}`, instrument: chords.instrument }),
-    newTrack('instrument', 3, { name: `Melodia ${style.name}`, instrument: melody.instrument }),
+    newTrack('drums', 0, { name: tr().project.partTrack(tr().loops.parts.drums, style.name) }),
+    newTrack('instrument', 1, { name: tr().project.partTrack(tr().loops.parts.bass, style.name), instrument: bass.instrument }),
+    newTrack('instrument', 2, { name: tr().project.partTrack(tr().loops.parts.chords, style.name), instrument: chords.instrument }),
+    newTrack('instrument', 3, { name: tr().project.partTrack(tr().loops.parts.melody, style.name), instrument: melody.instrument }),
   ];
   const [tD, tB, tC, tM] = tracks.map((t) => t.id);
 
@@ -179,7 +182,7 @@ export function generateSong(base: Project, o: SongOptions): Project {
   for (const [name, bars0] of form.sections) {
     // blues: seções inteiras de 12 compassos (a intro e o final ficam com os 4 últimos da forma)
     const bars = blues && name !== 'Intro' && name !== 'Final' ? Math.max(12, Math.round(bars0 / 12) * 12) : bars0;
-    markers.push({ id: uid(), beat: at, name });
+    markers.push({ id: uid(), beat: at, name: sectionName(name) });
     const prog = progs[ROLE[name] ?? 'verse'];
     const src = blues && bars < 12 ? prog.slice(12 - bars) : prog;
     const isFinal = name === 'Final';
@@ -222,9 +225,9 @@ export function generateSong(base: Project, o: SongOptions): Project {
       const mid = 54 + ((tonic - 6 + 12) % 12); // tônica entre Fá#3 e Fá4
       const hit = (pitch: number, vel = 100): Note => ({ id: uid(), pitch, start: 0, duration: 3.9, velocity: vel });
       chordEvents.push({ id: uid(), beat: end, root: tonic, q: o.key.minor ? 'min' : 'maj', flat: [1, 3, 8, 10].includes(o.key.root) });
-      regions.push({ id: uid(), trackId: tC, name: 'Final', start: end, length: 4, notes: [hit(mid), hit(mid + third), hit(mid + 7), hit(mid + 12, 90)] });
-      regions.push({ id: uid(), trackId: tB, name: 'Final', start: end, length: 4, notes: [hit(28 + ((tonic - 4 + 12) % 12), 110)] });
-      regions.push({ id: uid(), trackId: tD, name: 'Final', start: end, length: 4, notes: [hit(36, 115), hit(49, 115)].map((n) => ({ ...n, duration: 0.25 })) });
+      regions.push({ id: uid(), trackId: tC, name: sectionName('Final'), start: end, length: 4, notes: [hit(mid), hit(mid + third), hit(mid + 7), hit(mid + 12, 90)] });
+      regions.push({ id: uid(), trackId: tB, name: sectionName('Final'), start: end, length: 4, notes: [hit(28 + ((tonic - 4 + 12) % 12), 110)] });
+      regions.push({ id: uid(), trackId: tD, name: sectionName('Final'), start: end, length: 4, notes: [hit(36, 115), hit(49, 115)].map((n) => ({ ...n, duration: 0.25 })) });
     }
     at += bars * 4;
   }

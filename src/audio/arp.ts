@@ -1,5 +1,6 @@
 // Arpejador: transforma as notas seguradas (um acorde) numa sequência de notas no ritmo da música.
 // É um efeito da trilha: as notas gravadas continuam sendo o acorde, e o arpejo é gerado ao tocar.
+import { tlAll } from '../i18n/catalog';
 import { Arp, ArpMode, Note, Region, Track } from '../types';
 import { applyFeel, feelOf } from './feel';
 import { ChordEvent, followChords } from './chords';
@@ -22,6 +23,7 @@ export const ARP_MODES: { id: ArpMode; name: string; title: string }[] = [
   { id: 'random', name: 'Aleatório', title: 'Uma nota do acorde ao acaso a cada passo' },
   { id: 'chord', name: 'Acorde', title: 'O acorde inteiro repetido no ritmo (stabs)' },
 ];
+tlAll(ARP_MODES, (m) => `arpMode.${m.id}`, ['name', 'title']);
 
 export const ARP_RATES: { beats: number; name: string }[] = [
   { beats: 1, name: '1/4' },
@@ -31,6 +33,7 @@ export const ARP_RATES: { beats: number; name: string }[] = [
   { beats: 1 / 6, name: '1/16 tercina' },
   { beats: 0.125, name: '1/32' },
 ];
+tlAll(ARP_RATES, (r) => `grid.${r.beats}`, ['name']);
 
 /** Uma nota segurada: altura, força e a ordem em que começou. */
 export interface Held {

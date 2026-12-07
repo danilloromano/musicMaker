@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react';
 import { engine } from '../audio/engine';
-import { STYLES, STYLE_GROUPS } from '../audio/loops';
+import { STYLES, STYLE_GROUPS, styleGroupName } from '../audio/loops';
 import { SONG_FORMS, generateSong, styleBpm, styleKey } from '../audio/songGen';
 import { pref, savePref, useStore } from '../store';
 import { KEY_LETTERS, keyLabel } from '../types';
-import { useT } from '../i18n';
+import { sectionName, useT } from '../i18n';
 
 /**
  * Gerar música: escolhe estilo, estrutura, tom e andamento, e monta o esboço inteiro (seções com
@@ -72,7 +72,7 @@ export function SongGenModal({ onClose }: { onClose: () => void }) {
             }}
           >
             {STYLE_GROUPS.map((g) => (
-              <optgroup key={g} label={g}>
+              <optgroup key={g} label={styleGroupName(g)}>
                 {STYLES.filter((s) => s.group === g).map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
               </optgroup>
             ))}
@@ -84,7 +84,7 @@ export function SongGenModal({ onClose }: { onClose: () => void }) {
             {SONG_FORMS.map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}
           </select>
         </label>
-        <div className="gen-form">{form.sections.map(([n, b], i) => <span key={i}>{n} <small>{b}</small></span>)}</div>
+        <div className="gen-form">{form.sections.map(([n, b], i) => <span key={i}>{sectionName(n)} <small>{b}</small></span>)}</div>
         <div className="gen-row">
           <label>
             {t.gen.key}

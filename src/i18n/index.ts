@@ -72,6 +72,12 @@ export const tr = (): Messages => DICTS[useLang.getState().lang];
  * Posição de um nome de seção (Intro, Verso/Verse/Verso, Refrão/Chorus/Estribillo…) na lista sugerida, em
  * qualquer idioma; -1 se não for um deles. Assim a cor e a próxima sugestão não mudam ao trocar o idioma.
  */
+/** Uma seção sugerida (em qualquer idioma) com o nome no idioma atual; outros nomes ficam como estão. */
+export function sectionName(name: string): string {
+  const k = sectionIndex(name);
+  return k >= 0 ? tr().sections.names[k] : name;
+}
+
 export function sectionIndex(name: string): number {
   const n = name.trim().toLowerCase();
   for (const d of Object.values(DICTS)) {

@@ -1,5 +1,7 @@
 // Biblioteca de loops: padrões MIDI originais que tocam nos instrumentos do próprio app.
 import { useStore } from '../store';
+import { anyLang, catalogRegistry, tlAll, translate } from '../i18n/catalog';
+import { tr } from '../i18n';
 import { BEATS_PER_BAR, Note, Region, uid } from '../types';
 import { Harmony, inferHarmony } from './chords';
 
@@ -1070,6 +1072,17 @@ export const LOOPS: Loop[] = [
   ]),
 ];
 
+// Nomes traduzíveis (ver i18n/catalog.ts). A região guarda o nome que estava na tela quando foi criada.
+tlAll(LOOPS, (l) => `loop.${l.id}`, ['name']);
+
+let loopsByName: Map<string, Loop> | null = null;
+/** O loop de onde veio uma região, pelo nome salvo nela (reconhece o nome em qualquer idioma). */
+export function loopNamed(name: string | undefined, kind: Loop['kind']): Loop | undefined {
+  if (!name) return undefined;
+  loopsByName ??= new Map(LOOPS.flatMap((l) => anyLang(l, 'name', `loop.${l.id}`).map((n) => [`${l.kind}|${n}`, l] as const)));
+  return loopsByName.get(`${kind}|${name}`);
+}
+
 /** Coloca um loop na timeline: numa trilha compatível (se indicada) ou numa trilha nova. */
 export function addLoop(loop: Loop, beat: number, trackId?: string) {
   const s = useStore.getState();
@@ -1181,6 +1194,12 @@ export const STYLES: Style[] = [
 /** Grupos de estilos, na ordem em que aparecem. */
 export const STYLE_GROUPS = [...new Set(STYLES.map((x) => x.group))];
 
+// Nomes traduzíveis: o de cada estilo e o de cada grupo (os grupos ficam em português nos dados, pois servem
+// para agrupar e comparar; `styleGroupName` dá o nome na tela).
+tlAll(STYLES, (x) => `style.${x.id}`, ['name']);
+/** Nome de um grupo de estilos no idioma atual. */
+export const styleGroupName = (g: string) => translate(`styleGroup.${g}`, g);
+
 /** As partes de um estilo, na ordem das colunas (bateria, baixo, acordes, melodia). */
 export const STYLE_PARTS: { key: 'drums' | 'bass' | 'chords' | 'melody'; category: Loop['category'] }[] = [
   { key: 'drums', category: 'Bateria' },
@@ -1234,6 +1253,7 @@ export const PERC_STYLES: { group: string; ids: string[] }[] = [
   { group: 'Latinos', ids: ['p-salsa', 'p-cumbia', 'p-bachata', 'p-bolero'] },
   { group: 'Pop, groove e outros', ids: ['p-pop', 'p-funk', 'p-reggae', 'p-afro', 'p-hiphop', 'p-natal'] },
 ];
+for (const g of [...STYLE_GROUPS, ...PERC_STYLES.map((x) => x.group)]) catalogRegistry.set(`styleGroup.${g}`, g);
 
 /** Estilos com viradas de bateria eletrônica (rufos e chimbal) em vez de tons e caixa. */
 const ELECTRO_DRUMS = new Set(['d-hiphop', 'd-trap', 'd-house', 'd-dembow', 'd-techno', 'd-dnb', 'd-lofi', 'd-ukg', 'd-dubstep', 'd-jersey', 'd-synthwave']);
@@ -1246,7 +1266,7 @@ export function addStyleBand(style: Style, beat: number) {
   const s = useStore.getState();
   s.snapshot();
   const drums = LOOPS.find((l) => l.id === style.drums[0])!;
-  const t = s.addTrack('drums', { name: `Bateria ${style.name}` });
+  const t = s.addTrack('drums', { name: tr().project.partTrack(tr().project.kinds.drums, style.name) });
   applyDrumStyle(drums.id, t.id, beat);
   for (const part of [style.bass[0], style.chords[0], style.melody[0]]) {
     const l = LOOPS.find((x) => x.id === part);
@@ -1298,7 +1318,7 @@ export function extendPattern(r: Region, length: number, kind: Loop['kind']): No
     return withFills({ ...r, length }, r.fills, plain);
   }
   if (!r.notes || length <= r.length || r.length <= 0) return r.notes;
-  const loop = LOOPS.find((l) => l.kind === kind && l.name === r.name);
+  const loop = loopNamed(r.name, kind);
   if (!loop && kind !== 'drums') return r.notes;
   const cycle = Math.min(r.length, loop ? loop.bars * BEATS_PER_BAR : r.length);
   const kept = r.notes.filter((n) => n.start < r.length);
@@ -1414,7 +1434,7 @@ function addFills(notes: Note[], length: number, every: number, pool: Fill[], sn
  * O tipo de virada segue o estilo: tons e caixa no rock/funk/reggae, rufos e chimbal no eletrônico.
  */
 export function withFills(r: Pick<Region, 'name' | 'length'>, every: number | undefined, notes: Note[] = []): Note[] {
-  const loop = LOOPS.find((l) => l.kind === 'drums' && l.name === r.name);
+  const loop = loopNamed(r.name, 'drums');
   const base = stripFills(notes, loop);
   if (!every || every < 1) return base;
   const electro = !!loop && ELECTRO_DRUMS.has(loop.id);

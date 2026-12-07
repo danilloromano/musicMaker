@@ -3,6 +3,7 @@
 // num acorde, chimbal com dinâmica de baterista. As notas guardadas não mudam (o Piano Roll continua
 // mostrando a grade); a variação de cada nota é sempre a mesma (sorteio com a semente da própria nota),
 // então a música soa igual em toda reprodução e na exportação.
+import { tlAll } from '../i18n/catalog';
 import { Note, Track } from '../types';
 
 export const FEEL_LEVELS = [
@@ -10,6 +11,7 @@ export const FEEL_LEVELS = [
   { id: 1, name: 'Natural', desc: 'Como um músico cuidadoso: variações pequenas de tempo e força, acentos do compasso' },
   { id: 2, name: 'Solto', desc: 'Mais à vontade: tempo mais livre e dinâmica mais marcada' },
 ] as const;
+tlAll(FEEL_LEVELS, (l) => `feel.${l.id}`, ['name', 'desc']);
 
 /** Nível de toque humano da trilha (as trilhas antigas e novas vêm com o natural). */
 export const feelOf = (t: Pick<Track, 'feel'>) => t.feel ?? 1;

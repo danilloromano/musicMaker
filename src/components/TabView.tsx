@@ -2,7 +2,7 @@ import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { engine } from '../audio/engine';
 import { playedNotes } from '../audio/arp';
 import { ChordEvent, chordAt, chordName } from '../audio/chords';
-import { TUNINGS, Tuning, tuningOf } from '../audio/tuner';
+import { TUNINGS, Tuning, tuningGroupName, tuningOf } from '../audio/tuner';
 import { asciiTab, chordShape, fingering, stringLabel } from '../audio/tab';
 import { pref, savePref, useStore } from '../store';
 import { Project, TabNote, TabTech, Tablature, barBeats, projectEnd, uid } from '../types';
@@ -536,7 +536,7 @@ function TabEditor({ seg }: { seg: React.ReactNode }) {
             }}
           >
             {[...new Set(tuningsWithStrings.map((t) => t.group))].map((g) => (
-              <optgroup key={g} label={g}>
+              <optgroup key={g} label={tuningGroupName(g)}>
                 {tuningsWithStrings.filter((t) => t.group === g).map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
               </optgroup>
             ))}

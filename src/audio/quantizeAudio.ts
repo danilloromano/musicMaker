@@ -2,6 +2,7 @@
 // região em fatias. Cada fatia vai do seu ataque até o próximo; se o próximo ataque chegou mais cedo, a
 // fatia é encurtada (com um fade curto); se foi para depois, fica um silêncio pequeno no lugar (esticar a
 // fatia faria o ataque seguinte soar duas vezes).
+import { tlAll } from '../i18n/catalog';
 import { Project, Region, uid } from '../types';
 import { onsetsOf } from './wsola';
 
@@ -12,6 +13,7 @@ export const AUDIO_GRIDS: { beats: number; name: string }[] = [
   { beats: 1 / 3, name: '1/8 tercina' },
   { beats: 0.25, name: '1/16' },
 ];
+tlAll(AUDIO_GRIDS, (g) => `grid.${g.beats}`, ['name']);
 
 const PRE = 0.003; // s: o corte fica um pouco antes do ataque (não corta o começo da nota)
 

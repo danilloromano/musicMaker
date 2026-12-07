@@ -1,5 +1,6 @@
 // Análise de uma música inteira (a mix renderizada ou uma faixa de referência): loudness, dinâmica,
 // equilíbrio de frequências e imagem estéreo. Base da comparação A/B e do master automático.
+import { tlAll } from '../i18n/catalog';
 import { TruePeak, Loudness, dbfs, lufs } from './dsp/loudness';
 
 /** Regiões de frequência usadas no equilíbrio tonal. */
@@ -11,6 +12,7 @@ export const BANDS: { name: string; lo: number; hi: number }[] = [
   { name: 'Presença', lo: 4000, hi: 10000 },
   { name: 'Ar', lo: 10000, hi: 20000 },
 ];
+tlAll(BANDS, (b) => `analysisBand.${b.lo}`, ['name']);
 
 /** Pontos do espectro médio (escala logarítmica). */
 export const SPEC_MIN = 30;

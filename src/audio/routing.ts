@@ -1,5 +1,7 @@
 // Roteamento e automação: efeitos de envio, grupos, sidechain e curvas de automação (só dados — os nós de
 // áudio ficam em mixer.ts e sends.ts).
+import { tr } from '../i18n';
+import { tlAll } from '../i18n/catalog';
 import type { AutoLane, Project, SendFx, Sidechain, Track } from '../types';
 
 /** Envios padrão (os de todo projeto antigo): reverb de salão e eco de colcheia pontuada. */
@@ -7,6 +9,7 @@ export const DEFAULT_SENDS: SendFx[] = [
   { id: 'reverb', name: 'Reverb', type: 'reverb', level: 1, reverb: { space: 'hall', predelay: 20, tone: 0.5 } },
   { id: 'delay', name: 'Eco', type: 'delay', level: 1, delay: { division: '1/8d', feedback: 0.35, tone: 0.5, pingpong: false } },
 ];
+tlAll(DEFAULT_SENDS, (x) => `send.${x.id}`, ['name']);
 
 export const sendsOf = (p: Project): SendFx[] => p.sends ?? DEFAULT_SENDS;
 
@@ -25,6 +28,7 @@ export const SPACES: { id: NonNullable<SendFx['reverb']>['space']; name: string;
   { id: 'hall', name: 'Salão (hall)', seconds: 2.6 },
   { id: 'cathedral', name: 'Catedral', seconds: 5.5 },
 ];
+tlAll(SPACES, (x) => `space.${x.id}`, ['name']);
 
 export const DIVISIONS: { id: NonNullable<SendFx['delay']>['division']; name: string; beats: number }[] = [
   { id: '1/4', name: 'Semínima (1/4)', beats: 1 },
@@ -34,11 +38,12 @@ export const DIVISIONS: { id: NonNullable<SendFx['delay']>['division']; name: st
   { id: '1/8t', name: 'Tercina de colcheia', beats: 1 / 3 },
   { id: '1/16', name: 'Semicolcheia (1/16)', beats: 0.25 },
 ];
+tlAll(DIVISIONS, (x) => `division.${x.id}`, ['name']);
 
 export const newSend = (type: SendFx['type'], id: string, n: number): SendFx =>
   type === 'reverb'
-    ? { id, name: `Reverb ${n}`, type, level: 1, reverb: { space: 'room', predelay: 10, tone: 0.5 } }
-    : { id, name: `Eco ${n}`, type, level: 1, delay: { division: '1/4', feedback: 0.3, tone: 0.5, pingpong: true } };
+    ? { id, name: `${tr().mixer.reverb} ${n}`, type, level: 1, reverb: { space: 'room', predelay: 10, tone: 0.5 } }
+    : { id, name: `${tr().mixer.echo} ${n}`, type, level: 1, delay: { division: '1/4', feedback: 0.3, tone: 0.5, pingpong: true } };
 
 // ---------- Grupos ----------
 
@@ -121,26 +126,26 @@ export function speedChanges(points: AutoLane['points'], from: number): { start:
 export function autoParams(p: Project, t?: Track): AutoParamInfo[] {
   return [
     {
-      id: 'volume', name: 'Volume', min: 0, max: 1, base: (t) => t.volume,
+      id: 'volume', name: tr().analysis.volume, min: 0, max: 1, base: (t) => t.volume,
       format: (v) => {
         const db = 20 * Math.log10(Math.max(1e-4, v * v * 1.4));
-        return v <= 0.001 ? '–∞ dB' : `${db > 0 ? '+' : ''}${db.toFixed(1).replace('.', ',')} dB`;
+        return v <= 0.001 ? '–∞ dB' : `${db > 0 ? '+' : ''}${tr().num(db, 1)} dB`;
       },
     },
     {
-      id: 'pan', name: 'Pan', min: -1, max: 1, base: (t) => t.pan,
-      format: (v) => (Math.abs(v) < 0.02 ? 'Centro' : `${Math.round(Math.abs(v) * 100)}% ${v < 0 ? 'E' : 'D'}`),
+      id: 'pan', name: tr().analysis.pan, min: -1, max: 1, base: (t) => t.pan,
+      format: (v) => (Math.abs(v) < 0.02 ? tr().analysis.center : tr().analysis.panSide(Math.round(Math.abs(v) * 100), v < 0)),
     },
     ...sendsOf(p).map((s) => ({
-      id: `send:${s.id}`, name: `Envio: ${s.name}`, min: 0, max: 1, base: (t: Track) => sendAmount(t, s.id), format: pct,
+      id: `send:${s.id}`, name: tr().analysis.send(s.name), min: 0, max: 1, base: (t: Track) => sendAmount(t, s.id), format: pct,
     })),
     ...(t?.amp
       ? [{
-          id: 'wah', name: 'Wah (posição)', min: 0, max: 1, base: wahKnob,
-          format: (v: number) => (v < 0.05 ? 'Fechado' : v > 0.95 ? 'Aberto' : pct(v)),
+          id: 'wah', name: tr().analysis.wah, min: 0, max: 1, base: wahKnob,
+          format: (v: number) => (v < 0.05 ? tr().analysis.closed : v > 0.95 ? tr().analysis.open : pct(v)),
         }, {
-          id: 'rotary', name: 'Rotary (lento/rápido)', min: 0, max: 1, base: rotaryKnob,
-          format: (v: number) => (v >= 0.5 ? 'Rápido' : 'Lento'),
+          id: 'rotary', name: tr().analysis.rotary, min: 0, max: 1, base: rotaryKnob,
+          format: (v: number) => (v >= 0.5 ? tr().analysis.fast : tr().analysis.slow),
         }]
       : []),
   ];

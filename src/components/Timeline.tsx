@@ -1,7 +1,7 @@
 import { Fragment, useEffect, useRef, useState } from 'react';
 import { engine } from '../audio/engine';
 import { importFiles } from '../audio/importFiles';
-import { DRUM_STYLES, FILL_CHOICES, LOOPS, PERC_STYLES, addLoop, applyDrumStyle, extendPattern, setTrackFills } from '../audio/loops';
+import { DRUM_STYLES, FILL_CHOICES, LOOPS, PERC_STYLES, addLoop, applyDrumStyle, extendPattern, loopNamed, setTrackFills, styleGroupName } from '../audio/loops';
 import { PERC_INSTRUMENT, presetGroups } from '../audio/instruments';
 import { savePref, useStore } from '../store';
 import { AutoPoint, Region, barBeatLabel, barBeats, Track, TrackKind, activeFreeze, fitFades, projectEnd, regionLen, uid } from '../types';
@@ -351,7 +351,7 @@ function DrumStylePicker({ track: t }: { track: Track }) {
   // mostra o estilo da região selecionada desta trilha, se ela veio de um estilo
   const current = useStore((s) => {
     const r = s.project.regions.find((x) => x.id === s.selectedRegionId && x.trackId === t.id);
-    return LOOPS.find((l) => l.kind === 'drums' && l.name === r?.name)?.id ?? '';
+    return loopNamed(r?.name, 'drums')?.id ?? '';
   });
   const hasSel = useStore((s) => s.project.regions.some((x) => x.id === s.selectedRegionId && x.trackId === t.id));
   return (
@@ -366,7 +366,7 @@ function DrumStylePicker({ track: t }: { track: Track }) {
     >
       <option value="">{hasSel ? T.timeline.swap : isPerc ? T.timeline.rhythm : T.timeline.style}</option>
       {(isPerc ? PERC_STYLES : DRUM_STYLES).map((g) => (
-        <optgroup key={g.group} label={g.group}>
+        <optgroup key={g.group} label={styleGroupName(g.group)}>
           {g.ids.map((id) => {
             const l = LOOPS.find((x) => x.id === id);
             return l && <option key={id} value={id}>{l.name}</option>;
@@ -473,7 +473,7 @@ function TrackHeader({ track: t }: { track: Track }) {
             }}
           >
             {presetGroups().map((g) => (
-              <optgroup key={g.group} label={g.group}>
+              <optgroup key={g.group} label={styleGroupName(g.group)}>
                 {g.items.map(([id, p]) => <option key={id} value={id}>{p.name}</option>)}
               </optgroup>
             ))}

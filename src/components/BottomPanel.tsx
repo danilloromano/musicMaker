@@ -1,7 +1,7 @@
 import { RATES, engine, wantedRate } from '../audio/engine';
 import { lowLatencyMissing, refreshLowLatencyDevices, setLowLatency } from '../audio/lowLatency';
 import { drumRowsFor, presetGroups } from '../audio/instruments';
-import { LOOPS, Loop, STYLES, STYLE_GROUPS, STYLE_PARTS, addLoop, addStyleBand, percOfStyle } from '../audio/loops';
+import { LOOPS, Loop, STYLES, STYLE_GROUPS, STYLE_PARTS, addLoop, addStyleBand, percOfStyle, styleGroupName } from '../audio/loops';
 import { useEffect, useState } from 'react';
 import { BottomTab, pref, savePref, useStore } from '../store';
 import { Track } from '../types';
@@ -113,7 +113,7 @@ function Loops() {
       <nav className="style-list">
         {STYLE_GROUPS.map((g) => (
           <div key={g} className="style-group">
-            <small>{g}</small>
+            <small>{styleGroupName(g)}</small>
             {STYLES.filter((x) => x.group === g).map((x) => (
               <button key={x.id} className={x.id === style.id ? 'on' : ''} onClick={() => choose(x.id)}>{x.name}</button>
             ))}

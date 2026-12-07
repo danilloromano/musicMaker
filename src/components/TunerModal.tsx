@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { engine } from '../audio/engine';
-import { NOTE_LETTERS, NOTE_NAMES, TUNINGS, detectPitch, readNote, readString, stringName, tuningOf } from '../audio/tuner';
+import { NOTE_LETTERS, TUNINGS, detectPitch, noteName, readNote, readString, stringName, tuningGroupName, tuningOf } from '../audio/tuner';
 import { pref, savePref, useStore } from '../store';
 import { Meter, useRaf } from './ui';
-import { useT } from '../i18n';
+import { tr, useT } from '../i18n';
 
 /** Dentro disso (em cents) a nota conta como afinada: luz verde. */
 const IN_TUNE = 3;
@@ -87,7 +87,7 @@ export function TunerModal({ onClose }: { onClose: () => void }) {
         id = r.note + r.octave * 12;
         c = r.cents;
         label = NOTE_LETTERS[r.note];
-        sub = `${NOTE_NAMES[r.note]} · oitava ${r.octave}`;
+        sub = tr().analysis.noteOctave(noteName(r.note), r.octave);
       }
       if (id === s.id) {
         s.cents = s.cents * 0.55 + c * 0.45; // mesma nota: suaviza o ponteiro
@@ -129,7 +129,7 @@ export function TunerModal({ onClose }: { onClose: () => void }) {
           {t.tuner.tuning}
           <select value={tuning.id} onChange={(e) => chooseTuning(e.target.value)}>
             {GROUPS.map((g) => (
-              <optgroup key={g} label={g}>
+              <optgroup key={g} label={tuningGroupName(g)}>
                 {TUNINGS.filter((x) => x.group === g).map((x) => (
                   <option key={x.id} value={x.id}>{x.name}</option>
                 ))}

@@ -1,5 +1,6 @@
 // EQ paramétrico e compressor de cada trilha: valores padrão, conversão dos projetos antigos (graves/
 // médios/agudos fixos e compressor liga/desliga), presets e aplicação nos nós de áudio.
+import { catalogRegistry, tlAll, translate } from '../i18n/catalog';
 import type { EqBand, TrackComp, TrackEq, TrackFx } from '../types';
 
 /** Tipo de cada banda do EQ (fixo): prateleira de graves, dois médios, prateleira de agudos. */
@@ -46,6 +47,10 @@ export const COMP_PRESETS: { id: string; name: string; desc: string; c: Omit<Tra
   { id: 'gentle', name: 'Suave', desc: 'Compressão leve, quase transparente', c: { threshold: -16, ratio: 1.8, attack: 30, release: 250, knee: 12, makeup: 2 } },
   { id: 'heavy', name: 'Pesado', desc: 'Esmaga tudo: som denso e constante', c: { threshold: -32, ratio: 10, attack: 1, release: 80, knee: 0, makeup: 10 } },
 ];
+tlAll(COMP_PRESETS, (p) => `compPreset.${p.id}`, ['name', 'desc']);
+BAND_NAMES.forEach((n, i) => catalogRegistry.set(`eqBand.${i}`, n));
+/** Nome de uma banda do EQ no idioma atual. */
+export const bandName = (i: number) => translate(`eqBand.${i}`, BAND_NAMES[i]);
 
 /** Q de Butterworth nos passa-altas/baixas (o Web Audio mede o Q desses filtros em dB). */
 const BUTTERWORTH_Q_DB = 20 * Math.log10(Math.SQRT1_2);
