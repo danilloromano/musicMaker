@@ -6,7 +6,7 @@ import type { BuildScheduler } from './dsp';
 import { PhaserCore, ReverseCore } from './cores';
 import { RigEnv, clipTable, f32, num, table } from './base';
 import { sampleCurve } from './curves';
-import { ENSEMBLE, ROTORS, delaySeconds, ensembleSettings, expMap, lfoHarmonics, reverbStep, reverbType, tremCurveFn } from './pedalMath';
+import { ENSEMBLE, ROTORS, delaySeconds, ensembleSettings, expMap, lfoHarmonics, reverbStep, reverbType, rotarySpeed, tremCurveFn } from './pedalMath';
 
 /** Efeito estéreo: processa L e R no lugar; `set` recebe os botões (0..1). */
 export abstract class StereoFx {
@@ -134,7 +134,7 @@ class Chorus extends StereoFx {
 // ---------- Ensemble ----------
 
 /**
- * Chorus ensemble (como o dos string machines e o Boss CE-1): três vozes, cada uma movida por dois LFOs senoidais
+ * Modo Ensemble do Chorus (como o dos string machines e o Boss CE-1): três vozes, cada uma movida por dois LFOs senoidais
  * somados — um lento e largo (o coro) e um rápido e sutil (o brilho que "tremula") —, defasados 120° entre as
  * vozes. Repetições escurecidas como num BBD; abertas no estéreo (esquerda, direita e centro).
  */
@@ -199,6 +199,44 @@ class Ensemble extends StereoFx {
       rl.set(pan <= 0 ? 0 : si, snap);
       rr.set(pan <= 0 ? si : 1, snap);
     });
+  }
+}
+
+/**
+ * O pedal de Chorus: o chorus comum ou o ensemble, pela 3ª chave (guardada depois das outras: projetos antigos
+ * ficam no Chorus). Trocar faz um crossfade curto entre os dois (só durante a troca os dois rodam).
+ */
+class ChorusPedal extends StereoFx {
+  private chorus = new Chorus(this.sr, this.B);
+  private ens = new Ensemble(this.sr, this.B);
+  private mode = this.p(0);
+  private eL = this.buf();
+  private eR = this.buf();
+  tick(k: number) {
+    super.tick(k);
+    this.chorus.tick(k);
+    this.ens.tick(k);
+  }
+  run(L: Float64Array, R: Float64Array, n: number) {
+    const m0 = this.mode.prev, m1 = this.mode.value;
+    if (m0 === 0 && m1 === 0) return this.chorus.run(L, R, n);
+    if (m0 === 1 && m1 === 1) return this.ens.run(L, R, n);
+    for (let i = 0; i < n; i++) {
+      this.eL[i] = L[i];
+      this.eR[i] = R[i];
+    }
+    this.chorus.run(L, R, n);
+    this.ens.run(this.eL, this.eR, n);
+    for (let i = 0; i < n; i++) {
+      const m = at(this.mode, i, n);
+      L[i] = L[i] * (1 - m) + this.eL[i] * m;
+      R[i] = R[i] * (1 - m) + this.eR[i] * m;
+    }
+  }
+  set(p: number[], snap: boolean) {
+    this.chorus.set(p, snap);
+    this.ens.set(p, snap);
+    this.mode.set(num(p[5], 0) >= 0.5 ? 1 : 0, snap);
   }
 }
 
@@ -378,7 +416,7 @@ export class Rotary extends StereoFx {
       R[i] = R[i] * dr + outR[i] * w;
     }
   }
-  set([drv, bal, mix, knob]: number[], snap: boolean) {
+  set([drv, bal, mix, speed, knob]: number[], snap: boolean) {
     const dg = 0.4 + num(drv, 0.2) * 6;
     this.drive.set(dg, snap);
     this.satOut.set(1 / (dg * 2.5), snap);
@@ -388,9 +426,13 @@ export class Rotary extends StereoFx {
     this.dry.set(1 - m, snap);
     this.wet.set(m * 0.9, snap);
     this.knobFast = num(knob, 0) >= 0.5;
+    this.mult = rotarySpeed(num(speed, 0.5));
     this.applySpeed();
   }
   private knobFast = false;
+  /** multiplicador do botão Velocidade (1 = as velocidades de uma caixa de verdade) */
+  private mult = 1;
+  private appliedMult = 1;
   private extFast: boolean | null = null;
   /** velocidade vinda da automação (null = a da chave Lento/Rápido) */
   external(fast: boolean | null) {
@@ -400,12 +442,13 @@ export class Rotary extends StereoFx {
   }
   private applySpeed() {
     const want = this.extFast ?? this.knobFast;
-    if (want === this.fast) return;
+    if (want === this.fast && this.mult === this.appliedMult) return;
     const first = this.fast === null;
     this.fast = want;
-    // troca de velocidade: os rotores vão para o alvo com a inércia de cada um
+    this.appliedMult = this.mult;
+    // troca de velocidade (chave ou botão): os rotores vão para o alvo com a inércia de cada um
     for (const rt of this.rotors) {
-      rt.target = want ? rt.r.fast : rt.r.slow;
+      rt.target = (want ? rt.r.fast : rt.r.slow) * this.mult;
       if (first) rt.freq = rt.target;
     }
   }
@@ -750,8 +793,7 @@ const reverbTypeId = (v: number) => (['spring', 'plate', 'shimmer', 'hall', 'roo
 
 export function makePostFx(id: string, sr: number, B: number): StereoFx | null {
   switch (id) {
-    case 'chorus': return new Chorus(sr, B);
-    case 'ensemble': return new Ensemble(sr, B);
+    case 'chorus': return new ChorusPedal(sr, B);
     case 'phaser': return new Phaser(sr, B);
     case 'flanger': return new Flanger(sr, B);
     case 'vibrato': return new Vibrato(sr, B);

@@ -5,7 +5,7 @@ import { workletsReady } from './master';
 import { Curve, GateCurve, curveFn, gateCurveFn, sampleCurve } from './rt/curves';
 import {
   COMP_REF, EQ_BANDS, HARMONY_DEF, HARMONY_STEPS, KEY_NAMES, REVERB_TYPES, ROTORS, ReverbType, ENSEMBLE, compSettings, delayDiv, ensembleSettings, envFilterSettings, delaySeconds,
-  expMap, freeDelay, harmonyKey, harmonyStep, lfoHarmonics, pitchRatio, pitchSemis, reverbStep, reverbType, tremCurveFn, wahFreq,
+  expMap, freeDelay, harmonyKey, harmonyStep, lfoHarmonics, pitchRatio, pitchSemis, reverbStep, reverbType, rotarySpeed, tremCurveFn, wahFreq,
 } from './rt/pedalMath';
 export { pitchSemis };
 import { AMPS, AmpModel, ToneStackParts, gainPot, magnitude, outGain, powerDrive, powerTube, toneStackZ, triode } from './ampCircuits';
@@ -164,16 +164,13 @@ export const PEDALS: PedalDef[] = [
       { label: 'Nível', short: 'Nív', def: 0.5, fmt: (v: number) => fmtDb((v - 0.5) * 30) },
     ] },
   { id: 'chorus', name: 'Chorus', color: '#5fb4ff', post: true,
-    desc: 'Três vozes defasadas, abertas no estéreo · Analógico: quente e escuro como os chips BBD · Digital: brilhante e cristalino',
+    desc: 'Três vozes defasadas, abertas no estéreo · Analógico: quente e escuro como os chips BBD · Digital: brilhante e cristalino · Ensemble: como o dos teclados de cordas e o CE-1, cada voz balança em dois ritmos ao mesmo tempo (lento e rápido) e o som fica largo e "coral"',
     params: [{ label: 'Velocidade', def: 0.3 }, { label: 'Profund.', def: 0.5 }, { label: 'Mix', def: 0.5 }],
     toggles: [
-      { labels: ['Analógico', 'Digital'], titles: ['Chorus analógico: quente, escuro, onda triangular', 'Chorus digital: limpo e brilhante, onda senoidal'], def: 0 },
+      { labels: ['Analógico', 'Digital'], titles: ['Analógico: quente e escuro, como os chips BBD', 'Digital: limpo e brilhante'], def: 0 },
       { labels: ['Mono', 'Estéreo'], titles: ['Mono: vozes no centro', 'Estéreo: uma voz de cada lado e uma no centro'], def: 1 },
+      { labels: ['Chorus', 'Ensemble'], titles: ['Chorus: cada voz balança num ritmo só', 'Ensemble: cada voz balança num ritmo lento e num rápido ao mesmo tempo (som largo e "coral")'], def: 0 },
     ] },
-  { id: 'ensemble', name: 'Ensemble', color: '#7c8cf0', post: true,
-    desc: 'Chorus ensemble (como o dos teclados de cordas e o CE-1): cada voz balança em dois ritmos ao mesmo tempo, lento e rápido, e o som fica largo e "coral" · Brilho: escurece as repetições como os chips antigos',
-    params: [{ label: 'Velocidade', def: 0.4 }, { label: 'Profund.', def: 0.6 }, { label: 'Brilho', def: 0.45 }, { label: 'Mix', def: 0.5 }],
-    toggles: [{ labels: ['Mono', 'Estéreo'], titles: ['Mono: vozes no centro', 'Estéreo: uma voz de cada lado e uma no centro'], def: 1 }] },
   { id: 'phaser', name: 'Phaser', color: '#b98cff', post: true,
     desc: '4 estágios: o "whoosh" suave clássico · 8 estágios: mais vales, mais intenso · Realim.: ressonância, o som fica "falado"',
     params: [{ label: 'Velocidade', def: 0.25 }, { label: 'Profund.', def: 0.6 }, { label: 'Intens.', def: 0.6 }, { label: 'Realim.', def: 0.3 }],
@@ -186,8 +183,13 @@ export const PEDALS: PedalDef[] = [
   { id: 'vibrato', name: 'Vibrato', color: '#e8a33c', post: true, desc: 'Ondula a afinação (não o volume, como o tremolo): só o sinal modulado, sem o direto',
     params: [{ label: 'Velocidade', def: 0.35 }, { label: 'Profund.', def: 0.35 }] },
   { id: 'rotary', name: 'Rotary', color: '#a0522d', post: true,
-    desc: 'Caixa rotativa: corneta (agudos) e tambor (graves) girando · Lento/Rápido acelera e freia aos poucos, como a de verdade',
-    params: [{ label: 'Drive', def: 0.2 }, { label: 'Balanço', def: 0.5 }, { label: 'Mix', def: 1 }],
+    desc: 'Caixa rotativa: corneta (agudos) e tambor (graves) girando · Lento/Rápido acelera e freia aos poucos, como a de verdade · Velocidade: gira mais devagar ou mais rápido nos dois modos (no meio, a velocidade de uma caixa de verdade)',
+    params: [
+      { label: 'Drive', def: 0.2 },
+      { label: 'Balanço', def: 0.5 },
+      { label: 'Mix', def: 1 },
+      { label: 'Velocidade', def: 0.5, fmt: (v) => `${rotarySpeed(v).toFixed(1).replace('.', ',')}×` },
+    ],
     toggles: [{ labels: ['Lento', 'Rápido'], titles: ['Lento (coral): giro calmo, ondulação larga', 'Rápido (tremolo): giro rápido, o som "gira" pela sala'], def: 0 }] },
   { id: 'tremolo', name: 'Tremolo', color: '#ff5fa2', post: true,
     desc: 'Forma: de ondulação suave a corte seco (o "helicóptero") · Harmônico: graves e agudos pulsam alternados, como nos amps americanos dos anos 60 · Estéreo: o som passeia de um lado ao outro',
@@ -288,7 +290,7 @@ export const RIG_PRESETS: { name: string; make: () => AmpRig }[] = [
   }) },
   // órgão pelo rack: um pouco de crunch e a caixa rotativa no rápido
   { name: 'Órgão Psicodélico', make: () => preset('crunch', { gain: 0.25, bass: 0.55, mid: 0.55, treble: 0.5 }, '1x12', {
-    rotary: [0.3, 0.5, 1, 1],
+    rotary: [0.3, 0.5, 1, 0.5, 1],
     reverb: [0.45, 0.45, 0.25, 0],
   }) },
   { name: 'Lo-fi', make: () => preset('crunch', { gain: 0.4, bass: 0.3 }, '1x8', { tremolo: [0.35, 0.35] }) },
@@ -575,8 +577,19 @@ function transparentDrive(ctx: BaseAudioContext, put: Put): Fx {
 /** Estado de um pedal no rack (convertendo o que foi salvo em formatos antigos). */
 export function pedalOf(rig: AmpRig, d: PedalDef): PedalState {
   if (d.models) return rig.pedals[d.id] ?? fromSeparate(rig, d);
+  // o Ensemble foi um pedal separado ([Velocidade, Profund., Brilho, Mix, Mono/Estéreo]) antes de virar modo do
+  // Chorus. Só converte um Chorus salvo antes da chave de modo (menos de 6 valores): mexer no Chorus grava os 6,
+  // então desligá-lo depois não traz o ensemble antigo de volta.
+  const ens = rig.pedals.ensemble, cho = rig.pedals.chorus;
+  if (d.id === 'chorus' && ens?.on && !cho?.on && (cho?.p.length ?? 0) < 6) {
+    const e = ens.p;
+    return { on: true, p: [e[0] ?? 0.4, e[1] ?? 0.6, e[3] ?? 0.5, (e[2] ?? 0.45) < 0.5 ? 0 : 1, e[4] ?? 1, 1] };
+  }
   const st = rig.pedals[d.id] ?? { on: false, p: pedalDefaults(d) };
-  return d.id === 'delay' ? { ...st, p: migrateDelay(st.p, d) } : st;
+  // Mod. do delay desligado (como o som antigo); Velocidade do rotary no meio (as velocidades de antes)
+  if (d.id === 'delay') return { ...st, p: insertKnob(st.p, d, 0) };
+  if (d.id === 'rotary') return { ...st, p: insertKnob(st.p, d, 0.5) };
+  return st;
 }
 
 /**
@@ -597,14 +610,14 @@ function fromSeparate(rig: AmpRig, d: PedalDef): PedalState {
 }
 
 /**
- * Delay salvo antes do botão Mod.: eram 3 botões e até 3 chaves (no máximo 6 valores). Insere o Mod.
- * (desligado, como o som antigo) na 4ª posição e completa o resto com os padrões. O resultado sempre
- * tem todos os valores, então nunca é convertido de novo.
+ * Pedal salvo antes de ganhar o 4º botão (o Mod. do delay, a Velocidade do rotary): eram 3 botões e as chaves,
+ * então tem menos valores que o pedal hoje. Insere `value` na 4ª posição (as chaves andam uma casa) e completa
+ * o resto com os padrões. O resultado sempre tem todos os valores, então nunca é convertido de novo.
  */
-function migrateDelay(p: number[], d: PedalDef): number[] {
+function insertKnob(p: number[], d: PedalDef, value: number): number[] {
   const full = pedalDefaults(d);
   if (p.length >= full.length) return p;
-  const fixed = [...p.slice(0, 3), 0, ...p.slice(3)];
+  const fixed = [...p.slice(0, 3), value, ...p.slice(3)];
   return full.map((v, i) => fixed[i] ?? v);
 }
 
@@ -683,7 +696,34 @@ function chorusPedal(ctx: BaseAudioContext, put: Put): Fx {
 
 // ---------- Ensemble ----------
 
-/** Chorus ensemble (o Ensemble de rt/post.ts com nós): cada voz tem um LFO lento e um rápido somados no atraso. */
+/**
+ * O pedal de Chorus com nós (o ChorusPedal de rt/post.ts): o chorus comum e o ensemble lado a lado, a 3ª chave
+ * troca qual soa (com a suavização do `put`, sem estalo). Os dois têm o direto, e os ganhos somam 1.
+ */
+function chorusWithEnsemble(ctx: BaseAudioContext, put: Put): Fx {
+  const inp = ctx.createGain(), out = ctx.createGain();
+  const fxs = [chorusPedal(ctx, put), ensemblePedal(ctx, put)].map((fx, i) => {
+    const g = ctx.createGain();
+    g.gain.value = i === 0 ? 1 : 0;
+    inp.connect(fx.in);
+    fx.out.connect(g).connect(out);
+    return { fx, g };
+  });
+  return {
+    in: inp,
+    out,
+    oscs: fxs.flatMap((x) => x.fx.oscs ?? []),
+    set: (p) => {
+      const ensemble = (p[5] ?? 0) >= 0.5;
+      fxs.forEach((x, i) => {
+        x.fx.set(p);
+        put(x.g.gain, (i === 1) === ensemble ? 1 : 0);
+      });
+    },
+  };
+}
+
+/** Modo Ensemble do Chorus (o Ensemble de rt/post.ts com nós): cada voz tem um LFO lento e um rápido somados no atraso. */
 function ensemblePedal(ctx: BaseAudioContext, put: Put): Fx {
   const inp = ctx.createGain(), out = ctx.createGain(), wet = ctx.createGain(), net = ctx.createGain();
   net.gain.value = ENSEMBLE.net;
@@ -796,10 +836,12 @@ function rotaryPedal(ctx: BaseAudioContext, put: Put): RotaryFx {
   let fast: boolean | null | undefined = null;
   let over: SpeedOverride;
   let last: number[] = [];
+  /** multiplicador do botão Velocidade (1 = as velocidades de uma caixa de verdade) */
+  let mult = 1;
   /** leva os rotores para a velocidade com a inércia de cada um, a partir de `t` */
   const rampTo = (want: boolean, t: number) => {
     for (const rt of rotors) {
-      const f = want ? rt.r.fast : rt.r.slow;
+      const f = (want ? rt.r.fast : rt.r.slow) * mult;
       // todos os osciladores do rotor recebem a mesma curva: continuam travados nas fases deles
       for (const o of rt.oscs) o.frequency.setTargetAtTime(f, t, rt.r.tau);
     }
@@ -827,7 +869,7 @@ function rotaryPedal(ctx: BaseAudioContext, put: Put): RotaryFx {
     },
     set: (p) => {
       last = p;
-      const [drv, bal, mix, knob] = p;
+      const [drv, bal, mix, speed, knob] = p;
       // a curva soft amplifica ~2,5x os sinais baixos: a saída compensa, então o Drive muda o caráter e não o volume
       const dg = 0.4 + (drv ?? 0.2) * 6;
       put(drive.gain, dg);
@@ -838,13 +880,17 @@ function rotaryPedal(ctx: BaseAudioContext, put: Put): RotaryFx {
       put(dry.gain, 1 - m);
       put(wet.gain, m * 0.9);
       // automação tocando: as trocas já estão agendadas (mexer aqui brigaria com elas)
+      const nextMult = rotarySpeed(speed ?? 0.5);
+      const multChanged = nextMult !== mult;
+      mult = nextMult;
       if (over === 'scheduled') return;
       const want = (typeof over === 'number' ? over : knob ?? 0) >= 0.5;
-      if (want === fast) return;
+      // mudou a chave ou o botão Velocidade: os rotores vão para a nova velocidade com a inércia deles
+      if (want === fast && !multChanged) return;
       const first = fast === null;
       fast = want;
       if (first) {
-        for (const rt of rotors) for (const o of rt.oscs) o.frequency.value = want ? rt.r.fast : rt.r.slow;
+        for (const rt of rotors) for (const o of rt.oscs) o.frequency.value = (want ? rt.r.fast : rt.r.slow) * mult;
         return;
       }
       const now = ctx.currentTime;
@@ -2024,8 +2070,7 @@ function makePedal(ctx: BaseAudioContext, id: string, put: Put): Fx {
     case 'fuzzMuff': return muffFuzz(ctx, put);
     case 'fuzzGerm': return germFuzz(ctx, put);
     case 'fuzz': return drivePedal(ctx, put, 60, 600, 'asym', 700, 6000, 0.25);
-    case 'chorus': return chorusPedal(ctx, put);
-    case 'ensemble': return ensemblePedal(ctx, put);
+    case 'chorus': return chorusWithEnsemble(ctx, put);
     case 'rotary': return rotaryPedal(ctx, put);
     case 'univibe': return univibePedal(ctx, put);
     case 'phaser': {

@@ -87,8 +87,14 @@ const pct = (v: number) => `${Math.round(v * 100)}%`;
 /** Posição do wah sem automação (botão Posição do pedal; 0 = fechado, 1 = aberto). */
 const wahKnob = (t: Track) => t.amp?.pedals?.wah?.p?.[0] ?? 0.5;
 
-/** Chave lento/rápido do rotary sem automação (0 = lento, 1 = rápido). */
-const rotaryKnob = (t: Track) => ((t.amp?.pedals?.rotary?.p?.[3] ?? 0) >= 0.5 ? 1 : 0);
+/**
+ * Chave lento/rápido do rotary sem automação (0 = lento, 1 = rápido). Ela vem depois dos botões: na 5ª posição
+ * desde o botão Velocidade, na 4ª nos projetos salvos antes dele (que têm menos de 5 valores).
+ */
+const rotaryKnob = (t: Track) => {
+  const p = t.amp?.pedals?.rotary?.p ?? [];
+  return (p[p.length >= 5 ? 4 : 3] ?? 0) >= 0.5 ? 1 : 0;
+};
 
 /**
  * Trocas de velocidade do rotary numa curva de automação: a curva acima da metade = rápido. Devolve o
