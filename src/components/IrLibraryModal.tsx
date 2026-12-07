@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { engine } from '../audio/engine';
 import { adoptIr, deleteIr, renameIr, useIrLibrary } from '../audio/irLibrary';
 import { useStore } from '../store';
+import { useT } from '../i18n';
 
 /**
  * Biblioteca de IRs: os arquivos de caixa/microfone guardados no aplicativo. Cada um pode ir para a caixa A
@@ -12,6 +13,7 @@ export function IrLibraryModal({ trackId, onClose }: { trackId: string; onClose:
   const amp = useStore((s) => s.project.tracks.find((t) => t.id === trackId)?.amp);
   const file = useRef<HTMLInputElement>(null);
   const [filter, setFilter] = useState('');
+  const t = useT();
 
   // Esc fecha
   useEffect(() => {
@@ -39,18 +41,17 @@ export function IrLibraryModal({ trackId, onClose }: { trackId: string; onClose:
 
   return (
     <div className="modal-back" onPointerDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="modal ir-modal" role="dialog" aria-label="Biblioteca de IRs">
+      <div className="modal ir-modal" role="dialog" aria-label={t.irs.title}>
         <div className="modal-head">
-          <h3>Biblioteca de IRs</h3>
-          <button className="modal-x" title="Fechar (Esc)" onClick={onClose}>✕</button>
+          <h3>{t.irs.title}</h3>
+          <button className="modal-x" title={t.modal.close} onClick={onClose}>✕</button>
         </div>
         <p className="hint ir-hint">
-          Arquivos de impulse response (.wav) de caixa e microfone. Ficam guardados no aplicativo e servem para
-          qualquer trilha ou projeto. O volume é igualado automaticamente.
+          {t.irs.hint}
         </p>
         <div className="ir-bar">
-          <button className="primary" onClick={() => file.current?.click()}>＋ Carregar arquivos…</button>
-          <input className="ir-filter" placeholder="Procurar…" value={filter} onChange={(e) => setFilter(e.target.value)} />
+          <button className="primary" onClick={() => file.current?.click()}>{t.irs.load}</button>
+          <input className="ir-filter" placeholder={t.irs.search} value={filter} onChange={(e) => setFilter(e.target.value)} />
           <input
             ref={file}
             type="file"
@@ -65,13 +66,13 @@ export function IrLibraryModal({ trackId, onClose }: { trackId: string; onClose:
           />
         </div>
         <div className="ir-list">
-          {!list.length && <div className="empty">Nenhum IR ainda. Carregue arquivos .wav de caixa (dá para escolher vários de uma vez).</div>}
+          {!list.length && <div className="empty">{t.irs.empty}</div>}
           {shown.map((e) => (
             <div key={e.id} className={`ir-item ${e.id === usedA || e.id === usedB ? 'on' : ''}`}>
               <input
                 className="ir-name"
                 defaultValue={e.name}
-                title="Clique para renomear"
+                title={t.irs.rename}
                 onBlur={(ev) => {
                   const v = ev.target.value.trim();
                   if (v && v !== e.name) void renameIr(e.id, v);
@@ -79,12 +80,12 @@ export function IrLibraryModal({ trackId, onClose }: { trackId: string; onClose:
                 }}
                 onKeyDown={(ev) => ev.key === 'Enter' && (ev.target as HTMLInputElement).blur()}
               />
-              <button className={e.id === usedA ? 'toggle on' : ''} title="Usar na caixa A" onClick={() => void engine.useIr(trackId, e, 'a')}>A</button>
-              <button className={e.id === usedB ? 'toggle on' : ''} title="Usar na caixa B (misturada com a A)" onClick={() => void engine.useIr(trackId, e, 'b')}>B</button>
+              <button className={e.id === usedA ? 'toggle on' : ''} title={t.irs.useA} onClick={() => void engine.useIr(trackId, e, 'a')}>A</button>
+              <button className={e.id === usedB ? 'toggle on' : ''} title={t.irs.useB} onClick={() => void engine.useIr(trackId, e, 'b')}>B</button>
               <button
                 className="x"
-                title="Tirar da biblioteca (trilhas que já usam continuam com ele)"
-                onClick={() => confirm(`Tirar "${e.name}" da biblioteca?`) && void deleteIr(e.id)}
+                title={t.irs.remove}
+                onClick={() => confirm(t.irs.removeConfirm(e.name)) && void deleteIr(e.id)}
               >
                 🗑
               </button>

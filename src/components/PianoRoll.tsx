@@ -2,7 +2,8 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { engine } from '../audio/engine';
 import { drumRowsFor } from '../audio/instruments';
 import { useStore } from '../store';
-import { Note, inKey, keyNamePt, uid } from '../types';
+import { Note, inKey, uid } from '../types';
+import { useT } from '../i18n';
 import { NoteWave } from './NoteWave';
 import { HUMANIZE_LEVELS, HumanizeLevel, humanize } from '../audio/humanize';
 import { useRaf } from './ui';
@@ -21,6 +22,7 @@ export function PianoRoll() {
   const st = useStore.getState();
   const [snap, setSnap] = useState(0.25);
   const [human, setHuman] = useState<HumanizeLevel>('medio');
+  const T = useT();
   const lastDur = useRef<number | null>(null);
   const scroll = useRef<HTMLDivElement>(null);
   const head = useRef<HTMLDivElement>(null);
@@ -128,17 +130,17 @@ export function PianoRoll() {
         <input
           className="roll-name"
           value={region.name}
-          title="Nome da região"
+          title={T.roll.regionName}
           onChange={(e) => st.updateRegion(region.id, { name: e.target.value }, false)}
         />
         {region.harmony && (
-          <label title="Com a trilha de acordes, este loop toca nos acordes dela (as notas aqui são as originais; o que toca é transposto). Desligado: toca as notas como estão.">
+          <label title={T.roll.followChordsTitle}>
             <input type="checkbox" checked={!region.noFollow} onChange={(e) => st.updateRegion(region.id, { noFollow: e.target.checked ? undefined : true })} />
-            Segue os acordes
+            {T.roll.followChords}
           </label>
         )}
         <label>
-          Grade
+          {T.roll.grid}
           <select value={snap} onChange={(e) => { setSnap(+e.target.value); e.currentTarget.blur(); }}>
             <option value={1}>1/4</option>
             <option value={0.5}>1/8</option>
@@ -147,25 +149,25 @@ export function PianoRoll() {
           </select>
         </label>
         <button
-          title="Alinha o início de todas as notas à grade"
+          title={T.roll.quantizeTitle}
           onClick={() => st.setNotes(region.id, notes.map((n) => ({ ...n, start: Math.round(n.start / snap) * snap })))}
         >
-          Quantizar
+          {T.roll.quantize}
         </button>
         <span className="roll-human">
           <button
-            title="Humanizar: pequenas variações de tempo, força e duração, como um músico tocando (acentua a cabeça do compasso e dos tempos). Acordes continuam juntos. Ctrl+Z desfaz."
+            title={T.roll.humanizeTitle}
             onClick={() => st.setNotes(region.id, humanize(notes, { level: human, bpm, length: region.length, drums: isDrums }))}
           >
-            Humanizar
+            {T.roll.humanize}
           </button>
-          <select value={human} title="Quanto humanizar" onChange={(e) => { setHuman(e.target.value as HumanizeLevel); e.currentTarget.blur(); }}>
+          <select value={human} title={T.roll.humanizeAmount} onChange={(e) => { setHuman(e.target.value as HumanizeLevel); e.currentTarget.blur(); }}>
             {HUMANIZE_LEVELS.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
           </select>
         </span>
         {selected && (
           <label>
-            Intensidade
+            {T.roll.velocity}
             <input
               type="range"
               min={1}
@@ -178,7 +180,7 @@ export function PianoRoll() {
             />
           </label>
         )}
-        <span className="hint">Clique: criar · Arrastar: mover · Borda direita: esticar · Botão direito / Delete: apagar</span>
+        <span className="hint">{T.roll.hint}</span>
       </div>
       <div className="roll-scroll" ref={scroll}>
         <div className="roll-inner" style={{ height: rows.length * RH }}>
@@ -188,7 +190,7 @@ export function PianoRoll() {
                 key={r.pitch}
                 className={`${r.black ? 'key black' : 'key'} ${musicKey && !isDrums && inKey(r.pitch, musicKey) ? 'in-key' : ''}`}
                 style={{ height: RH }}
-                title={musicKey && !isDrums && inKey(r.pitch, musicKey) ? `Nota da escala de ${keyNamePt(musicKey)}` : undefined}
+                title={musicKey && !isDrums && inKey(r.pitch, musicKey) ? T.roll.inScale(T.keys.name(musicKey)) : undefined}
                 onPointerDown={() => preview(r.pitch)}
               >
                 {r.label}
@@ -220,7 +222,7 @@ export function PianoRoll() {
                     height: RH - 2,
                     ['--c' as string]: track.color,
                   }}
-                  title={`Força ${n.velocity}`}
+                  title={T.roll.noteVelocity(n.velocity)}
                   onPointerDown={(e) => dragNote(e, n)}
                   onContextMenu={(e) => {
                     e.preventDefault();

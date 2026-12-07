@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { engine } from '../audio/engine';
 import { useStore } from '../store';
-import { Marker, barBeatLabel, barBeats, Project, SECTION_NAMES, projectEnd, sectionColor } from '../types';
+import { Marker, barBeatLabel, barBeats, Project, projectEnd, sectionColor } from '../types';
+import { useT } from '../i18n';
 
 /** Fim da seção que começa no marcador `i`: o próximo marcador, ou o fim da música (mín. 4 compassos). */
 export function sectionEnd(p: Project, i: number): number {
@@ -43,6 +44,7 @@ export function MarkerLane({ ppb, beatAt }: { ppb: number; beatAt: (clientX: num
   const [editing, setEditing] = useState<string | null>(null);
   const markers = project.markers ?? [];
   const st = useStore.getState();
+  const t = useT();
 
   const drag = (e: React.PointerEvent, m: Marker) => {
     if (e.button !== 0 || editing === m.id) return;
@@ -77,7 +79,7 @@ export function MarkerLane({ ppb, beatAt }: { ppb: number; beatAt: (clientX: num
       onDoubleClick={(e) => {
         if (e.target === e.currentTarget) st.addMarker(beatAt(e.clientX));
       }}
-      title="Seções: duplo clique para criar um marcador (ou tecla M no cursor)"
+      title={t.markers.lane}
     >
       {markers.map((m, i) => {
         const w = (sectionEnd(project, i) - m.beat) * ppb;
@@ -91,7 +93,7 @@ export function MarkerLane({ ppb, beatAt }: { ppb: number; beatAt: (clientX: num
               e.stopPropagation();
               setEditing(m.id);
             }}
-            title={`${m.name} · compasso ${barBeatLabel(useStore.getState().project, m.beat).split('.')[0]}\nClique: ir para a seção · arrastar: mover (Alt: no tempo) · duplo clique: renomear`}
+            title={t.markers.title(m.name, barBeatLabel(useStore.getState().project, m.beat).split('.')[0])}
           >
             {editing === m.id ? (
               <input
@@ -121,13 +123,13 @@ export function MarkerLane({ ppb, beatAt }: { ppb: number; beatAt: (clientX: num
             )}
             <span className="marker-tools">
               <button
-                title="Repetir esta seção (loop)"
+                title={t.markers.loop}
                 onPointerDown={(e) => e.stopPropagation()}
                 onClick={() => loopSection(m.id)}
               >
                 ⟳
               </button>
-              <button title="Apagar o marcador" onPointerDown={(e) => e.stopPropagation()} onClick={() => st.removeMarker(m.id)}>
+              <button title={t.markers.remove} onPointerDown={(e) => e.stopPropagation()} onClick={() => st.removeMarker(m.id)}>
                 ×
               </button>
             </span>
@@ -135,7 +137,7 @@ export function MarkerLane({ ppb, beatAt }: { ppb: number; beatAt: (clientX: num
         );
       })}
       <datalist id="section-names">
-        {SECTION_NAMES.map((n) => <option key={n} value={n} />)}
+        {t.sections.names.map((n) => <option key={n} value={n} />)}
       </datalist>
     </div>
   );

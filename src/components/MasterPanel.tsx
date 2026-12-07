@@ -12,8 +12,9 @@ import { PLATFORMS, Verdict, onPlatform } from '../audio/platforms';
 import { useStore } from '../store';
 import { MasterSettings } from '../types';
 import { Reduction, Slider, Spectrum, useRaf } from './ui';
+import { tr, useT } from '../i18n';
 
-const fmt = (v: number | undefined, digits = 1) => (v === undefined || !Number.isFinite(v) ? '–∞' : v.toFixed(digits).replace('.', ','));
+const fmt = (v: number | undefined, digits = 1) => (v === undefined || !Number.isFinite(v) ? '–∞' : tr().num(v, digits));
 const signed = (v: number, unit: string) => `${v > 0 ? '+' : ''}${fmt(v)} ${unit}`;
 
 /** Muda o master do projeto (sliders: o próprio Slider já marca o desfazer; botões: `history`). */
@@ -25,14 +26,14 @@ function setMaster(fn: (m: MasterSettings) => MasterSettings, history = false) {
 async function exportStems() {
   const project = useStore.getState().project;
   try {
-    const { blob, count } = await withLoading('Exportando stems…', (progress) => renderStems(project, engine.buffers, progress));
+    const { blob, count } = await withLoading(tr().master.exportingStems, (progress) => renderStems(project, engine.buffers, progress));
     if (!count) {
-      alert('Nenhuma trilha com som para exportar (veja se não estão todas no mudo).');
+      alert(tr().master.noStems);
       return;
     }
-    download(blob, `${project.name || 'musica'} - stems.zip`);
+    download(blob, tr().master.stemsFile(project.name || tr().transport.defaultFileName));
   } catch (e) {
-    alert('Falha ao exportar os stems: ' + (e as Error).message);
+    alert(tr().master.stemsFailed((e as Error).message));
   }
 }
 
@@ -44,12 +45,13 @@ export function MasterPanel() {
   const active = activePreset(m);
   const eq = (k: keyof MasterSettings['eq']) => (v: number) => setMaster((x) => ({ ...x, eq: { ...x.eq, [k]: v } }));
   const comp = (k: keyof MasterSettings['comp']) => (v: number | boolean) => setMaster((x) => ({ ...x, comp: { ...x.comp, [k]: v } }), typeof v === 'boolean');
+  const t = useT();
   const lim = (k: keyof MasterSettings['limiter']) => (v: number | boolean) => setMaster((x) => ({ ...x, limiter: { ...x.limiter, [k]: v } }), typeof v === 'boolean');
 
   return (
     <div className="fx master">
       <div className="fx-card wide">
-        <h4>Preset de master</h4>
+        <h4>{t.master.preset}</h4>
         <div className="preset-selects">
           {MASTER_GROUPS.map((g) => {
             const inGroup = active && g.ids.includes(active.id) ? active.id : '';
@@ -80,41 +82,41 @@ export function MasterPanel() {
       <ReferenceCard />
 
       <div className="fx-card wide">
-        <h4>Espectro do master (Hz)</h4>
+        <h4>{t.master.spectrum}</h4>
         <Spectrum color="#00d455" points={160} labels className="big" />
       </div>
 
       <div className="fx-card">
-        <h4>EQ</h4>
-        <Row label="Graves 100 Hz" v={m.eq.low} unit="dB" min={-12} max={12} step={0.5} reset={0} onChange={eq('low')} />
-        <Row label="Médio-graves 400 Hz" v={m.eq.lowMid} unit="dB" min={-12} max={12} step={0.5} reset={0} onChange={eq('lowMid')} />
-        <Row label="Presença 3 kHz" v={m.eq.highMid} unit="dB" min={-12} max={12} step={0.5} reset={0} onChange={eq('highMid')} />
-        <Row label="Brilho 10 kHz" v={m.eq.high} unit="dB" min={-12} max={12} step={0.5} reset={0} onChange={eq('high')} />
+        <h4>{t.master.eq}</h4>
+        <Row label={t.master.eqLow} v={m.eq.low} unit="dB" min={-12} max={12} step={0.5} reset={0} onChange={eq('low')} />
+        <Row label={t.master.eqLowMid} v={m.eq.lowMid} unit="dB" min={-12} max={12} step={0.5} reset={0} onChange={eq('lowMid')} />
+        <Row label={t.master.eqHighMid} v={m.eq.highMid} unit="dB" min={-12} max={12} step={0.5} reset={0} onChange={eq('highMid')} />
+        <Row label={t.master.eqHigh} v={m.eq.high} unit="dB" min={-12} max={12} step={0.5} reset={0} onChange={eq('high')} />
       </div>
 
       <div className="fx-card">
-        <h4>Compressor (cola)</h4>
-        <button className={m.comp.on ? 'toggle on' : 'toggle'} onClick={() => comp('on')(!m.comp.on)}>{m.comp.on ? 'Ligado' : 'Desligado'}</button>
-        <Row label="Limiar" v={m.comp.threshold} unit="dB" min={-40} max={0} step={0.5} reset={DEFAULT_MASTER.comp.threshold} onChange={comp('threshold')} />
-        <Row label="Razão" v={m.comp.ratio} unit=": 1" min={1} max={10} step={0.1} reset={DEFAULT_MASTER.comp.ratio} onChange={comp('ratio')} />
-        <Row label="Ataque" v={m.comp.attack} unit="ms" min={1} max={100} step={1} reset={DEFAULT_MASTER.comp.attack} onChange={comp('attack')} />
-        <Row label="Recuperação" v={m.comp.release} unit="ms" min={30} max={1000} step={10} reset={DEFAULT_MASTER.comp.release} onChange={comp('release')} />
-        <Row label="Compensação" v={m.comp.makeup} unit="dB" min={0} max={12} step={0.5} reset={0} onChange={comp('makeup')} />
+        <h4>{t.master.comp}</h4>
+        <button className={m.comp.on ? 'toggle on' : 'toggle'} onClick={() => comp('on')(!m.comp.on)}>{m.comp.on ? t.master.on : t.master.off}</button>
+        <Row label={t.master.threshold} v={m.comp.threshold} unit="dB" min={-40} max={0} step={0.5} reset={DEFAULT_MASTER.comp.threshold} onChange={comp('threshold')} />
+        <Row label={t.master.ratio} v={m.comp.ratio} unit=": 1" min={1} max={10} step={0.1} reset={DEFAULT_MASTER.comp.ratio} onChange={comp('ratio')} />
+        <Row label={t.master.attack} v={m.comp.attack} unit="ms" min={1} max={100} step={1} reset={DEFAULT_MASTER.comp.attack} onChange={comp('attack')} />
+        <Row label={t.master.release} v={m.comp.release} unit="ms" min={30} max={1000} step={10} reset={DEFAULT_MASTER.comp.release} onChange={comp('release')} />
+        <Row label={t.master.makeup} v={m.comp.makeup} unit="dB" min={0} max={12} step={0.5} reset={0} onChange={comp('makeup')} />
         <Reduction get={() => engine.ready ? engine.mixer.chain.compReduction() : 0} />
       </div>
 
       <div className="fx-card">
-        <h4>Saturação</h4>
-        <Row label="Calor" v={m.saturation * 100} unit="%" min={0} max={100} step={1} reset={0} onChange={(v) => setMaster((x) => ({ ...x, saturation: v / 100 }))} />
-        <small className="hint">Harmônicos suaves de fita/válvula: deixa a mix mais encorpada.</small>
+        <h4>{t.master.saturation}</h4>
+        <Row label={t.master.warmth} v={m.saturation * 100} unit="%" min={0} max={100} step={1} reset={0} onChange={(v) => setMaster((x) => ({ ...x, saturation: v / 100 }))} />
+        <small className="hint">{t.master.saturationHint}</small>
       </div>
 
       <div className="fx-card">
-        <h4>Limitador</h4>
-        <button className={m.limiter.on ? 'toggle on' : 'toggle'} onClick={() => lim('on')(!m.limiter.on)}>{m.limiter.on ? 'Ligado' : 'Desligado'}</button>
-        <Row label="Ganho" v={m.limiter.gain} unit="dB" min={0} max={20} step={0.5} reset={0} onChange={lim('gain')} />
-        <Row label="Teto (pico real)" v={m.limiter.ceiling} unit="dBTP" min={-3} max={-0.1} step={0.1} reset={-1} onChange={lim('ceiling')} />
-        <Row label="Recuperação" v={m.limiter.release} unit="ms" min={10} max={500} step={5} reset={120} onChange={lim('release')} />
+        <h4>{t.master.limiter}</h4>
+        <button className={m.limiter.on ? 'toggle on' : 'toggle'} onClick={() => lim('on')(!m.limiter.on)}>{m.limiter.on ? t.master.on : t.master.off}</button>
+        <Row label={t.master.gain} v={m.limiter.gain} unit="dB" min={0} max={20} step={0.5} reset={0} onChange={lim('gain')} />
+        <Row label={t.master.ceiling} v={m.limiter.ceiling} unit="dBTP" min={-3} max={-0.1} step={0.1} reset={-1} onChange={lim('ceiling')} />
+        <Row label={t.master.release} v={m.limiter.release} unit="ms" min={10} max={500} step={5} reset={120} onChange={lim('release')} />
         <Reduction get={() => (engine.ready ? engine.mixer.chain.reading?.reduction ?? 0 : 0)} />
       </div>
 
@@ -122,18 +124,18 @@ export function MasterPanel() {
       <StereoCard m={m} />
 
       <div className="fx-card export">
-        <h4>Exportação</h4>
-        <label className="hint">Alvo de loudness</label>
+        <h4>{t.master.exportTitle}</h4>
+        <label className="hint">{t.master.loudnessTarget}</label>
         <select value={m.exportTarget} onChange={(e) => setMaster((x) => ({ ...x, exportTarget: e.target.value as MasterSettings['exportTarget'] }), true)}>
-          {EXPORT_TARGETS.map((t) => (
-            <option key={t.id} value={t.id}>{t.label}</option>
+          {EXPORT_TARGETS.map((x) => (
+            <option key={x.id} value={x.id}>{x.label}</option>
           ))}
         </select>
-        <label className="hint">Formato</label>
+        <label className="hint">{t.master.format}</label>
         <div className="presets">
           {([['wav', 'WAV'], ['flac', 'FLAC'], ['mp3', 'MP3']] as const).map(([f, name]) => (
             <button key={f} className={m.exportFormat === f ? 'on' : ''} onClick={() => setMaster((x) => ({ ...x, exportFormat: f }), true)}
-              title={f === 'wav' ? 'Sem compressão: o padrão de estúdio' : f === 'flac' ? 'Sem perda de qualidade e ~30% menor que o WAV' : 'Com perda, bem menor (~1/5 do WAV em 320 kbps): para mandar por mensagem, celular, redes'}>
+              title={f === 'wav' ? t.master.wavTitle : f === 'flac' ? t.master.flacTitle : t.master.mp3Title}>
               {name}
             </button>
           ))}
@@ -141,7 +143,7 @@ export function MasterPanel() {
         {m.exportFormat === 'mp3' ? (
           <div className="presets">
             {([320, 256, 192, 128] as const).map((k) => (
-              <button key={k} className={m.exportKbps === k ? 'on' : ''} title={k >= 256 ? 'Qualidade alta' : k === 192 ? 'Boa qualidade, arquivo menor' : 'Arquivo pequeno; perde um pouco de agudo e definição'} onClick={() => setMaster((x) => ({ ...x, exportKbps: k }), true)}>
+              <button key={k} className={m.exportKbps === k ? 'on' : ''} title={k >= 256 ? t.master.kbpsHigh : k === 192 ? t.master.kbpsGood : t.master.kbpsSmall} onClick={() => setMaster((x) => ({ ...x, exportKbps: k }), true)}>
                 {k} kbps
               </button>
             ))}
@@ -150,36 +152,35 @@ export function MasterPanel() {
           <div className="presets">
             {([24, 16] as const).map((b) => (
               <button key={b} className={m.exportBits === b ? 'on' : ''} onClick={() => setMaster((x) => ({ ...x, exportBits: b }), true)}>
-                {b} bits
+                {t.master.bits(b)}
               </button>
             ))}
           </div>
         )}
         <small className="hint">
           {target.lufs !== null
-            ? `Na exportação, o ganho do limitador é ajustado sozinho até a música ficar em ${target.lufs} LUFS, com picos até ${fmt(m.limiter.ceiling)} dBTP.`
-            : 'A música sai com o ganho do limitador ajustado aqui.'}
+            ? t.master.autoGain(target.lufs, fmt(m.limiter.ceiling))
+            : t.master.manualGain}
           {m.exportFormat === 'mp3'
-            ? ' MP3 com codificador próprio: para ouvir e compartilhar; para mixar ou masterizar em outro lugar, prefira WAV ou FLAC.'
+            ? t.master.mp3Note
             : m.exportBits === 16
-              ? ' 16 bits recebe dither (ruído inaudível que evita distorção).'
+              ? t.master.ditherNote
               : ''}
         </small>
         <button
           className="stems-btn"
-          title="Um arquivo por trilha (no formato escolhido acima), todos começando no início da música, num .zip. Cada stem é a trilha como soa na mix, com os efeitos dela, mas sem o master: para mixar ou masterizar em outro programa."
+          title={t.master.stemsTitle}
           onClick={() => void exportStems()}
         >
-          Exportar stems (.zip)
+          {t.master.stems}
         </button>
         {last && (
           <div className="last-export">
-            Última exportação: <b>{fmt(last.lufs)} LUFS</b> · pico real <b>{fmt(last.truePeak)} dBTP</b>
-            {last.target !== null ? ` · alvo ${last.target}` : ''} · limitador {signed(last.gain, 'dB')}
+            {t.master.lastExport} <b>{fmt(last.lufs)} LUFS</b> · {t.master.truePeak} <b>{fmt(last.truePeak)} dBTP</b>
+            {last.target !== null ? t.master.targetShort(last.target) : ''} · {t.master.limiterShort} {signed(last.gain, 'dB')}
             {last.target !== null && last.lufs < last.target - 0.5 && (
               <div className="warn">
-                Não deu para chegar ao alvo só com o limitador sem distorcer a música (limite de +{MAX_AUTO_GAIN} dB). Ligue o compressor e a
-                saturação do master, ou escolha um alvo menor.
+                {t.master.missedTarget(MAX_AUTO_GAIN)}
               </div>
             )}
           </div>
@@ -198,11 +199,12 @@ function PlatformCard() {
   const mixA = useStore((s) => s.mixAnalysis);
   const last = useStore((s) => s.lastExport);
   const exportTarget = useStore((s) => masterOf(s.project.master).exportTarget);
+  const t = useT();
   // a medição mais recente: a análise da mix ou, sem ela, a última exportação
-  const m = mixA ? { lufs: mixA.lufs, truePeak: mixA.truePeak, from: 'medição' } : last ? { lufs: last.lufs, truePeak: last.truePeak, from: 'última exportação' } : null;
+  const m = mixA ? { lufs: mixA.lufs, truePeak: mixA.truePeak, from: t.master.fromMeasure } : last ? { lufs: last.lufs, truePeak: last.truePeak, from: t.master.fromExport } : null;
   const measure = async () => {
     const p = useStore.getState().project;
-    const a = await withLoading('Medindo a música como sai na exportação…', (progress) => analyzeProject(p, engine.buffers, 'mastered', progress));
+    const a = await withLoading(t.master.measuring, (progress) => analyzeProject(p, engine.buffers, 'mastered', progress));
     useStore.getState().set({ mixAnalysis: a });
   };
   const results = m ? PLATFORMS.map((p) => ({ p, r: onPlatform(m.lufs, m.truePeak, p) })) : [];
@@ -211,29 +213,29 @@ function PlatformCard() {
   return (
     <div className="fx-card wide platforms">
       <div className="eq-head">
-        <h4>Nas plataformas</h4>
-        <button onClick={() => void measure()} title="Renderiza a música como sai na exportação (com o master e o alvo de loudness) e mede">
-          {m ? 'Medir de novo' : 'Medir a música'}
+        <h4>{t.master.platforms}</h4>
+        <button onClick={() => void measure()} title={t.master.measureTitle}>
+          {m ? t.master.measureAgain : t.master.measure}
         </button>
         {m && (
           <small className="eq-tip">
-            Sua música ({m.from}): <b>{fmt(m.lufs)} LUFS</b> · pico real <b>{fmt(m.truePeak)} dBTP</b>. Mudou a mix ou o master? Meça de novo.
+            {t.master.yourSong(m.from)} <b>{fmt(m.lufs)} LUFS</b> · {t.master.truePeak} <b>{fmt(m.truePeak)} dBTP</b>. {t.master.remeasure}
           </small>
         )}
       </div>
       {!m ? (
-        <small className="hint">Meça a música para ver como ela vai tocar no Spotify, YouTube, Apple Music, Deezer, rádio e outras (leva alguns segundos).</small>
+        <small className="hint">{t.master.measureHint}</small>
       ) : (
         <>
           <table className="plat-table">
             <thead>
-              <tr><th>Plataforma</th><th>Referência</th><th>Ajuste</th><th>Vai tocar em</th><th>Situação</th></tr>
+              <tr><th>{t.master.colPlatform}</th><th>{t.master.colReference}</th><th>{t.master.colAdjust}</th><th>{t.master.colPlays}</th><th>{t.master.colStatus}</th></tr>
             </thead>
             <tbody>
               {results.map(({ p, r }) => (
                 <tr key={p.id} className={r.verdict} title={p.note}>
                   <td>{p.name}</td>
-                  <td>{p.target === null ? 'não normaliza' : `${p.target} LUFS`}</td>
+                  <td>{p.target === null ? t.master.noNormalize : `${p.target} LUFS`}</td>
                   <td>{Math.abs(r.gain) < 0.05 ? '—' : signed(r.gain, 'dB')}</td>
                   <td>{fmt(r.playedLufs)} LUFS</td>
                   <td><span className="plat-icon">{ICON[r.verdict]}</span> {r.text}</td>
@@ -243,13 +245,13 @@ function PlatformCard() {
           </table>
           {quietOnStreaming && exportTarget !== 'streaming' && (
             <div className="plat-tip">
-              A música está abaixo de −14 LUFS: no YouTube, Amazon, Deezer e Tidal ela vai tocar mais baixa que as outras.
+              {t.master.quietTip}
               <button onClick={() => useStore.getState().update((p) => ({ ...p, master: { ...masterOf(p.master), exportTarget: 'streaming' } }))}>
-                Usar o alvo −14 LUFS na exportação
+                {t.master.useStreaming}
               </button>
             </div>
           )}
-          <small className="hint">Valores de referência publicados pelos serviços; eles podem mudar. Passe o mouse numa linha para ver como cada um ajusta.</small>
+          <small className="hint">{t.master.platformsHint}</small>
         </>
       )}
     </div>
@@ -278,6 +280,7 @@ function Meters({ target, ceiling }: { target: number | null; ceiling: number })
     corr: useRef<HTMLDivElement>(null),
     corrTxt: useRef<HTMLSpanElement>(null),
   };
+  const t = useT();
   useRaf(() => {
     const chain = engine.ready ? engine.mixer.chain : null;
     const r = chain?.reading;
@@ -298,29 +301,28 @@ function Meters({ target, ceiling }: { target: number | null; ceiling: number })
   });
   return (
     <div className="fx-card wide m-meters">
-      <h4>Loudness</h4>
+      <h4>{t.master.loudness}</h4>
       <div className="m-readouts">
-        <div><small>Momentâneo</small><span ref={refs.m} /><em>LUFS</em></div>
-        <div><small>Curto prazo (3 s)</small><span ref={refs.s} /><em>LUFS</em></div>
+        <div><small>{t.master.momentary}</small><span ref={refs.m} /><em>LUFS</em></div>
+        <div><small>{t.master.shortTerm}</small><span ref={refs.s} /><em>LUFS</em></div>
         <div className="main">
-          <small>Integrado {target !== null ? `(alvo ${target})` : ''}</small>
+          <small>{t.master.integrated} {target !== null ? t.master.integratedTarget(target) : ''}</small>
           <span ref={refs.i} />
           <em>LUFS</em>
         </div>
         <div>
-          <small>Pico real máx.</small>
-          <span ref={refs.tp} className="tp" title="Clique para zerar" onClick={() => engine.ready && (engine.mixer.chain.maxTruePeak = -Infinity)} />
+          <small>{t.master.maxTruePeak}</small>
+          <span ref={refs.tp} className="tp" title={t.master.clickReset} onClick={() => engine.ready && (engine.mixer.chain.maxTruePeak = -Infinity)} />
           <em>dBTP</em>
         </div>
         <div className="m-corr">
-          <small>Correlação de fase</small>
+          <small>{t.master.phase}</small>
           <div className="m-corr-track"><div className="m-corr-dot" ref={refs.corr} /></div>
           <span ref={refs.corrTxt} className="small" />
         </div>
       </div>
       <small className="hint">
-        O integrado mede desde o último play. Plataformas de streaming baixam o volume de músicas acima de -14 LUFS; correlação
-        abaixo de 0 indica problema de fase (a música pode sumir em som mono).
+        {t.master.metersHint}
       </small>
     </div>
   );
@@ -342,30 +344,29 @@ function FreqRow({ label, v, min, max, reset, onChange }: { label: string; v: nu
   );
 }
 
-const BAND_LABELS = ['Graves', 'Médios', 'Agudos'];
-
 /** Compressor multibanda: graves, médios e agudos comprimidos separadamente. */
 function MultibandCard({ m }: { m: Required<MasterSettings> }) {
   const mb = m.multiband;
   const set = (fn: (x: typeof mb) => typeof mb, history = false) => setMaster((x) => ({ ...x, multiband: fn(masterOf(x).multiband) }), history);
   const band = (i: number, k: 'threshold' | 'ratio' | 'gain') => (v: number) =>
     set((x) => ({ ...x, bands: x.bands.map((b, j) => (j === i ? { ...b, [k]: v } : b)) }));
+  const t = useT();
   return (
     <div className="fx-card mb-card">
       <div className="eq-head">
-        <h4>Multibanda</h4>
-        <button className={mb.on ? 'toggle on' : 'toggle'} onClick={() => set((x) => ({ ...x, on: !x.on }), true)}>{mb.on ? 'Ligado' : 'Desligado'}</button>
+        <h4>{t.master.multiband}</h4>
+        <button className={mb.on ? 'toggle on' : 'toggle'} onClick={() => set((x) => ({ ...x, on: !x.on }), true)}>{mb.on ? t.master.on : t.master.off}</button>
       </div>
-      <small className="hint">Comprime graves, médios e agudos separadamente: segura um grave que estoura sem abafar o resto.</small>
-      <FreqRow label="Graves | médios" v={mb.lowFreq} min={60} max={500} reset={DEFAULT_MULTIBAND.lowFreq} onChange={(f) => set((x) => ({ ...x, lowFreq: Math.min(f, x.highFreq / 2) }))} />
-      <FreqRow label="Médios | agudos" v={mb.highFreq} min={1000} max={10000} reset={DEFAULT_MULTIBAND.highFreq} onChange={(f) => set((x) => ({ ...x, highFreq: Math.max(f, x.lowFreq * 2) }))} />
+      <small className="hint">{t.master.multibandHint}</small>
+      <FreqRow label={t.master.lowMidSplit} v={mb.lowFreq} min={60} max={500} reset={DEFAULT_MULTIBAND.lowFreq} onChange={(f) => set((x) => ({ ...x, lowFreq: Math.min(f, x.highFreq / 2) }))} />
+      <FreqRow label={t.master.midHighSplit} v={mb.highFreq} min={1000} max={10000} reset={DEFAULT_MULTIBAND.highFreq} onChange={(f) => set((x) => ({ ...x, highFreq: Math.max(f, x.lowFreq * 2) }))} />
       <div className="mb-bands">
         {mb.bands.map((b, i) => (
           <div key={i} className="mb-band">
-            <b>{BAND_LABELS[i]}</b>
-            <Row label="Limiar" v={b.threshold} unit="dB" min={-48} max={0} step={0.5} reset={DEFAULT_MULTIBAND.bands[i].threshold} onChange={band(i, 'threshold')} />
-            <Row label="Razão" v={b.ratio} unit=": 1" min={1} max={10} step={0.1} reset={DEFAULT_MULTIBAND.bands[i].ratio} onChange={band(i, 'ratio')} />
-            <Row label="Ganho" v={b.gain} unit="dB" min={-12} max={12} step={0.5} reset={0} onChange={band(i, 'gain')} />
+            <b>{t.master.bands[i]}</b>
+            <Row label={t.master.threshold} v={b.threshold} unit="dB" min={-48} max={0} step={0.5} reset={DEFAULT_MULTIBAND.bands[i].threshold} onChange={band(i, 'threshold')} />
+            <Row label={t.master.ratio} v={b.ratio} unit=": 1" min={1} max={10} step={0.1} reset={DEFAULT_MULTIBAND.bands[i].ratio} onChange={band(i, 'ratio')} />
+            <Row label={t.master.gain} v={b.gain} unit="dB" min={-12} max={12} step={0.5} reset={0} onChange={band(i, 'gain')} />
             <Reduction get={() => (engine.ready ? engine.mixer.chain.multiband.reductions()[i] : 0)} />
           </div>
         ))}
@@ -378,34 +379,36 @@ function MultibandCard({ m }: { m: Required<MasterSettings> }) {
 function StereoCard({ m }: { m: Required<MasterSettings> }) {
   const st = m.stereo;
   const set = (patch: Partial<typeof st>, history = false) => setMaster((x) => ({ ...x, stereo: { ...masterOf(x).stereo, ...patch } }), history);
+  const t = useT();
   return (
     <div className="fx-card">
-      <h4>Imagem estéreo</h4>
-      <Row label="Largura" v={st.width * 100} unit="%" min={0} max={200} step={1} reset={100} onChange={(v) => set({ width: v / 100 })} />
-      <small className="hint">0% = mono · 100% = original · acima abre o estéreo (cuidado: abaixo de 0 na correlação some no celular).</small>
+      <h4>{t.master.stereo}</h4>
+      <Row label={t.master.width} v={st.width * 100} unit="%" min={0} max={200} step={1} reset={100} onChange={(v) => set({ width: v / 100 })} />
+      <small className="hint">{t.master.widthHint}</small>
       <button className={st.monoBass ? 'toggle on' : 'toggle'} onClick={() => set({ monoBass: !st.monoBass }, true)}>
-        Graves em mono: {st.monoBass ? 'sim' : 'não'}
+        {t.master.monoBass(st.monoBass)}
       </button>
-      {st.monoBass && <FreqRow label="Abaixo de" v={st.monoFreq} min={40} max={300} reset={DEFAULT_STEREO.monoFreq} onChange={(f) => set({ monoFreq: f })} />}
-      <small className="hint">Graves em mono deixam o grave firme e centrado (padrão em vinil, rádio e pista).</small>
+      {st.monoBass && <FreqRow label={t.master.below} v={st.monoFreq} min={40} max={300} reset={DEFAULT_STEREO.monoFreq} onChange={(f) => set({ monoFreq: f })} />}
+      <small className="hint">{t.master.monoBassHint}</small>
     </div>
   );
 }
 
 // ---------- Referência (A/B) e master automático ----------
 
-const ANALYSIS_ROWS: { label: string; get: (a: Analysis) => number; unit: string; digits?: number; tip: string }[] = [
-  { label: 'Loudness', get: (a) => a.lufs, unit: 'LUFS', tip: 'Volume médio percebido da música inteira' },
-  { label: 'Pico real', get: (a) => a.truePeak, unit: 'dBTP', tip: 'O pico mais alto, contando os entre amostras' },
-  { label: 'Dinâmica (PLR)', get: (a) => a.plr, unit: 'dB', tip: 'Pico − loudness: baixo = muito comprimido' },
-  { label: 'Variação (LRA)', get: (a) => a.lra, unit: 'LU', tip: 'Diferença de volume entre as partes calmas e as fortes' },
-  { label: 'Correlação', get: (a) => a.correlation, unit: '', digits: 2, tip: '1 = mono, 0 = muito aberto, negativo = problema de fase' },
+const ANALYSIS_ROWS: { id: 'loudness' | 'truePeak' | 'plr' | 'lra' | 'correlation'; get: (a: Analysis) => number; unit: string; digits?: number }[] = [
+  { id: 'loudness', get: (a) => a.lufs, unit: 'LUFS' },
+  { id: 'truePeak', get: (a) => a.truePeak, unit: 'dBTP' },
+  { id: 'plr', get: (a) => a.plr, unit: 'dB' },
+  { id: 'lra', get: (a) => a.lra, unit: 'LU' },
+  { id: 'correlation', get: (a) => a.correlation, unit: '', digits: 2 },
 ];
 
 /** Espectros médios sobrepostos (mix e referência). */
 function SpectrumCompare({ mix, refA }: { mix: Analysis | null; refA: Analysis | null }) {
   const line = (a: Analysis) =>
     a.spectrum.map((v, i) => `${((i / (SPEC_POINTS - 1)) * 1000).toFixed(1)},${(Math.min(1, -v / 60) * 100).toFixed(1)}`).join(' ');
+  const t = useT();
   return (
     <div className="ab-spec">
       <svg viewBox="0 0 1000 100" preserveAspectRatio="none">
@@ -417,7 +420,7 @@ function SpectrumCompare({ mix, refA }: { mix: Analysis | null; refA: Analysis |
         {mix && <polyline points={line(mix)} className="ab-mix" />}
       </svg>
       <div className="ab-legend">
-        <span className="mix">■ sua mix</span> <span className="ref">■ referência</span> <small>linhas: 100 Hz · 1 kHz · 10 kHz</small>
+        <span className="mix">{t.master.yourMix}</span> <span className="ref">{t.master.referenceLegend}</span> <small>{t.master.gridLines}</small>
       </div>
     </div>
   );
@@ -431,6 +434,7 @@ function ReferenceCard() {
   const mixA = useStore((s) => s.mixAnalysis);
   const st = useStore.getState();
   const file = useRef<HTMLInputElement>(null);
+  const t = useT();
 
   // projeto aberto com referência: analisa de novo (as análises não são salvas)
   useEffect(() => {
@@ -439,14 +443,14 @@ function ReferenceCard() {
 
   const analyzeMix = async () => {
     const p = useStore.getState().project;
-    const a = await withLoading('Analisando a mix…', (progress) => analyzeProject(p, engine.buffers, 'mastered', progress));
+    const a = await withLoading(tr().master.analyzingMix, (progress) => analyzeProject(p, engine.buffers, 'mastered', progress));
     useStore.getState().set({ mixAnalysis: a });
   };
 
   return (
     <div className="fx-card wide ab-card">
       <div className="eq-head">
-        <h4>Referência (A/B)</h4>
+        <h4>{t.master.reference}</h4>
         <input
           ref={file}
           type="file"
@@ -455,10 +459,10 @@ function ReferenceCard() {
           onChange={(e) => {
             const f = e.target.files?.[0];
             e.target.value = '';
-            if (f) void engine.importReference(f).catch((err) => alert('Não foi possível abrir a referência: ' + (err as Error).message));
+            if (f) void engine.importReference(f).catch((err) => alert(tr().master.refFailed((err as Error).message)));
           }}
         />
-        <button onClick={() => file.current?.click()}>{reference ? 'Trocar referência…' : 'Carregar referência…'}</button>
+        <button onClick={() => file.current?.click()}>{reference ? t.master.swapRef : t.master.loadRef}</button>
         {reference && (
           <button
             onClick={() => {
@@ -466,34 +470,34 @@ function ReferenceCard() {
               st.set({ refAnalysis: null, abRef: false });
             }}
           >
-            Remover
+            {t.master.remove}
           </button>
         )}
-        <small className="eq-tip">{reference ? `♪ ${reference.name}` : 'Uma música profissional parecida com a sua, para comparar volume e timbre.'}</small>
+        <small className="eq-tip">{reference ? `♪ ${reference.name}` : t.master.refHint}</small>
       </div>
       {reference && (
         <>
           <div className="ab-switch">
-            <button className={!abRef ? 'on' : ''} onClick={() => st.set({ abRef: false })}>A · Sua mix</button>
-            <button className={abRef ? 'on' : ''} onClick={() => st.set({ abRef: true })}>B · Referência</button>
+            <button className={!abRef ? 'on' : ''} onClick={() => st.set({ abRef: false })}>{t.master.aMix}</button>
+            <button className={abRef ? 'on' : ''} onClick={() => st.set({ abRef: true })}>{t.master.bRef}</button>
             <button
               className={abMatch ? 'toggle on' : 'toggle'}
-              title="Deixa a referência no mesmo volume da sua mix, para comparar o timbre e não o volume"
+              title={t.master.matchTitle}
               onClick={() => st.set({ abMatch: !abMatch })}
             >
-              Igualar volume: {abMatch ? 'sim' : 'não'}
+              {t.master.match(abMatch)}
             </button>
-            <button onClick={() => void analyzeMix()} title="Renderiza a música como sairia na exportação e mede">Analisar minha mix</button>
+            <button onClick={() => void analyzeMix()} title={t.master.analyzeMixTitle}>{t.master.analyzeMix}</button>
           </div>
           <div className="ab-body">
             <table className="ab-table">
               <thead>
-                <tr><th /><th>Sua mix</th><th>Referência</th></tr>
+                <tr><th /><th>{t.master.colMix}</th><th>{t.master.colRef}</th></tr>
               </thead>
               <tbody>
                 {ANALYSIS_ROWS.map((r) => (
-                  <tr key={r.label} title={r.tip}>
-                    <td>{r.label}</td>
+                  <tr key={r.id} title={t.master.rows[r.id][1]}>
+                    <td>{t.master.rows[r.id][0]}</td>
                     <td>{mixA ? `${fmt(r.get(mixA), r.digits ?? 1)} ${r.unit}` : '—'}</td>
                     <td>{refA ? `${fmt(r.get(refA), r.digits ?? 1)} ${r.unit}` : '…'}</td>
                   </tr>
@@ -515,11 +519,11 @@ function ReferenceCard() {
                   </div>
                 );
               })}
-              <small className="hint">Diferença da sua mix para a referência em cada região (com o mesmo volume total).</small>
+              <small className="hint">{t.master.bandsHint}</small>
             </div>
             <SpectrumCompare mix={mixA} refA={refA} />
           </div>
-          {!mixA && <small className="hint">Clique em "Analisar minha mix" para comparar os números (leva alguns segundos).</small>}
+          {!mixA && <small className="hint">{t.master.analyzeHint}</small>}
         </>
       )}
     </div>
@@ -529,16 +533,17 @@ function ReferenceCard() {
 function AutoMasterCard() {
   const refA = useStore((s) => s.refAnalysis);
   const [result, setResult] = useState<{ notes: Suggestion[]; settings: MasterSettings } | null>(null);
+  const t = useT();
   const run = async () => {
     const p = useStore.getState().project;
-    const raw = await withLoading('Analisando a mix…', (progress) => analyzeProject(p, engine.buffers, 'raw', progress));
+    const raw = await withLoading(t.master.analyzingMix, (progress) => analyzeProject(p, engine.buffers, 'raw', progress));
     setResult(suggestMaster(raw, useStore.getState().refAnalysis, p.master));
   };
   return (
     <div className="fx-card wide auto-card">
       <div className="eq-head">
-        <h4>Master automático</h4>
-        <button onClick={() => void run()}>Analisar e sugerir</button>
+        <h4>{t.master.auto}</h4>
+        <button onClick={() => void run()}>{t.master.autoRun}</button>
         {result && (
           <button
             className="primary"
@@ -547,10 +552,10 @@ function AutoMasterCard() {
               setResult(null);
             }}
           >
-            Aplicar no master
+            {t.master.autoApply}
           </button>
         )}
-        <small className="eq-tip">{refA ? 'Usa a referência carregada como alvo.' : 'Sem referência: usa o equilíbrio típico de músicas masterizadas.'}</small>
+        <small className="eq-tip">{refA ? t.master.autoWithRef : t.master.autoNoRef}</small>
       </div>
       {result && (
         <ul className="auto-notes">
@@ -561,7 +566,7 @@ function AutoMasterCard() {
           ))}
         </ul>
       )}
-      {result && <small className="hint">As sugestões partem da mix sem nada no master. Depois de aplicar, ajuste tudo à vontade (dá para desfazer).</small>}
+      {result && <small className="hint">{t.master.autoHint}</small>}
     </div>
   );
 }

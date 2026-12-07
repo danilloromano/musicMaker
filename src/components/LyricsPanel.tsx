@@ -2,9 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { engine } from '../audio/engine';
 import { pref, savePref, useStore } from '../store';
 import { useRaf } from './ui';
-
-/** Seções mais comuns (além dos marcadores da música), inseridas como [Nome] numa linha. */
-const SECTIONS = ['Intro', 'Verso', 'Pré-refrão', 'Refrão', 'Ponte', 'Solo', 'Final'];
+import { useT } from '../i18n';
 
 /** Linha de seção: [Refrão], [Verso 2]… */
 const isSection = (line: string) => /^\s*\[[^\]]+\]\s*$/.test(line);
@@ -63,6 +61,7 @@ export function LyricsSide() {
   const [size, setSize] = useState(() => +(pref('mm.lyricsSize') ?? 17) || 17);
   const [follow, setFollow] = useState(() => pref('mm.lyricsFollow') !== '0');
   const panel = usePanelWidth();
+  const t = useT();
   const area = useRef<HTMLTextAreaElement>(null);
   const readRef = useRef<HTMLDivElement>(null);
   const lastEdit = useRef(0);
@@ -136,7 +135,7 @@ export function LyricsSide() {
     savePref('mm.lyricsSize', String(SIZES[i]));
   };
 
-  const sections = [...new Set([...(markers ?? []).map((m) => m.name), ...SECTIONS])];
+  const sections = [...new Set([...(markers ?? []).map((m) => m.name), ...t.sections.names])];
   const words = lyrics.split(/\s+/).filter((w) => w && !/^\[.*\]$/.test(w)).length;
   const close = () => {
     savePref('mm.lyricsOpen', '0');
@@ -145,32 +144,32 @@ export function LyricsSide() {
 
   return (
     <aside className="lyrics-side" style={{ width: panel.w }}>
-      <div className="lyrics-resize" title="Arraste para mudar a largura (duplo clique: largura padrão)" onPointerDown={panel.onPointerDown} onDoubleClick={panel.reset} />
+      <div className="lyrics-resize" title={t.lyrics.resize} onPointerDown={panel.onPointerDown} onDoubleClick={panel.reset} />
       <header className="ly-head">
-        <b>Letra</b>
+        <b>{t.lyrics.title}</b>
         <div className="seg">
-          <button className={mode === 'read' ? 'on' : ''} title="Ler: letra grande, acompanhando a música" onClick={() => setMode('read')}>Ler</button>
-          <button className={mode === 'edit' ? 'on' : ''} title="Escrever e editar a letra" onClick={() => setMode('edit')}>Editar</button>
+          <button className={mode === 'read' ? 'on' : ''} title={t.lyrics.readTitle} onClick={() => setMode('read')}>{t.lyrics.read}</button>
+          <button className={mode === 'edit' ? 'on' : ''} title={t.lyrics.editTitle} onClick={() => setMode('edit')}>{t.lyrics.edit}</button>
         </div>
         <span className="tab-spacer" />
-        <button title="Fechar a letra" onClick={close}>✕</button>
+        <button title={t.lyrics.close} onClick={close}>✕</button>
       </header>
       <div className="ly-tools">
         {mode === 'read' ? (
           <>
             <div className="seg">
-              <button title="Letra menor" disabled={size <= SIZES[0]} onClick={() => setFont(-1)}>A−</button>
-              <button title="Letra maior" disabled={size >= SIZES[SIZES.length - 1]} onClick={() => setFont(1)}>A+</button>
+              <button title={t.lyrics.smaller} disabled={size <= SIZES[0]} onClick={() => setFont(-1)}>A−</button>
+              <button title={t.lyrics.bigger} disabled={size >= SIZES[SIZES.length - 1]} onClick={() => setFont(1)}>A+</button>
             </div>
             <button
               className={follow ? 'on' : ''}
-              title="Acompanhar a música: a seção que está tocando (pelos marcadores da timeline com o mesmo nome) fica em destaque e sobe para o topo"
+              title={t.lyrics.followTitle}
               onClick={() => {
                 setFollow(!follow);
                 savePref('mm.lyricsFollow', follow ? '0' : '1');
               }}
             >
-              Acompanhar
+              {t.lyrics.follow}
             </button>
           </>
         ) : (
@@ -179,15 +178,15 @@ export function LyricsSide() {
             onChange={(e) => {
               if (e.target.value) insertSection(e.target.value);
             }}
-            title="Coloca o nome da seção entre colchetes na posição do cursor (as seções da música aparecem primeiro)"
+            title={t.lyrics.insertTitle}
           >
-            <option value="">Inserir seção…</option>
+            <option value="">{t.lyrics.insert}</option>
             {sections.map((s) => <option key={s} value={s}>{s}</option>)}
           </select>
         )}
         <span className="tab-spacer" />
-        <button title="Copiar a letra como texto" disabled={!lyrics.trim()} onClick={() => void navigator.clipboard.writeText(lyrics)}>Copiar</button>
-        <button title="Imprimir (ou salvar em PDF pela janela de impressão)" disabled={!lyrics.trim()} onClick={() => window.print()}>Imprimir</button>
+        <button title={t.lyrics.copyTitle} disabled={!lyrics.trim()} onClick={() => void navigator.clipboard.writeText(lyrics)}>{t.lyrics.copy}</button>
+        <button title={t.lyrics.printTitle} disabled={!lyrics.trim()} onClick={() => window.print()}>{t.lyrics.print}</button>
       </div>
 
       {mode === 'edit' ? (
@@ -198,17 +197,17 @@ export function LyricsSide() {
             value={lyrics}
             spellCheck
             autoFocus
-            placeholder={'Escreva a letra da música aqui.\n\nUse [Verso], [Refrão]… para marcar as seções (ou "Inserir seção"). Com marcadores de mesmo nome na timeline, a seção que está tocando fica em destaque no modo Ler.\n\nA letra é salva junto com o projeto.'}
+            placeholder={t.lyrics.placeholder}
             onChange={(e) => save(e.target.value)}
           />
-          <div className="ly-foot">{lines.filter((l) => l.trim() && !isSection(l)).length} linhas · {words} palavras</div>
+          <div className="ly-foot">{t.lyrics.stats(lines.filter((l) => l.trim() && !isSection(l)).length, words)}</div>
         </div>
       ) : (
-        <div className="ly-read" ref={readRef} style={{ fontSize: size }} onDoubleClick={() => setMode('edit')} title="Duplo clique para editar">
+        <div className="ly-read" ref={readRef} style={{ fontSize: size }} onDoubleClick={() => setMode('edit')} title={t.lyrics.dblEdit}>
           {!lyrics.trim() ? (
             <div className="ly-empty">
-              Ainda não há letra.
-              <button onClick={() => setMode('edit')}>Escrever a letra</button>
+              {t.lyrics.empty}
+              <button onClick={() => setMode('edit')}>{t.lyrics.write}</button>
             </div>
           ) : (
             blocks.map((b, i) => (
@@ -223,7 +222,7 @@ export function LyricsSide() {
 
       {/* versão para imprimir: seções em destaque */}
       <div className="lyrics-print print-area">
-        <h2>{name || 'Música'}</h2>
+        <h2>{name || t.lyrics.song}</h2>
         {lines.map((l, i) => (isSection(l) ? <h3 key={i}>{sectionName(l)}</h3> : <p key={i}>{l || ' '}</p>))}
       </div>
     </aside>

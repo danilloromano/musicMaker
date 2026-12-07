@@ -1,3 +1,4 @@
+import { sectionIndex } from './i18n';
 import type { ChordEvent, Harmony } from './audio/chords';
 /** 'bus' = trilha de grupo: não tem regiões; outras trilhas mandam a saída para ela (ver Track.output). */
 export type TrackKind = 'instrument' | 'drums' | 'audio' | 'bus';
@@ -52,11 +53,8 @@ export interface MusicKey {
 
 /** Letras das notas (como nas cifras) e os nomes em português. */
 export const KEY_LETTERS = ['C', 'C#', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'Bb', 'B'];
-export const KEY_NAMES_PT = ['Dó', 'Dó#', 'Ré', 'Mi♭', 'Mi', 'Fá', 'Fá#', 'Sol', 'Lá♭', 'Lá', 'Si♭', 'Si'];
 /** Cifra do tom: "A" (Lá maior) ou "Am" (Lá menor). */
 export const keyLabel = (k: MusicKey) => `${KEY_LETTERS[k.root]}${k.minor ? 'm' : ''}`;
-/** Nome por extenso: "Lá menor". */
-export const keyNamePt = (k: MusicKey) => `${KEY_NAMES_PT[k.root]} ${k.minor ? 'menor' : 'maior'}`;
 
 const MAJOR_STEPS = [0, 2, 4, 5, 7, 9, 11];
 const MINOR_STEPS = [0, 2, 3, 5, 7, 8, 10]; // menor natural
@@ -422,13 +420,10 @@ export function projectEnd(p: Project): number {
   return p.regions.reduce((m, r) => Math.max(m, r.start + regionLen(r, p.bpm)), 0);
 }
 
-/** Nomes sugeridos para os marcadores, na ordem em que costumam aparecer numa música. */
-export const SECTION_NAMES = ['Intro', 'Verso', 'Pré-refrão', 'Refrão', 'Ponte', 'Solo', 'Final'];
-
 /** Cor de uma seção: sempre a mesma para o mesmo nome (todos os "Refrão" iguais). */
 export function sectionColor(name: string): string {
   const palette = ['#5fb4ff', '#ff7a45', '#b98cff', '#38d9c0', '#ffcf3f', '#ff5fa2', '#9be15d', '#e0b48a'];
-  const k = SECTION_NAMES.findIndex((n) => n.toLowerCase() === name.trim().toLowerCase());
+  const k = sectionIndex(name);
   if (k >= 0) return palette[k];
   let h = 0;
   for (const c of name.trim().toLowerCase()) h = (h * 31 + c.charCodeAt(0)) >>> 0;

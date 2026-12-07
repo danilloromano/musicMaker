@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useStore } from '../store';
+import { useT } from '../i18n';
 
 interface Props {
   label: string;
@@ -21,6 +22,7 @@ const DRAG_PX = 160; // arrastar 160 px vai do mínimo ao máximo (com Shift, 4x
 export function RotaryKnob({ label, value, onChange, reset, size = 34, fmt = (v) => (v * 10).toFixed(1) }: Props) {
   const ref = useRef<HTMLDivElement>(null);
   const [active, setActive] = useState(false);
+  const t = useT();
   const live = useRef({ value, onChange });
   live.current = { value, onChange };
   const lastWheel = useRef(0);
@@ -98,7 +100,7 @@ export function RotaryKnob({ label, value, onChange, reset, size = 34, fmt = (v)
         aria-valuemin={0}
         aria-valuemax={10}
         aria-valuenow={Math.round(value * 100) / 10}
-        title={`${label}: ${fmt(value)} (arraste, roda do mouse ou setas · duplo clique volta ao padrão)`}
+        title={t.ui.knobTitle(label, fmt(value))}
         style={{ width: size, height: size }}
         onPointerDown={down}
         onDoubleClick={() => {

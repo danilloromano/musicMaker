@@ -3,6 +3,7 @@ import { ChordEvent, chordName, parseChord } from '../audio/chords';
 import { engine } from '../audio/engine';
 import { useStore } from '../store';
 import { barBeats, projectEnd, uid } from '../types';
+import { useT } from '../i18n';
 
 const sortChords = (c: ChordEvent[]) => [...c].sort((a, b) => a.beat - b.beat);
 const save = (chords: ChordEvent[], history = true) =>
@@ -18,6 +19,7 @@ export function ChordLane({ ppb, beatAt }: { ppb: number; beatAt: (clientX: numb
   const chords = project.chords ?? [];
   const [editing, setEditing] = useState<{ id: string | null; beat: number } | null>(null);
   const [bad, setBad] = useState(false);
+  const t = useT();
   const st = useStore.getState();
   const bb = barBeats(project);
   const songEnd = Math.max(projectEnd(project), bb * 4);
@@ -73,7 +75,7 @@ export function ChordLane({ ppb, beatAt }: { ppb: number; beatAt: (clientX: numb
       autoFocus
       defaultValue={value}
       placeholder="Am7"
-      title="Cifra: C, Am, G7, F7M, Bb, Dm7(b5), C/E… (vazio apaga)"
+      title={t.chords.inputTitle}
       onPointerDown={(e) => e.stopPropagation()}
       onFocus={(e) => e.currentTarget.select()}
       onChange={() => setBad(false)}
@@ -96,7 +98,7 @@ export function ChordLane({ ppb, beatAt }: { ppb: number; beatAt: (clientX: numb
         setBad(false);
         setEditing({ id: null, beat: e.altKey ? Math.floor(b) : Math.floor(b / bb + 1e-6) * bb });
       }}
-      title="Acordes: duplo clique para escrever um acorde (no compasso; Alt: no tempo). Os loops seguem estes acordes."
+      title={t.chords.lane}
     >
       {chords.map((c, i) => {
         const end = chords[i + 1]?.beat ?? Math.max(c.beat + bb, songEnd);
@@ -115,7 +117,7 @@ export function ChordLane({ ppb, beatAt }: { ppb: number; beatAt: (clientX: numb
               e.preventDefault();
               save(chords.filter((x) => x.id !== c.id));
             }}
-            title={`${chordName(c)}\nClique: ir até o acorde · arrastar: mover (Alt: meio tempo) · duplo clique: editar · botão direito: apagar`}
+            title={t.chords.chordTitle(chordName(c))}
           >
             {editing?.id === c.id ? editor(chordName(c)) : <span>{chordName(c)}</span>}
           </div>
@@ -143,6 +145,7 @@ export function ChordTools() {
   const box = useRef<HTMLDivElement>(null);
   const hasChords = useStore((s) => !!s.project.chords?.length);
   const sel = useStore((s) => s.project.regions.find((r) => r.id === s.selectedRegionId && r.harmony));
+  const t = useT();
 
   useEffect(() => {
     if (!open) return;
@@ -162,7 +165,7 @@ export function ChordTools() {
     const parsed = tokens.map(parseChord);
     const wrong = tokens.filter((_, i) => !parsed[i]);
     if (!tokens.length || wrong.length) {
-      setErr(wrong.length ? `Não entendi: ${wrong.join(', ')}` : 'Escreva os acordes separados por espaço.');
+      setErr(wrong.length ? t.chords.notUnderstood(wrong.join(', ')) : t.chords.writeSeparated);
       return;
     }
     const p = useStore.getState().project;
@@ -197,11 +200,11 @@ export function ChordTools() {
 
   return (
     <div className="chord-tools" ref={box}>
-      <button title="Escrever uma progressão de acordes de uma vez" onClick={() => setOpen(!open)}>Progressão…</button>
+      <button title={t.chords.progressionTitle} onClick={() => setOpen(!open)}>{t.chords.progression}</button>
       {open && (
-        <div className="chord-pop" role="dialog" aria-label="Progressão de acordes">
+        <div className="chord-pop" role="dialog" aria-label={t.chords.progressionAria}>
           <label>
-            Acordes
+            {t.chords.chords}
             <input
               autoFocus
               value={text}
@@ -219,24 +222,24 @@ export function ChordTools() {
           </label>
           <div className="chord-pop-row">
             <select value={len} onChange={(e) => setLen(+e.target.value)}>
-              <option value={0.5}>meio compasso cada</option>
-              <option value={1}>1 compasso cada</option>
-              <option value={2}>2 compassos cada</option>
-              <option value={4}>4 compassos cada</option>
+              <option value={0.5}>{t.chords.half}</option>
+              <option value={1}>{t.chords.bars(1)}</option>
+              <option value={2}>{t.chords.bars(2)}</option>
+              <option value={4}>{t.chords.bars(4)}</option>
             </select>
             <select value={times} onChange={(e) => setTimes(+e.target.value)}>
-              {[1, 2, 3, 4, 8].map((n) => <option key={n} value={n}>{n === 1 ? 'uma vez' : `${n} vezes`}</option>)}
+              {[1, 2, 3, 4, 8].map((n) => <option key={n} value={n}>{t.chords.times(n)}</option>)}
             </select>
           </div>
           {err && <small className="warn">{err}</small>}
-          <small className="hint">A partir do compasso do cursor. Cifras: C, Am, G7, F7M, Bb, Dm7(b5), C/E…</small>
+          <small className="hint">{t.chords.hint}</small>
           <div className="chord-pop-row">
-            <button className="primary" onClick={writeProgression}>Escrever</button>
-            <button disabled={!sel} title={sel ? 'Escreve os acordes em que o loop selecionado foi composto, no trecho dele' : 'Selecione uma região de loop (baixo, acordes ou melodia) na timeline'} onClick={copyFromRegion}>
-              Copiar do loop
+            <button className="primary" onClick={writeProgression}>{t.chords.write}</button>
+            <button disabled={!sel} title={sel ? t.chords.fromLoopTitle : t.chords.fromLoopNeedsSel} onClick={copyFromRegion}>
+              {t.chords.fromLoop}
             </button>
-            <button disabled={!hasChords} title="Apagar todos os acordes (os loops voltam a tocar como foram escritos)" onClick={() => { save([]); setOpen(false); }}>
-              Limpar
+            <button disabled={!hasChords} title={t.chords.clearTitle} onClick={() => { save([]); setOpen(false); }}>
+              {t.chords.clear}
             </button>
           </div>
         </div>

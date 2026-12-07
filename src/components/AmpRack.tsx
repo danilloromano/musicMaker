@@ -6,11 +6,13 @@ import { AmpRig, Track } from '../types';
 import { AmpHead, CabView } from './AmpVisuals';
 import { RotaryKnob } from './RotaryKnob';
 import { IrLibraryModal } from './IrLibraryModal';
+import { useT } from '../i18n';
 
 /** Pedaleira + amplificador + caixa (impulse response) da trilha selecionada. */
 export function AmpRack({ track: t }: { track: Track }) {
   const st = useStore.getState();
   const [irLib, setIrLib] = useState(false);
+  const T = useT();
   const rig = t.amp;
 
   if (!rig) {
@@ -18,10 +20,10 @@ export function AmpRack({ track: t }: { track: Track }) {
       <div className="empty">
         <p>
           {t.kind === 'audio'
-            ? 'Ligue o rack para passar a guitarra ou o baixo plugado por pedais, amplificador e caixa.'
-            : 'O rack também funciona em instrumentos virtuais: experimente distorção num synth.'}
+            ? T.rack.emptyAudio
+            : T.rack.emptyInstrument}
         </p>
-        <button className="primary" onClick={() => st.updateTrack(t.id, { amp: defaultRig() })}>Ligar rack de amp</button>
+        <button className="primary" onClick={() => st.updateTrack(t.id, { amp: defaultRig() })}>{T.rack.turnOn}</button>
       </div>
     );
   }
@@ -52,14 +54,14 @@ export function AmpRack({ track: t }: { track: Track }) {
     return (
       <div key={d.id} className={`stomp ${ps.on ? 'on' : ''}`} style={{ ['--c' as string]: model?.color ?? d.color }} title={model?.desc ?? d.desc}>
         <i className="screw tl" /><i className="screw tr" /><i className="screw bl" /><i className="screw br" />
-        <i className="jack in" title="Entrada" /><i className="jack out" title="Saída" />
+        <i className="jack in" title={T.rack.input} /><i className="jack out" title={T.rack.output} />
         {d.faders ? (
           <div className="stomp-faders">
             {params.map((x, i) => {
               const v = ps.p[i] ?? x.def;
               const text = x.fmt ? x.fmt(v, ps.p) : (v * 10).toFixed(1);
               return (
-                <label key={x.label} className="stomp-fader" title={`${x.label}: ${text} (duplo clique volta ao padrão)`}>
+                <label key={x.label} className="stomp-fader" title={T.rack.faderTitle(x.label, text)}>
                   <input
                     type="range"
                     min={0}
@@ -107,7 +109,7 @@ export function AmpRack({ track: t }: { track: Track }) {
                     className="stomp-model stomp-option"
                     value={side}
                     title={tg.titles[side]}
-                    aria-label={`${d.name}: ${tg.labels.join(" ou ")}`}
+                    aria-label={`${d.name}: ${tg.labels.join(T.rack.or)}`}
                     onChange={(e) => {
                       setPedal(d, { p: withValue(idx, +e.target.value) }, true);
                       e.currentTarget.blur();
@@ -125,8 +127,8 @@ export function AmpRack({ track: t }: { track: Track }) {
                   className="stomp-toggle"
                   role="switch"
                   aria-checked={side === 1}
-                  aria-label={`${tg.titles[side]}. Clique para trocar para ${tg.labels[1 - side]}.`}
-                  title={`${tg.titles[side]} · clique para trocar`}
+                  aria-label={T.rack.switchAria(tg.titles[side], tg.labels[1 - side])}
+                  title={T.rack.switchTitle(tg.titles[side])}
                   onClick={() => {
                     const p = [...ps.p];
                     const defs = pedalDefaults(d);
@@ -147,8 +149,8 @@ export function AmpRack({ track: t }: { track: Track }) {
           <select
             className="stomp-model"
             value={model.id}
-            title="Circuito do pedal"
-            aria-label={`${d.name}: circuito`}
+            title={T.rack.circuit}
+            aria-label={T.rack.circuitAria(d.name)}
             onChange={(e) => {
               setModel(d, e.target.value);
               e.currentTarget.blur();
@@ -162,8 +164,8 @@ export function AmpRack({ track: t }: { track: Track }) {
         <button
           className="stomp-switch"
           aria-pressed={ps.on}
-          aria-label={`${d.name}: ${ps.on ? 'ligado' : 'desligado'}`}
-          title={ps.on ? 'Pisar para desligar' : 'Pisar para ligar'}
+          aria-label={T.rack.stateAria(d.name, ps.on)}
+          title={ps.on ? T.rack.stompOff : T.rack.stompOn}
           onClick={() => setPedal(d, { on: !ps.on }, true)}
         />
       </div>
@@ -173,10 +175,10 @@ export function AmpRack({ track: t }: { track: Track }) {
   return (
     <div className={`rack ${rig.on ? '' : 'off'}`}>
       <div className="rack-bar">
-        <button className={rig.on ? 'toggle on' : 'toggle'} onClick={() => set({ on: !rig.on }, true)} title="Liga/desliga o rack inteiro">
-          ⏻ {rig.on ? 'Rack ligado' : 'Rack desligado'}
+        <button className={rig.on ? 'toggle on' : 'toggle'} onClick={() => set({ on: !rig.on }, true)} title={T.rack.rackToggle}>
+          ⏻ {rig.on ? T.rack.rackOn : T.rack.rackOff}
         </button>
-        <span className="rack-lbl">Timbres prontos</span>
+        <span className="rack-lbl">{T.rack.presets}</span>
         <div className="presets">
           {RIG_PRESETS.map((p) => (
             <button key={p.name} onClick={() => st.updateTrack(t.id, { amp: { ...p.make(), irId: rig.irId, irName: rig.irName, irB: rig.irB, irBName: rig.irBName } })}>
@@ -184,7 +186,7 @@ export function AmpRack({ track: t }: { track: Track }) {
             </button>
           ))}
         </div>
-        <span className="hint">Grava limpo: dá pra trocar o timbre depois de gravar.</span>
+        <span className="hint">{T.rack.cleanHint}</span>
       </div>
 
       <div className="rack-chain">

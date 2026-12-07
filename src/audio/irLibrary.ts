@@ -1,6 +1,7 @@
 // Biblioteca de IRs (impulse responses de caixa e microfone): os arquivos carregados ficam guardados no
 // aplicativo (IndexedDB, "ir:<id>"), fora dos projetos — dá para usar o mesmo IR em qualquer trilha ou
 // projeto. A lista (id e nome) fica em "irlib".
+import { tr } from '../i18n';
 import { useSyncExternalStore } from 'react';
 import { fromRaw, idb, toRaw } from './persist';
 import type { RawAudio } from './persist';
@@ -56,11 +57,11 @@ export async function addIrFiles(ctx: BaseAudioContext, files: File[], buffers: 
     try {
       buf = await ctx.decodeAudioData(await f.arrayBuffer());
     } catch {
-      errors.push(`"${f.name}" não é um áudio que dê para ler.`);
+      errors.push(tr().engine.irNotAudio(f.name));
       continue;
     }
     if (buf.duration > 3) {
-      errors.push(`"${f.name}" tem ${buf.duration.toFixed(1)} s: parece uma música, não um IR (IRs de caixa têm menos de 1 s).`);
+      errors.push(tr().engine.irTooLong(f.name, tr().num(buf.duration, 1)));
       continue;
     }
     const e = { id: newId(), name: f.name.replace(/\.[^.]+$/, '') };

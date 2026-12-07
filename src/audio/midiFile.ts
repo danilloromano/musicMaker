@@ -5,6 +5,7 @@
 // andamento, o compasso, os marcadores de seção e as cifras da trilha de acordes (como texto).
 // Importar: formatos 0 e 1; cada canal de cada trilha vira uma trilha do projeto (o canal 10 é bateria —
 // as notas de bateria do General MIDI são as mesmas do kit daqui).
+import { tr } from '../i18n';
 import type { Meter, Note, Project } from '../types';
 import { chordName } from './chords';
 
@@ -120,7 +121,7 @@ const text = (b: Uint8Array) => {
 /** Lê um arquivo MIDI. Lança erro se não for um MIDI válido. */
 export function parseMidi(buf: ArrayBuffer): MidiSong {
   const r = new Reader(new DataView(buf));
-  if (r.left < 14 || r.str(4) !== 'MThd') throw new Error('não é um arquivo MIDI');
+  if (r.left < 14 || r.str(4) !== 'MThd') throw new Error(tr().engine.notMidiFile);
   const hlen = r.u32();
   const format = r.u16();
   const ntrks = r.u16();
@@ -163,7 +164,7 @@ export function parseMidi(buf: ArrayBuffer): MidiSong {
         else if (type === 0x58 && l >= 2 && !song.meter) {
           const den = 2 ** data[1];
           if ((den === 4 || den === 8) && data[0] > 0) song.meter = { num: data[0], den };
-        } else if (type === 0x06) song.markers.push({ beat: tick / ppq, name: text(data) || 'Seção' });
+        } else if (type === 0x06) song.markers.push({ beat: tick / ppq, name: text(data) || tr().sections.numbered(song.markers.length + 1) });
         else if (type === 0x2f) break;
         continue;
       }

@@ -2,17 +2,11 @@ import { useEffect, useRef, useState } from 'react';
 import { useStore } from '../store';
 import { METERS, meterId, meterOf } from '../types';
 import { Slider } from './ui';
+import { useT } from '../i18n';
 
-const SUBS_4 = [
-  { v: 1, name: 'Nenhuma' },
-  { v: 2, name: 'Colcheias' },
-  { v: 3, name: 'Tercinas' },
-  { v: 4, name: 'Semicolcheias' },
-];
-const SUBS_8 = [
-  { v: 1, name: 'Só os tempos fortes' },
-  { v: 2, name: 'Todas as colcheias' },
-];
+/** Subdivisões oferecidas (o nome de cada uma vem do idioma, na mesma ordem). */
+const SUBS_4 = [1, 2, 3, 4];
+const SUBS_8 = [1, 2];
 
 /** Opções do metrônomo: compasso da música, subdivisão, volume e o treino de velocidade. */
 export function MetronomeMenu() {
@@ -23,7 +17,8 @@ export function MetronomeMenu() {
   const metro = useStore((s) => s.metro);
   const st = useStore.getState();
   const tr = metro.trainer;
-  const subs = meter.den === 8 ? SUBS_8 : SUBS_4;
+  const t = useT();
+  const subs = (meter.den === 8 ? SUBS_8 : SUBS_4).map((v, i) => ({ v, name: (meter.den === 8 ? t.metro.subs8 : t.metro.subs4)[i] }));
 
   // fecha ao clicar fora ou com Esc
   useEffect(() => {
@@ -47,50 +42,50 @@ export function MetronomeMenu() {
 
   return (
     <div className="metro-menu" ref={box}>
-      <button className={`metro-more ${open ? 'on' : ''}`} title="Opções do metrônomo: compasso, subdivisão, volume e treino de velocidade" onClick={() => setOpen(!open)}>
+      <button className={`metro-more ${open ? 'on' : ''}`} title={t.metro.optionsTitle} onClick={() => setOpen(!open)}>
         ▾
       </button>
       {open && (
-        <div className="metro-pop" role="dialog" aria-label="Metrônomo">
+        <div className="metro-pop" role="dialog" aria-label={t.metro.aria}>
           <label>
-            Compasso
+            {t.metro.meter}
             <select
               value={meterId(meter)}
-              title="Compasso da música: muda a grade, a régua, a contagem e o metrônomo"
+              title={t.metro.meterTitle}
               onChange={(e) => {
                 const m = METERS.find((x) => x.id === e.target.value)!.meter;
                 st.update((p) => ({ ...p, meter: m.num === 4 && m.den === 4 ? undefined : m }));
               }}
             >
-              {METERS.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
+              {METERS.map((m) => <option key={m.id} value={m.id}>{t.metro.meters[m.id] ?? m.name}</option>)}
             </select>
           </label>
           <label>
-            Subdivisão
+            {t.metro.subdivision}
             <select value={Math.min(metro.sub, subs[subs.length - 1].v)} onChange={(e) => st.setMetro({ sub: +e.target.value })}>
               {subs.map((x) => <option key={x.v} value={x.v}>{x.name}</option>)}
             </select>
           </label>
           <label>
-            Volume
+            {t.metro.volume}
             <Slider min={0} max={1} step={0.01} value={metro.vol} reset={0.8} onChange={(v) => st.setMetro({ vol: v })} />
           </label>
 
           <div className="metro-train">
-            <label className="metro-check" title="Sobe o andamento aos poucos enquanto toca; ao parar, volta ao andamento original">
+            <label className="metro-check" title={t.metro.trainerTitle}>
               <input type="checkbox" checked={tr.on} onChange={(e) => setTrainer({ on: e.target.checked, max: Math.max(tr.max, bpm + tr.step) })} />
-              Treino de velocidade
+              {t.metro.trainer}
             </label>
             <div className={`metro-train-row ${tr.on ? '' : 'off'}`}>
-              <span>Sobe</span>
+              <span>{t.metro.up}</span>
               <select value={tr.step} onChange={(e) => setTrainer({ step: +e.target.value })}>
                 {[1, 2, 3, 5, 10].map((v) => <option key={v} value={v}>+{v}</option>)}
               </select>
-              <span>BPM a cada</span>
+              <span>{t.metro.bpmEvery}</span>
               <select value={tr.every} onChange={(e) => setTrainer({ every: +e.target.value })}>
                 {[1, 2, 4, 8, 16].map((v) => <option key={v} value={v}>{v}</option>)}
               </select>
-              <span>compasso{tr.every > 1 ? 's' : ''}, até</span>
+              <span>{t.metro.barsUntil(tr.every)}</span>
               <input
                 type="number"
                 min={41}
@@ -98,9 +93,9 @@ export function MetronomeMenu() {
                 value={tr.max}
                 onChange={(e) => setTrainer({ max: Math.max(41, Math.min(240, Math.round(+e.target.value) || tr.max)) })}
               />
-              <span>BPM</span>
+              <span>{t.metro.bpm}</span>
             </div>
-            {tr.on && <small className="hint">Começa em {bpm} BPM. Combine com o loop para repetir um trecho; ao parar, volta para {bpm}.</small>}
+            {tr.on && <small className="hint">{t.metro.trainerHint(bpm)}</small>}
           </div>
         </div>
       )}

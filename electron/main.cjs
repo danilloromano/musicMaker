@@ -64,48 +64,79 @@ function createWindow() {
   else win.loadFile(path.join(__dirname, '..', 'dist', 'index.html'));
 }
 
+/** Textos do menu do Mac nos idiomas da interface. */
+const MENU_TEXT = {
+  pt: {
+    about: 'Sobre o Alien Studio', hide: 'Ocultar o Alien Studio', hideOthers: 'Ocultar os outros', unhide: 'Mostrar tudo',
+    quit: 'Sair do Alien Studio', edit: 'Editar', cut: 'Recortar', copy: 'Copiar', paste: 'Colar', selectAll: 'Selecionar tudo',
+    window: 'Janela', minimize: 'Minimizar', zoom: 'Zoom', fullscreen: 'Tela cheia', front: 'Trazer tudo para a frente',
+  },
+  en: {
+    about: 'About Alien Studio', hide: 'Hide Alien Studio', hideOthers: 'Hide Others', unhide: 'Show All',
+    quit: 'Quit Alien Studio', edit: 'Edit', cut: 'Cut', copy: 'Copy', paste: 'Paste', selectAll: 'Select All',
+    window: 'Window', minimize: 'Minimize', zoom: 'Zoom', fullscreen: 'Enter Full Screen', front: 'Bring All to Front',
+  },
+  es: {
+    about: 'Acerca de Alien Studio', hide: 'Ocultar Alien Studio', hideOthers: 'Ocultar otros', unhide: 'Mostrar todo',
+    quit: 'Salir de Alien Studio', edit: 'Editar', cut: 'Cortar', copy: 'Copiar', paste: 'Pegar', selectAll: 'Seleccionar todo',
+    window: 'Ventana', minimize: 'Minimizar', zoom: 'Zoom', fullscreen: 'Pantalla completa', front: 'Traer todo al frente',
+  },
+};
+
+/** Idioma do sistema até a interface avisar o escolhido (português, espanhol ou, para os demais, inglês). */
+function systemLang() {
+  const l = (app.getLocale() || 'en').toLowerCase().split('-')[0];
+  return l === 'pt' || l === 'es' ? l : 'en';
+}
+
 /**
  * Menu do Mac. O menu padrão do Electron tem Editar › Desfazer (⌘Z), que captura o atalho antes do app
  * e desfaria só o texto de um campo. Aqui o ⌘Z/⌘⇧Z ficam com o Alien Studio; copiar/colar continuam nos campos.
  */
-function macMenu() {
+function macMenu(lang) {
+  const t = MENU_TEXT[lang] ?? MENU_TEXT.en;
   return Menu.buildFromTemplate([
     {
       label: app.name,
       submenu: [
-        { role: 'about', label: 'Sobre o Alien Studio' },
+        { role: 'about', label: t.about },
         { type: 'separator' },
-        { role: 'hide', label: 'Ocultar o Alien Studio' },
-        { role: 'hideOthers', label: 'Ocultar os outros' },
-        { role: 'unhide', label: 'Mostrar tudo' },
+        { role: 'hide', label: t.hide },
+        { role: 'hideOthers', label: t.hideOthers },
+        { role: 'unhide', label: t.unhide },
         { type: 'separator' },
-        { role: 'quit', label: 'Sair do Alien Studio' },
+        { role: 'quit', label: t.quit },
       ],
     },
     {
-      label: 'Editar',
+      label: t.edit,
       submenu: [
-        { role: 'cut', label: 'Recortar' },
-        { role: 'copy', label: 'Copiar' },
-        { role: 'paste', label: 'Colar' },
-        { role: 'selectAll', label: 'Selecionar tudo' },
+        { role: 'cut', label: t.cut },
+        { role: 'copy', label: t.copy },
+        { role: 'paste', label: t.paste },
+        { role: 'selectAll', label: t.selectAll },
       ],
     },
     {
-      label: 'Janela',
+      label: t.window,
       submenu: [
-        { role: 'minimize', label: 'Minimizar' },
-        { role: 'zoom', label: 'Zoom' },
-        { role: 'togglefullscreen', label: 'Tela cheia' },
+        { role: 'minimize', label: t.minimize },
+        { role: 'zoom', label: t.zoom },
+        { role: 'togglefullscreen', label: t.fullscreen },
         { type: 'separator' },
-        { role: 'front', label: 'Trazer tudo para a frente' },
+        { role: 'front', label: t.front },
       ],
     },
   ]);
 }
 
+/** A interface avisa o idioma escolhido (e na abertura): refaz o menu do Mac nele. */
+ipcMain.on('app-lang', (_e, lang) => {
+  if (process.platform === 'darwin' && MENU_TEXT[lang]) Menu.setApplicationMenu(macMenu(lang));
+});
+
 app.whenReady().then(() => {
-  if (process.platform === 'darwin') Menu.setApplicationMenu(macMenu());
+  if (process.platform === 'darwin') Menu.setApplicationMenu(macMenu(systemLang()));
   // microfone (gravação) e MIDI (teclado controlador); nada além disso
   session.defaultSession.setPermissionRequestHandler((_wc, permission, cb) => {
     if (permission === 'media' && process.platform === 'darwin') {

@@ -6,6 +6,7 @@ import { Region, barBeats, regionGainAt } from '../types';
 import { gainDb } from './Timeline';
 import { Slider, useRaf } from './ui';
 import { shortcut } from '../platform';
+import { tr, useT } from '../i18n';
 
 const RULER_H = 20;
 const HANDLE = 10; // alça de fade (px)
@@ -21,7 +22,7 @@ function fmt(sec: number, step: number) {
   return `${m}:${s.toFixed(dec).padStart(dec ? 3 + dec : 2, '0')}`;
 }
 
-const fmtLen = (sec: number) => (sec >= 1 ? `${sec.toFixed(2)} s` : `${Math.round(sec * 1000)} ms`);
+const fmtLen = (sec: number) => (sec >= 1 ? `${tr().num(sec, 2)} s` : `${Math.round(sec * 1000)} ms`);
 
 /** Editor de forma de onda com zoom profundo, para cortar regiões de áudio com precisão. */
 export function AudioEditor() {
@@ -30,6 +31,7 @@ export function AudioEditor() {
   const regions = useStore((s) => s.project.regions);
   const bpm = useStore((s) => s.project.bpm);
   const st = useStore.getState();
+  const T = useT();
 
   const scroll = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -438,7 +440,7 @@ export function AudioEditor() {
   };
 
   if (!region || !track) {
-    return <div className="empty">Clique numa região de áudio na timeline para editá-la aqui com zoom.</div>;
+    return <div className="empty">{T.audioEditor.empty}</div>;
   }
 
   /** Região da trilha sob o cursor (de preferência a selecionada). */
@@ -475,7 +477,7 @@ export function AudioEditor() {
     if (!buf) return;
     const { project, slices } = quantizeAudioRegion(useStore.getState().project, region.id, buf, qGrid, qStrength, qSens);
     if (!slices) {
-      alert('Nenhum ataque encontrado nesta região. Aumente a sensibilidade e tente de novo.');
+      alert(T.audioEditor.noOnsets);
       return;
     }
     st.update(() => project);
@@ -490,27 +492,27 @@ export function AudioEditor() {
       <div className="roll-bar">
         <strong className="roll-name" title={track.name}>{region.name}</strong>
         <div className="aed-group">
-          <button title={`Cortar a região no cursor (${shortcut('T')})`} onClick={split}>✂ Cortar</button>
-          <button title="Apagar o trecho entre o início da região e o cursor" onClick={trimBefore}>⇤ Apagar antes</button>
-          <button title="Apagar o trecho entre o cursor e o fim da região" onClick={trimAfter}>Apagar depois ⇥</button>
+          <button title={T.audioEditor.cutTitle(shortcut('T'))} onClick={split}>{T.audioEditor.cut}</button>
+          <button title={T.audioEditor.trimBeforeTitle} onClick={trimBefore}>{T.audioEditor.trimBefore}</button>
+          <button title={T.audioEditor.trimAfterTitle} onClick={trimAfter}>{T.audioEditor.trimAfter}</button>
           {hasSel ? (
-            <button className="toggle on" title="Apagar o trecho selecionado (Delete). Esc cancela a seleção." onClick={deleteSel}>
-              🗑 Apagar seleção · {fmtLen((sel.end - sel.start) * spb)}
+            <button className="toggle on" title={T.audioEditor.deleteSelTitle} onClick={deleteSel}>
+              {T.audioEditor.deleteSel(fmtLen((sel.end - sel.start) * spb))}
             </button>
           ) : (
-            <button title="Excluir a região selecionada (Delete). Para apagar só um trecho, clique e arraste na forma de onda." onClick={() => st.removeRegion(region.id)}>
+            <button title={T.audioEditor.deleteRegionTitle} onClick={() => st.removeRegion(region.id)}>
               🗑
             </button>
           )}
         </div>
         <div className="aed-group">
-          <button title="Menos zoom" onClick={() => zoomTo(pps / 2)}>−</button>
-          <button title="Mais zoom (ou use a roda do mouse)" onClick={() => zoomTo(pps * 2)}>＋</button>
-          <button title="Enquadrar a região inteira" onClick={fit}>Ajustar</button>
-          <small className="aed-info">{visible >= 1 ? `${visible.toFixed(1)} s` : `${(visible * 1000).toFixed(visible < 0.01 ? 2 : 0)} ms`} na tela</small>
+          <button title={T.audioEditor.zoomOut} onClick={() => zoomTo(pps / 2)}>−</button>
+          <button title={T.audioEditor.zoomIn} onClick={() => zoomTo(pps * 2)}>＋</button>
+          <button title={T.audioEditor.fitTitle} onClick={fit}>{T.audioEditor.fit}</button>
+          <small className="aed-info">{T.audioEditor.onScreen(visible >= 1 ? `${T.num(visible, 1)} s` : `${T.num(visible * 1000, visible < 0.01 ? 2 : 0)} ms`)}</small>
         </div>
-        <label title="Volume desta região (duplo clique volta a 0 dB)">
-          Volume
+        <label title={T.audioEditor.volumeTitle}>
+          {T.audioEditor.volume}
           <Slider
             className="aed-gain"
             min={-24}
@@ -523,33 +525,33 @@ export function AudioEditor() {
           <small className="aed-db">{gainDb(region.gain ?? 1)}</small>
         </label>
         <label>
-          Altura
+          {T.audioEditor.height}
           <select value={vzoom} onChange={(e) => { setVzoom(+e.target.value); e.currentTarget.blur(); }}>
             {[1, 2, 4, 8, 16].map((v) => <option key={v} value={v}>{v}×</option>)}
           </select>
         </label>
         <div className="aed-group aed-tempo">
-          <label title="Ao mudar o BPM do projeto, esta região estica ou encolhe junto (sem mudar a altura) e continua na grade">
+          <label title={T.audioEditor.followBpmTitle}>
             <input type="checkbox" checked={!region.fixedTempo} onChange={(e) => st.updateRegion(region.id, { fixedTempo: e.target.checked ? undefined : true })} />
-            Segue o BPM
+            {T.audioEditor.followBpm}
           </label>
-          <select title="Grade da quantização" value={qGrid} onChange={(e) => { setQGrid(+e.target.value); savePref('mm.aqGrid', e.target.value); e.currentTarget.blur(); }}>
+          <select title={T.audioEditor.gridTitle} value={qGrid} onChange={(e) => { setQGrid(+e.target.value); savePref('mm.aqGrid', e.target.value); e.currentTarget.blur(); }}>
             {AUDIO_GRIDS.map((g) => <option key={g.name} value={g.beats}>{g.name}</option>)}
           </select>
-          <select title="Força: quanto do caminho até a grade cada ataque anda (menos de 100% mantém um pouco do balanço)" value={qStrength} onChange={(e) => { setQStrength(+e.target.value); savePref('mm.aqStrength', e.target.value); e.currentTarget.blur(); }}>
+          <select title={T.audioEditor.strengthTitle} value={qStrength} onChange={(e) => { setQStrength(+e.target.value); savePref('mm.aqStrength', e.target.value); e.currentTarget.blur(); }}>
             {[1, 0.75, 0.5, 0.25].map((v) => <option key={v} value={v}>{v * 100}%</option>)}
           </select>
-          <select title="Sensibilidade: quantos ataques são detectados (as marcas amarelas na forma de onda)" value={qSens} onChange={(e) => { setQSens(+e.target.value); savePref('mm.aqSens', e.target.value); e.currentTarget.blur(); }}>
-            <option value={0.2}>Só ataques fortes</option>
-            <option value={0.5}>Sensibilidade média</option>
-            <option value={0.8}>Ataques fracos também</option>
+          <select title={T.audioEditor.sensTitle} value={qSens} onChange={(e) => { setQSens(+e.target.value); savePref('mm.aqSens', e.target.value); e.currentTarget.blur(); }}>
+            <option value={0.2}>{T.audioEditor.sensLow}</option>
+            <option value={0.5}>{T.audioEditor.sensMid}</option>
+            <option value={0.8}>{T.audioEditor.sensHigh}</option>
           </select>
-          <button title={`Quantizar: corta a região nos ataques marcados (${onsets.length}) e puxa cada um para a grade`} onClick={quantize}>
-            ⊞ Quantizar
+          <button title={T.audioEditor.quantizeTitle(onsets.length)} onClick={quantize}>
+            {T.audioEditor.quantize}
           </button>
         </div>
         <span className="hint">
-          Clique = cursor · Clique e arraste = selecionar (Delete apaga) · Bordas = aparar · Quadrados = fades · Roda = zoom
+          {T.audioEditor.hint}
         </span>
       </div>
       <div className="aed-view">
