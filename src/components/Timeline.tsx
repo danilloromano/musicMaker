@@ -1,8 +1,8 @@
 import { Fragment, useEffect, useRef, useState } from 'react';
 import { engine } from '../audio/engine';
 import { importFiles } from '../audio/importFiles';
-import { DRUM_STYLES, FILL_CHOICES, LOOPS, addLoop, applyDrumStyle, extendPattern, setTrackFills } from '../audio/loops';
-import { presetGroups } from '../audio/instruments';
+import { DRUM_STYLES, FILL_CHOICES, LOOPS, PERC_STYLES, addLoop, applyDrumStyle, extendPattern, setTrackFills } from '../audio/loops';
+import { PERC_INSTRUMENT, presetGroups } from '../audio/instruments';
 import { savePref, useStore } from '../store';
 import { AutoPoint, Region, barBeatLabel, barBeats, Track, TrackKind, activeFreeze, fitFades, projectEnd, regionLen, uid } from '../types';
 import { activeLanes, autoParams, laneOf } from '../audio/routing';
@@ -212,6 +212,15 @@ export function Timeline() {
               <span>Nova trilha:</span>
               <button title="Trilha de instrumento virtual" onClick={() => add('instrument')}>🎹</button>
               <button title="Trilha de bateria" onClick={() => add('drums')}>🥁</button>
+              <button
+                title="Trilha de percussão: bongô, conga, chocalho, agogô, pandeirola, triângulo, cuíca…"
+                onClick={() => {
+                  const n = useStore.getState().project.tracks.filter((x) => x.instrument === PERC_INSTRUMENT).length;
+                  st.addTrack('drums', { instrument: PERC_INSTRUMENT, name: `Percussão ${n + 1}` });
+                }}
+              >
+                🪘
+              </button>
               <button title="Trilha de áudio (microfone / arquivo)" onClick={() => add('audio')}>🎤</button>
               <button title="Trilha de grupo: soma outras trilhas (ex.: toda a bateria) para ajustar juntas" onClick={() => add('bus')}>🎚️</button>
             </div>
@@ -306,7 +315,9 @@ export function Timeline() {
               {(t.kind === 'instrument' || t.kind === 'drums') && !project.regions.some((r) => r.trackId === t.id) && (
                 <div className="lane-hint">
                   {t.kind === 'drums'
-                    ? 'Escolha um estilo de bateria no seletor ao lado · ou arraste um loop'
+                    ? t.instrument === PERC_INSTRUMENT
+                      ? 'Escolha um ritmo de percussão no seletor ao lado · ou duplo clique para criar uma região e desenhar'
+                      : 'Escolha um estilo de bateria no seletor ao lado · ou arraste um loop'
                     : 'Duplo clique para criar uma região · ou arraste um loop'}
                 </div>
               )}
@@ -329,8 +340,12 @@ export function Timeline() {
   );
 }
 
-/** Seletor de estilo de bateria: troca o ritmo da região selecionada ou cria uma nova no cursor. */
+/**
+ * Seletor de estilo de bateria (ou de ritmo, na trilha de percussão): troca o ritmo da região selecionada
+ * ou cria uma nova no cursor.
+ */
 function DrumStylePicker({ track: t }: { track: Track }) {
+  const isPerc = t.instrument === PERC_INSTRUMENT;
   // mostra o estilo da região selecionada desta trilha, se ela veio de um estilo
   const current = useStore((s) => {
     const r = s.project.regions.find((x) => x.id === s.selectedRegionId && x.trackId === t.id);
@@ -341,14 +356,14 @@ function DrumStylePicker({ track: t }: { track: Track }) {
     <select
       className="th-style"
       value={current}
-      title={hasSel ? 'Trocar o estilo da região selecionada' : 'Inserir um ritmo de bateria na posição do cursor'}
+      title={hasSel ? 'Trocar o ritmo da região selecionada' : `Inserir um ritmo de ${isPerc ? 'percussão' : 'bateria'} na posição do cursor`}
       onChange={(e) => {
         if (e.target.value) applyDrumStyle(e.target.value, t.id, engine.getBeat());
         e.currentTarget.blur();
       }}
     >
-      <option value="">{hasSel ? 'Trocar…' : 'Estilo…'}</option>
-      {DRUM_STYLES.map((g) => (
+      <option value="">{hasSel ? 'Trocar…' : isPerc ? 'Ritmo…' : 'Estilo…'}</option>
+      {(isPerc ? PERC_STYLES : DRUM_STYLES).map((g) => (
         <optgroup key={g.group} label={g.group}>
           {g.ids.map((id) => {
             const l = LOOPS.find((x) => x.id === id);
@@ -460,7 +475,7 @@ function TrackHeader({ track: t }: { track: Track }) {
             ))}
           </select>
         ) : (
-          t.kind === 'drums' ? <><DrumStylePicker track={t} /><FillPicker track={t} /></> : t.kind === 'bus' ? <span className="th-input">Grupo</span> : <InputButton />
+          t.kind === 'drums' ? (t.instrument === PERC_INSTRUMENT ? <DrumStylePicker track={t} /> : <><DrumStylePicker track={t} /><FillPicker track={t} /></>) : t.kind === 'bus' ? <span className="th-input">Grupo</span> : <InputButton />
 
         )}
         <Slider className="vol" title="Volume" min={0} max={1} step={0.01} value={t.volume} reset={0.8} onChange={(v) => up({ volume: v })} />

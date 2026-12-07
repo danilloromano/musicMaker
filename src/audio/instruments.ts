@@ -364,29 +364,34 @@ const setsOf = (instruments: string[]) =>
  */
 export const loadInstruments = (ctx: BaseAudioContext, instruments: string[]) => loadSampleSets(ctx, setsOf(instruments));
 
-export const DRUM_MAP = [
+export const DRUM_MAP: { pitch: number; name: string; perc?: boolean }[] = [
   // percussão
-  { pitch: 81, name: 'Triângulo aberto' },
-  { pitch: 80, name: 'Triângulo abafado' },
-  { pitch: 79, name: 'Cuíca aguda' },
-  { pitch: 78, name: 'Cuíca grave' },
-  { pitch: 77, name: 'Woodblock grave' },
-  { pitch: 76, name: 'Woodblock agudo' },
-  { pitch: 75, name: 'Claves' },
-  { pitch: 74, name: 'Guiro longo' },
-  { pitch: 73, name: 'Guiro curto' },
-  { pitch: 70, name: 'Shaker / Ganzá' },
-  { pitch: 69, name: 'Cabasa' },
-  { pitch: 54, name: 'Pandeirola' },
-  { pitch: 68, name: 'Agogô grave' },
-  { pitch: 67, name: 'Agogô agudo' },
-  { pitch: 66, name: 'Timbal grave' },
-  { pitch: 65, name: 'Timbal agudo' },
-  { pitch: 64, name: 'Tumba' },
-  { pitch: 63, name: 'Conga aberta' },
-  { pitch: 62, name: 'Conga abafada' },
-  { pitch: 61, name: 'Bongô grave' },
-  { pitch: 60, name: 'Bongô agudo' },
+  { pitch: 72, name: 'Apito longo', perc: true },
+  { pitch: 71, name: 'Apito curto', perc: true },
+  { pitch: 58, name: 'Vibraslap', perc: true },
+  { pitch: 84, name: 'Bell tree', perc: true },
+  { pitch: 83, name: 'Guizos', perc: true },
+  { pitch: 81, name: 'Triângulo aberto', perc: true },
+  { pitch: 80, name: 'Triângulo abafado', perc: true },
+  { pitch: 79, name: 'Cuíca aguda', perc: true },
+  { pitch: 78, name: 'Cuíca grave', perc: true },
+  { pitch: 77, name: 'Woodblock grave', perc: true },
+  { pitch: 76, name: 'Woodblock agudo', perc: true },
+  { pitch: 75, name: 'Claves', perc: true },
+  { pitch: 74, name: 'Guiro longo', perc: true },
+  { pitch: 73, name: 'Guiro curto', perc: true },
+  { pitch: 70, name: 'Chocalho / Ganzá', perc: true },
+  { pitch: 69, name: 'Cabasa', perc: true },
+  { pitch: 54, name: 'Pandeirola', perc: true },
+  { pitch: 68, name: 'Agogô grave', perc: true },
+  { pitch: 67, name: 'Agogô agudo', perc: true },
+  { pitch: 66, name: 'Timbal grave', perc: true },
+  { pitch: 65, name: 'Timbal agudo', perc: true },
+  { pitch: 64, name: 'Tumba', perc: true },
+  { pitch: 63, name: 'Conga aberta', perc: true },
+  { pitch: 62, name: 'Conga abafada', perc: true },
+  { pitch: 61, name: 'Bongô grave', perc: true },
+  { pitch: 60, name: 'Bongô agudo', perc: true },
   // bateria
   { pitch: 49, name: 'Prato' },
   { pitch: 53, name: 'Cúpula do ride' },
@@ -394,15 +399,21 @@ export const DRUM_MAP = [
   { pitch: 46, name: 'Chimbal aberto' },
   { pitch: 42, name: 'Chimbal fechado' },
   { pitch: 44, name: 'Chimbal no pé' },
-  { pitch: 56, name: 'Cowbell' },
+  { pitch: 56, name: 'Cowbell', perc: true },
   { pitch: 50, name: 'Tom agudo' },
   { pitch: 48, name: 'Tom médio' },
   { pitch: 45, name: 'Tom grave' },
-  { pitch: 39, name: 'Palmas' },
+  { pitch: 39, name: 'Palmas', perc: true },
   { pitch: 37, name: 'Aro (cross-stick)' },
   { pitch: 38, name: 'Caixa' },
   { pitch: 36, name: 'Bumbo' },
 ];
+
+/** Instrumento da trilha de percussão: uma trilha de bateria que mostra só as peças de percussão. */
+export const PERC_INSTRUMENT = 'perc';
+
+/** Linhas do Piano Roll e pads de uma trilha de bateria (a de percussão mostra só a percussão). */
+export const drumRowsFor = (instrument: string) => (instrument === PERC_INSTRUMENT ? DRUM_MAP.filter((d) => d.perc) : DRUM_MAP);
 
 export interface Voice {
   release(time: number): void;

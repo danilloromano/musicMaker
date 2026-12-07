@@ -1,7 +1,7 @@
 // Monta o pacote de peças extras da bateria e de percussão (src/audio/drums/percData.js), todas gravadas:
 //  - Virtuosity Drums (Versilian Studios e Karoryfer Samples, CC0): condução (ride), cúpula do ride,
 //    aro (cross-stick), chimbal no pedal e a percussão (congas, tumba, bongôs, timbales, agogô, claves,
-//    shaker, pandeirola, cabasa, guiro, triângulo, cuíca, woodblock)
+//    shaker, pandeirola, cabasa, guiro, triângulo, cuíca, woodblock, guizos, apito, vibraslap, bell tree)
 //    https://github.com/sfzinstruments/virtuosity_drums
 //  - Body Percussion (CC0): palmas de verdade
 //    https://github.com/sfzinstruments/body_percussion
@@ -28,6 +28,8 @@ const spread = (total, n) => Array.from({ length: n }, (_, i) => Math.round(1 + 
 const kit = (dir) => (mic, file) => `${VD}/${mic}/${dir}/${mic}_${file}.flac`;
 const SUFFIX = { close: 'Close', room: 'Far' };
 const perc = (dir) => (mic, file) => `${VD}/perc/${mic}/${dir}/${file}_${SUFFIX[mic]}.wav`;
+// o apito tem o microfone no começo do nome (Close_/Far_BallWhistle_…)
+const whistle = () => (mic, file) => `${VD}/perc/${mic}/whistle/${SUFFIX[mic]}_BallWhistle_${file}.wav`;
 const ohOnly = (dir) => (_mic, file) => `${VD}/perc/oh/${dir}/${file}.wav`;
 const body = () => (_mic, file) => `${BODY}/${file}.wav`;
 
@@ -63,6 +65,11 @@ const PIECES = {
   cuicaLo: { url: ohOnly('cuica'), mics: { oh: 1 }, tail: 0.9, layers: [range(1, 4).map((r) => `Long_p2_Main_vl1_rr${r}`)] },
   triangleMute: { url: perc('triangle'), mics: { close: 1.0, room: 0.3 }, tail: 0.5, layers: [range(1, 4).map((r) => `Triangle1_HitM_v1_rr${r}`)] },
   triangleOpen: { url: perc('triangle'), mics: { close: 1.0, room: 0.3 }, tail: 2.5, layers: grid(range(1, 2), range(1, 4), (v, r) => `Triangle1_Hit_v${v}_rr${r}`) },
+  sleighbells: { url: perc('sleighbells'), mics: { close: 1.0, room: 0.3 }, tail: 1.0, layers: [range(1, 6).map((r) => `Sleighbells_Hit_rr${r}`)] },
+  vibraslap: { url: perc('vibraslap'), mics: { close: 1.0, room: 0.3 }, tail: 2.0, layers: ['1_70', '71_127'].map((v) => range(1, 4).map((r) => `Vibraslap1_1_Hit_${v}_rr${r}`)) },
+  belltree: { url: perc('belltree'), mics: { close: 1.0, room: 0.3 }, tail: 2.5, layers: [range(1, 5).map((r) => `BellTree_Stroke_rr${r}`)] },
+  whistleShort: { url: whistle(), mics: { close: 1.0, room: 0.3 }, tail: 0.8, layers: [range(1, 4).map((r) => `Short-00${r}`)] },
+  whistleLong: { url: whistle(), mics: { close: 1.0, room: 0.3 }, tail: 1.8, layers: [range(1, 2).map((r) => `Long-00${r}`)] },
 };
 
 /** Mistura os microfones (mono vai igual para os dois lados) num par estéreo. */

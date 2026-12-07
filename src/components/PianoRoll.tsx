@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { engine } from '../audio/engine';
-import { DRUM_MAP } from '../audio/instruments';
+import { drumRowsFor } from '../audio/instruments';
 import { useStore } from '../store';
 import { Note, inKey, keyNamePt, uid } from '../types';
 import { NoteWave } from './NoteWave';
@@ -29,13 +29,13 @@ export function PianoRoll() {
   const rows = useMemo(
     () =>
       isDrums
-        ? DRUM_MAP.map((d) => ({ pitch: d.pitch, label: d.name, black: false }))
+        ? drumRowsFor(track!.instrument).map((d) => ({ pitch: d.pitch, label: d.name, black: false }))
         : Array.from({ length: HI - LO + 1 }, (_, i) => {
             const pitch = HI - i;
             const name = NAMES[pitch % 12];
             return { pitch, label: name === 'C' ? `C${Math.floor(pitch / 12) - 1}` : '', black: name.includes('#') };
           }),
-    [isDrums],
+    [isDrums, track?.instrument],
   );
   const rowOf = useMemo(() => new Map(rows.map((r, i) => [r.pitch, i])), [rows]);
 
