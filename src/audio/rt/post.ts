@@ -6,7 +6,7 @@ import type { BuildScheduler } from './dsp';
 import { PhaserCore, ReverseCore } from './cores';
 import { RigEnv, clipTable, f32, num, table } from './base';
 import { sampleCurve } from './curves';
-import { ROTORS, delaySeconds, expMap, lfoHarmonics, reverbStep, reverbType, tremCurveFn } from './pedalMath';
+import { ENSEMBLE, ROTORS, delaySeconds, ensembleSettings, expMap, lfoHarmonics, reverbStep, reverbType, tremCurveFn } from './pedalMath';
 
 /** Efeito estéreo: processa L e R no lugar; `set` recebe os botões (0..1). */
 export abstract class StereoFx {
@@ -127,6 +127,77 @@ class Chorus extends StereoFx {
       lr.set(pan <= 0 ? c : 0, snap);
       rl.set(pan <= 0 ? 0 : s, snap);
       rr.set(pan <= 0 ? s : 1, snap);
+    });
+  }
+}
+
+// ---------- Ensemble ----------
+
+/**
+ * Chorus ensemble (como o dos string machines e o Boss CE-1): três vozes, cada uma movida por dois LFOs senoidais
+ * somados — um lento e largo (o coro) e um rápido e sutil (o brilho que "tremula") —, defasados 120° entre as
+ * vozes. Repetições escurecidas como num BBD; abertas no estéreo (esquerda, direita e centro).
+ */
+class Ensemble extends StereoFx {
+  private bases = ENSEMBLE.bases;
+  private pans = [-1, 1, 0];
+  private lines = [new DelayLine(this.sr * 0.05), new DelayLine(this.sr * 0.05)];
+  private tones = [0, 1, 2].map(() => [this.vb('lowpass', 7000, 0.6), this.vb('lowpass', 7000, 0.6)]);
+  private waves = [0, 1, 2].map((k) => lfoTable(k / 3, false));
+  private slowPh = 0;
+  private fastPh = 0;
+  private slow = this.p(0.6);
+  private fast = this.p(6);
+  private slowAmt = this.p(0.002);
+  private fastAmt = this.p(0.0003);
+  private wet = this.p(0.5);
+  private out = this.p(1);
+  private panG = [0, 1, 2].map(() => [this.p(1), this.p(0), this.p(0), this.p(1)]);
+  run(L: Float64Array, R: Float64Array, n: number) {
+    const sr = this.sr;
+    for (const t of this.tones) for (const f of t) f.update();
+    for (let i = 0; i < n; i++) {
+      const xl = L[i], xr = R[i];
+      this.lines[0].write(xl);
+      this.lines[1].write(xr);
+      const sa = at(this.slowAmt, i, n), fa = at(this.fastAmt, i, n), g = ENSEMBLE.net * at(this.wet, i, n);
+      let wl = 0, wr = 0;
+      for (let k = 0; k < 3; k++) {
+        const w = this.waves[k];
+        const d = (this.bases[k] + sa * lfoAt(w, this.slowPh) + fa * lfoAt(w, this.fastPh)) * sr;
+        const vl = this.tones[k][0].bq.tick(this.lines[0].read(d));
+        const vr = this.tones[k][1].bq.tick(this.lines[1].read(d));
+        const [ll, lr, rl, rr] = this.panG[k];
+        wl += vl * at(ll, i, n) + vr * at(lr, i, n);
+        wr += vl * at(rl, i, n) + vr * at(rr, i, n);
+      }
+      const o = at(this.out, i, n);
+      L[i] = (xl + wl * g) * o;
+      R[i] = (xr + wr * g) * o;
+      this.slowPh += at(this.slow, i, n) / sr;
+      if (this.slowPh >= 1) this.slowPh -= 1;
+      this.fastPh += at(this.fast, i, n) / sr;
+      if (this.fastPh >= 1) this.fastPh -= 1;
+    }
+  }
+  set(p: number[], snap: boolean) {
+    const s = ensembleSettings(p);
+    this.slow.set(s.slow, snap);
+    this.fast.set(s.fast, snap);
+    this.slowAmt.set(s.slowAmt, snap);
+    this.fastAmt.set(s.fastAmt, snap);
+    for (const t of this.tones) for (const f of t) f.f.set(s.tone, snap);
+    this.wet.set(s.wet, snap);
+    this.out.set(s.out, snap);
+    // mesma lei do StereoPanner com entrada estéreo usada no Chorus
+    this.panG.forEach(([ll, lr, rl, rr], k) => {
+      const pan = s.stereo ? this.pans[k] : 0;
+      const x = pan <= 0 ? pan + 1 : pan;
+      const c = Math.cos((x * Math.PI) / 2), si = Math.sin((x * Math.PI) / 2);
+      ll.set(pan <= 0 ? 1 : c, snap);
+      lr.set(pan <= 0 ? c : 0, snap);
+      rl.set(pan <= 0 ? 0 : si, snap);
+      rr.set(pan <= 0 ? si : 1, snap);
     });
   }
 }
@@ -680,6 +751,7 @@ const reverbTypeId = (v: number) => (['spring', 'plate', 'shimmer', 'hall', 'roo
 export function makePostFx(id: string, sr: number, B: number): StereoFx | null {
   switch (id) {
     case 'chorus': return new Chorus(sr, B);
+    case 'ensemble': return new Ensemble(sr, B);
     case 'phaser': return new Phaser(sr, B);
     case 'flanger': return new Flanger(sr, B);
     case 'vibrato': return new Vibrato(sr, B);
