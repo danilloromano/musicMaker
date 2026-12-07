@@ -4,7 +4,7 @@ import { AmpRig, MusicKey, PedalState } from '../types';
 import { workletsReady } from './master';
 import { Curve, GateCurve, curveFn, gateCurveFn, sampleCurve } from './rt/curves';
 import {
-  COMP_REF, EQ_BANDS, HARMONY_DEF, HARMONY_STEPS, KEY_NAMES, REVERB_TYPES, ROTORS, ReverbType, compSettings, delayDiv, delaySeconds,
+  COMP_REF, EQ_BANDS, HARMONY_DEF, HARMONY_STEPS, KEY_NAMES, REVERB_TYPES, ROTORS, ReverbType, compSettings, delayDiv, envFilterSettings, delaySeconds,
   expMap, freeDelay, harmonyKey, harmonyStep, lfoHarmonics, pitchRatio, pitchSemis, reverbStep, reverbType, tremCurveFn, wahFreq,
 } from './rt/pedalMath';
 export { pitchSemis };
@@ -94,6 +94,13 @@ export const PEDALS: PedalDef[] = [
     desc: 'Pedal: o filtro fica parado na posição escolhida · Auto: abre sozinho com a força da palhetada',
     params: [{ label: 'Posição', def: 0.5 }, { label: 'Sensib.', def: 0.5 }, { label: 'Resson.', def: 0.5 }],
     toggles: [{ labels: ['Pedal', 'Auto'], titles: ['Wah parado na posição do botão (como o pedal meio aberto)', 'Auto-wah: a palhetada abre o filtro e ele fecha quando a nota cai'], def: 0 }] },
+  { id: 'envfilter', name: 'Envelope Filter', color: '#e85d9a', post: false,
+    desc: 'O filtro "funk" do baixo (estilo Mu-Tron): a força da nota abre o filtro · Faixa: de onde ele parte · P.-baixas: o "uau" gordo; P.-banda: mais fino e falado · Desce: a nota fecha o filtro em vez de abrir',
+    params: [{ label: 'Sensib.', def: 0.5 }, { label: 'Faixa', def: 0.35 }, { label: 'Resson.', def: 0.6 }, { label: 'Mix', def: 1 }],
+    toggles: [
+      { labels: ['P.-baixas', 'P.-banda'], titles: ['Passa-baixas ressonante: grave cheio, o clássico do funk', 'Passa-banda: tira o grave e os agudos, som mais "falado"'], def: 0 },
+      { labels: ['Sobe', 'Desce'], titles: ['Sobe: a nota abre o filtro e ele fecha quando ela cai', 'Desce: a nota fecha o filtro e ele abre quando ela cai'], def: 0 },
+    ] },
   group('boost', 'Booster', [
     { id: 'boostClean', name: 'Clean', color: '#e0b48a', desc: 'Aumento limpo e transparente: empurra o amp ou um drive sem mudar o timbre; Graves e Brilho para ajustar',
       params: [
@@ -107,6 +114,16 @@ export const PEDALS: PedalDef[] = [
         { label: 'Tom', def: 0.55 },
         { label: 'Nível', def: 0.5 },
       ] },
+  ]),
+  // Drives de baixo: todos misturam o limpo (Blend) para o grave não perder corpo. Pré DI ≈ SansAmp Bass
+  // Driver, Moderno ≈ Darkglass B7K.
+  group('bassdrive', 'Drive de Baixo', [
+    { id: 'bdDi', name: 'Pré DI', color: '#3a4a66', desc: 'Pré de baixo com válvula simulada e simulação de falante: do limpo encorpado ao rosnado · Blend mistura o baixo limpo',
+      params: [{ label: 'Drive', def: 0.35 }, { label: 'Blend', def: 0.7 }, { label: 'Graves', def: 0.55 }, { label: 'Agudos', def: 0.5 }, { label: 'Nível', def: 0.5 }] },
+    { id: 'bdModern', name: 'Moderno', color: '#8a2433', desc: 'Distorção moderna: só médios e agudos distorcem, o grave fica limpo · Grunt engorda o grave que entra na distorção · Ataque realça o estalo das cordas',
+      params: [{ label: 'Drive', def: 0.5 }, { label: 'Blend', def: 0.6 }, { label: 'Grunt', def: 0.5 }, { label: 'Ataque', def: 0.5 }, { label: 'Nível', def: 0.5 }] },
+    { id: 'bdFuzz', name: 'Fuzz', color: '#5a8a3c', desc: 'Fuzz de baixo áspero, com o limpo por baixo para o grave não sumir',
+      params: [{ label: 'Fuzz', def: 0.6 }, { label: 'Blend', def: 0.5 }, { label: 'Tom', def: 0.5 }, { label: 'Nível', def: 0.5 }] },
   ]),
   // Overdrive, distorção e fuzz: um pedal de cada, com vários circuitos clássicos dentro (os nomes na tela
   // são genéricos de propósito). Dourado ≈ Klon Centaur, Verde ≈ Ibanez TS808, Amarelo ≈ Boss SD-1;
@@ -272,6 +289,24 @@ export const RIG_PRESETS: { name: string; make: () => AmpRig }[] = [
   }) },
   { name: 'Lo-fi', make: () => preset('crunch', { gain: 0.4, bass: 0.3 }, '1x8', { tremolo: [0.35, 0.35] }) },
   { name: 'Baixo', make: () => preset('bass', { gain: 0.25, bass: 0.55 }, '8x10b', { comp: [0.5, 0.5] }) },
+  { name: 'Baixo Rock', make: () => preset('bass', { gain: 0.35, bass: 0.55, mid: 0.55 }, '4x10b', {
+    comp: [0.5, 0.5],
+    bassdrive: { model: 'bdDi', p: [0.45, 0.65, 0.55, 0.55, 0.5] },
+  }) },
+  { name: 'Baixo Moderno', make: () => preset('bass', { gain: 0.3, bass: 0.6, mid: 0.45, treble: 0.55 }, '8x10b', {
+    gate: [0.35, 0.3],
+    comp: [0.55, 0.5],
+    bassdrive: { model: 'bdModern', p: [0.65, 0.55, 0.6, 0.6, 0.5] },
+  }) },
+  { name: 'Baixo Funk', make: () => preset('bass', { gain: 0.2, bass: 0.5, treble: 0.6 }, '4x10b', {
+    comp: [0.6, 0.5],
+    envfilter: [0.55, 0.3, 0.65, 0.85, 0, 0],
+  }) },
+  { name: 'Baixo Fuzz', make: () => preset('bass', { gain: 0.3 }, '8x10b', { bassdrive: { model: 'bdFuzz', p: [0.7, 0.5, 0.45, 0.5] } }) },
+  { name: 'Baixo Synth', make: () => preset('bass', { gain: 0.2, bass: 0.55 }, '8x10b', {
+    octave: [0.4, 0.8, 0.3],
+    envfilter: [0.6, 0.25, 0.75, 1, 0, 0],
+  }) },
 ];
 
 // ---------- Impulse responses das caixas (geradas: filtros aplicados a um impulso) ----------
@@ -1633,6 +1668,69 @@ function wahPedal(ctx: BaseAudioContext, put: Put): WahFx {
   return fx;
 }
 
+// ---------- Baixo ----------
+
+/**
+ * Mistura de blend dos drives de baixo: o limpo de banda cheia (alinhado com o atraso da clipagem) somado ao
+ * caminho sujo `chain`. `set(blend, escala)`: limpo = 1 - blend, sujo = blend × escala do circuito.
+ */
+function bassBlend(ctx: BaseAudioContext, put: Put, chain: AudioNode[]) {
+  const inp = ctx.createGain(), dry = ctx.createGain(), wet = ctx.createGain(), sum = ctx.createGain();
+  inp.connect(alignDelay(ctx)).connect(dry).connect(sum);
+  let node: AudioNode = inp;
+  for (const x of chain) node = node.connect(x);
+  node.connect(wet).connect(sum);
+  return {
+    in: inp,
+    sum,
+    set: (blend: number, scale: number) => {
+      put(dry.gain, 1 - blend);
+      put(wet.gain, blend * scale);
+    },
+  };
+}
+
+/**
+ * Envelope filter (o EnvFilter de rt/pre.ts com nós): passa-baixas e passa-banda com a mesma frequência,
+ * base (fonte constante) + envelope da nota × amount; a chave escolhe qual dos dois soa.
+ */
+function envFilterPedal(ctx: BaseAudioContext, put: Put): Fx {
+  const inp = ctx.createGain(), out = ctx.createGain();
+  const lp = filter(ctx, 'lowpass', 200), bp = filter(ctx, 'bandpass', 200);
+  lp.frequency.value = 0; // a frequência vem toda das fontes abaixo
+  bp.frequency.value = 0;
+  const base = ctx.createConstantSource();
+  base.start(0);
+  base.connect(lp.frequency);
+  base.connect(bp.frequency);
+  const rect = ctx.createWaveShaper();
+  rect.curve = gateCurve('rect');
+  const env = filter(ctx, 'lowpass', 12);
+  const amount = ctx.createGain();
+  inp.connect(rect).connect(env).connect(amount);
+  amount.connect(lp.frequency);
+  amount.connect(bp.frequency);
+  const lg = ctx.createGain(), bg = ctx.createGain(), dry = ctx.createGain();
+  inp.connect(lp).connect(lg).connect(out);
+  inp.connect(bp).connect(bg).connect(out);
+  inp.connect(dry).connect(out);
+  return {
+    in: inp,
+    out,
+    oscs: [base],
+    set: (p) => {
+      const s = envFilterSettings(p);
+      put(base.offset, s.base);
+      put(amount.gain, s.amount);
+      put(lp.Q, s.qdb);
+      put(bp.Q, s.q);
+      put(lg.gain, s.lp);
+      put(bg.gain, s.bp);
+      put(dry.gain, s.dry);
+    },
+  };
+}
+
 // ---------- Harmonizer ----------
 
 /** Harmonizador: a voz de harmonia sai do AudioWorklet 'mm-harmony'; o sinal direto passa por fora. */
@@ -1753,6 +1851,63 @@ function makePedal(ctx: BaseAudioContext, id: string, put: Put): Fx {
     case 'gate': return noiseGate(ctx, put);
     case 'comp': return compPedal(ctx, put);
     case 'wah': return wahPedal(ctx, put);
+    case 'envfilter': return envFilterPedal(ctx, put);
+    case 'bdDi': {
+      // válvula simulada e simulação de falante no sujo; graves e agudos depois da mistura com o limpo
+      const pre = ctx.createGain(), sh = shaper(ctx, 'asym');
+      const cab = filter(ctx, 'lowpass', 5000, 0.7);
+      const b = bassBlend(ctx, put, [highpass1(ctx, 40), pre, sh, filter(ctx, 'highpass', 25), cab]);
+      const low = filter(ctx, 'lowshelf', 90), high = filter(ctx, 'highshelf', 2500), out = ctx.createGain();
+      b.sum.connect(low).connect(high).connect(out);
+      return {
+        in: b.in,
+        out,
+        set: ([drive, blend, bass, treble, level]) => {
+          b.set(blend ?? 0.7, 0.15);
+          put(pre.gain, 1 + (drive ?? 0.4) ** 2 * 60);
+          put(low.gain, ((bass ?? 0.5) - 0.5) * 24);
+          put(high.gain, ((treble ?? 0.5) - 0.5) * 24);
+          put(out.gain, (level ?? 0.5) * 2);
+        },
+      };
+    }
+    case 'bdModern': {
+      // só médios e agudos distorcem (o grave fica no limpo); Grunt antes da distorção, Ataque depois
+      const grunt = filter(ctx, 'lowshelf', 250), pre = ctx.createGain(), attack = filter(ctx, 'highshelf', 2500);
+      const b = bassBlend(ctx, put, [
+        highpass1(ctx, 120), grunt, pre, shaper(ctx, 'diode'), filter(ctx, 'highpass', 30),
+        filter(ctx, 'peaking', 500, 0.8, -4), attack, filter(ctx, 'lowpass', 6500, 0.7),
+      ]);
+      const out = ctx.createGain();
+      b.sum.connect(out);
+      return {
+        in: b.in,
+        out,
+        set: ([drive, blend, g, a, level]) => {
+          b.set(blend ?? 0.6, 0.15);
+          put(pre.gain, 1 + (drive ?? 0.5) ** 2 * 150);
+          put(grunt.gain, (g ?? 0.5) * 12);
+          put(attack.gain, ((a ?? 0.5) - 0.5) * 24);
+          put(out.gain, (level ?? 0.5) * 2);
+        },
+      };
+    }
+    case 'bdFuzz': {
+      const pre = ctx.createGain(), tone = filter(ctx, 'lowpass', 3000, 0.6);
+      const b = bassBlend(ctx, put, [highpass1(ctx, 60), pre, shaper(ctx, 'hard'), filter(ctx, 'highpass', 30), tone]);
+      const out = ctx.createGain();
+      b.sum.connect(out);
+      return {
+        in: b.in,
+        out,
+        set: ([fuzz, blend, t, level]) => {
+          b.set(blend ?? 0.5, 0.15);
+          put(pre.gain, 2 + (fuzz ?? 0.6) * 150);
+          put(tone.frequency, expMap(t ?? 0.5, 800, 8000));
+          put(out.gain, (level ?? 0.5) * 2);
+        },
+      };
+    }
     case 'eq': {
       // uma banda de pico por fader (largura de ~1 oitava, como os EQs gráficos) e o volume no fim
       const bands = EQ_BANDS.map((f) => filter(ctx, 'peaking', f, 1.4));
