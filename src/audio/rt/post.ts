@@ -6,7 +6,7 @@ import type { BuildScheduler } from './dsp';
 import { PhaserCore, ReverseCore } from './cores';
 import { RigEnv, clipTable, f32, num, table } from './base';
 import { sampleCurve } from './curves';
-import { ENSEMBLE, ROTORS, delaySeconds, ensembleSettings, expMap, lfoHarmonics, reverbStep, reverbType, tremCurveFn } from './pedalMath';
+import { ENSEMBLE, ROTORS, delaySeconds, ensembleSettings, expMap, lfoHarmonics, reverbStep, reverbType, rotarySpeed, tremCurveFn } from './pedalMath';
 
 /** Efeito estéreo: processa L e R no lugar; `set` recebe os botões (0..1). */
 export abstract class StereoFx {
@@ -416,7 +416,7 @@ export class Rotary extends StereoFx {
       R[i] = R[i] * dr + outR[i] * w;
     }
   }
-  set([drv, bal, mix, knob]: number[], snap: boolean) {
+  set([drv, bal, mix, speed, knob]: number[], snap: boolean) {
     const dg = 0.4 + num(drv, 0.2) * 6;
     this.drive.set(dg, snap);
     this.satOut.set(1 / (dg * 2.5), snap);
@@ -426,9 +426,13 @@ export class Rotary extends StereoFx {
     this.dry.set(1 - m, snap);
     this.wet.set(m * 0.9, snap);
     this.knobFast = num(knob, 0) >= 0.5;
+    this.mult = rotarySpeed(num(speed, 0.5));
     this.applySpeed();
   }
   private knobFast = false;
+  /** multiplicador do botão Velocidade (1 = as velocidades de uma caixa de verdade) */
+  private mult = 1;
+  private appliedMult = 1;
   private extFast: boolean | null = null;
   /** velocidade vinda da automação (null = a da chave Lento/Rápido) */
   external(fast: boolean | null) {
@@ -438,12 +442,13 @@ export class Rotary extends StereoFx {
   }
   private applySpeed() {
     const want = this.extFast ?? this.knobFast;
-    if (want === this.fast) return;
+    if (want === this.fast && this.mult === this.appliedMult) return;
     const first = this.fast === null;
     this.fast = want;
-    // troca de velocidade: os rotores vão para o alvo com a inércia de cada um
+    this.appliedMult = this.mult;
+    // troca de velocidade (chave ou botão): os rotores vão para o alvo com a inércia de cada um
     for (const rt of this.rotors) {
-      rt.target = want ? rt.r.fast : rt.r.slow;
+      rt.target = (want ? rt.r.fast : rt.r.slow) * this.mult;
       if (first) rt.freq = rt.target;
     }
   }

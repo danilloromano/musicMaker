@@ -122,6 +122,12 @@ export const ROTORS = {
   drum: { slow: 0.67, fast: 5.8, tau: 1.3, xover: 'lowpass' as const, doppler: 0.00012, am: 0.3, mics: 0.25 },
 };
 
+/**
+ * Botão Velocidade do rotary → quanto multiplicar as velocidades dos rotores (no lento e no rápido): de 0,4× a
+ * 2,5×, com o meio do botão = 1× (as velocidades de uma caixa de verdade).
+ */
+export const rotarySpeed = (v: number) => 0.4 * 6.25 ** v;
+
 /** Harmônicos (senos) da onda do LFO do chorus/rotary: senoide ou quase-triangular. */
 export const lfoHarmonics = (triangle: boolean) => (triangle ? [1, 0, -1 / 9, 0, 1 / 25, 0, -1 / 49] : [1]);
 
