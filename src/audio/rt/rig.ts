@@ -15,7 +15,7 @@ import { Wah } from './pre';
 
 export { RT_PEDALS };
 /** Pedais de depois da caixa que a monitoração processa (todos os do app). */
-export const RT_POST = new Set(['chorus', 'phaser', 'flanger', 'vibrato', 'rotary', 'tremolo', 'delay', 'reverb']);
+export const RT_POST = new Set(['chorus', 'ensemble', 'phaser', 'flanger', 'vibrato', 'rotary', 'tremolo', 'delay', 'reverb']);
 
 /** Pedal com chave liga/desliga: mistura seco/processado com a mesma suavização (sem estalo). */
 class Slot {

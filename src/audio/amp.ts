@@ -4,7 +4,7 @@ import { AmpRig, MusicKey, PedalState } from '../types';
 import { workletsReady } from './master';
 import { Curve, GateCurve, curveFn, gateCurveFn, sampleCurve } from './rt/curves';
 import {
-  COMP_REF, EQ_BANDS, HARMONY_DEF, HARMONY_STEPS, KEY_NAMES, REVERB_TYPES, ROTORS, ReverbType, compSettings, delayDiv, envFilterSettings, delaySeconds,
+  COMP_REF, EQ_BANDS, HARMONY_DEF, HARMONY_STEPS, KEY_NAMES, REVERB_TYPES, ROTORS, ReverbType, ENSEMBLE, compSettings, delayDiv, ensembleSettings, envFilterSettings, delaySeconds,
   expMap, freeDelay, harmonyKey, harmonyStep, lfoHarmonics, pitchRatio, pitchSemis, reverbStep, reverbType, tremCurveFn, wahFreq,
 } from './rt/pedalMath';
 export { pitchSemis };
@@ -170,6 +170,10 @@ export const PEDALS: PedalDef[] = [
       { labels: ['Analógico', 'Digital'], titles: ['Chorus analógico: quente, escuro, onda triangular', 'Chorus digital: limpo e brilhante, onda senoidal'], def: 0 },
       { labels: ['Mono', 'Estéreo'], titles: ['Mono: vozes no centro', 'Estéreo: uma voz de cada lado e uma no centro'], def: 1 },
     ] },
+  { id: 'ensemble', name: 'Ensemble', color: '#7c8cf0', post: true,
+    desc: 'Chorus ensemble (como o dos teclados de cordas e o CE-1): cada voz balança em dois ritmos ao mesmo tempo, lento e rápido, e o som fica largo e "coral" · Brilho: escurece as repetições como os chips antigos',
+    params: [{ label: 'Velocidade', def: 0.4 }, { label: 'Profund.', def: 0.6 }, { label: 'Brilho', def: 0.45 }, { label: 'Mix', def: 0.5 }],
+    toggles: [{ labels: ['Mono', 'Estéreo'], titles: ['Mono: vozes no centro', 'Estéreo: uma voz de cada lado e uma no centro'], def: 1 }] },
   { id: 'phaser', name: 'Phaser', color: '#b98cff', post: true,
     desc: '4 estágios: o "whoosh" suave clássico · 8 estágios: mais vales, mais intenso · Realim.: ressonância, o som fica "falado"',
     params: [{ label: 'Velocidade', def: 0.25 }, { label: 'Profund.', def: 0.6 }, { label: 'Intens.', def: 0.6 }, { label: 'Realim.', def: 0.3 }],
@@ -673,6 +677,52 @@ function chorusPedal(ctx: BaseAudioContext, put: Put): Fx {
       });
       put(wet.gain, mix ?? 0.5);
       put(out.gain, 1 / (1 + (mix ?? 0.5) * 0.6));
+    },
+  };
+}
+
+// ---------- Ensemble ----------
+
+/** Chorus ensemble (o Ensemble de rt/post.ts com nós): cada voz tem um LFO lento e um rápido somados no atraso. */
+function ensemblePedal(ctx: BaseAudioContext, put: Put): Fx {
+  const inp = ctx.createGain(), out = ctx.createGain(), wet = ctx.createGain(), net = ctx.createGain();
+  net.gain.value = ENSEMBLE.net;
+  inp.connect(out); // direto
+  net.connect(wet).connect(out);
+  const pans = [-1, 1, 0];
+  const voices = ENSEMBLE.bases.map((base, k) => {
+    const d = ctx.createDelay(0.05);
+    d.delayTime.value = base;
+    const lfos = [0, 1].map(() => {
+      const o = ctx.createOscillator();
+      o.setPeriodicWave(phasedWave(ctx, k / 3, false));
+      const depth = ctx.createGain();
+      o.connect(depth).connect(d.delayTime);
+      o.start(0);
+      return { o, depth };
+    });
+    const tone = filter(ctx, 'lowpass', 7000, 0.6);
+    const pan = ctx.createStereoPanner();
+    inp.connect(d).connect(tone).connect(pan).connect(net);
+    return { lfos, tone, pan };
+  });
+  return {
+    in: inp,
+    out,
+    oscs: voices.flatMap((v) => v.lfos.map((l) => l.o)),
+    set: (p) => {
+      const s = ensembleSettings(p);
+      voices.forEach((v, k) => {
+        const [slow, fast] = v.lfos;
+        put(slow.o.frequency, s.slow);
+        put(fast.o.frequency, s.fast);
+        put(slow.depth.gain, s.slowAmt);
+        put(fast.depth.gain, s.fastAmt);
+        put(v.tone.frequency, s.tone);
+        put(v.pan.pan, s.stereo ? pans[k] : 0);
+      });
+      put(wet.gain, s.wet);
+      put(out.gain, s.out);
     },
   };
 }
@@ -1975,6 +2025,7 @@ function makePedal(ctx: BaseAudioContext, id: string, put: Put): Fx {
     case 'fuzzGerm': return germFuzz(ctx, put);
     case 'fuzz': return drivePedal(ctx, put, 60, 600, 'asym', 700, 6000, 0.25);
     case 'chorus': return chorusPedal(ctx, put);
+    case 'ensemble': return ensemblePedal(ctx, put);
     case 'rotary': return rotaryPedal(ctx, put);
     case 'univibe': return univibePedal(ctx, put);
     case 'phaser': {
