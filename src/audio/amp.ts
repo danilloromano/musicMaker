@@ -164,16 +164,13 @@ export const PEDALS: PedalDef[] = [
       { label: 'Nível', short: 'Nív', def: 0.5, fmt: (v: number) => fmtDb((v - 0.5) * 30) },
     ] },
   { id: 'chorus', name: 'Chorus', color: '#5fb4ff', post: true,
-    desc: 'Três vozes defasadas, abertas no estéreo · Analógico: quente e escuro como os chips BBD · Digital: brilhante e cristalino',
+    desc: 'Três vozes defasadas, abertas no estéreo · Analógico: quente e escuro como os chips BBD · Digital: brilhante e cristalino · Ensemble: como o dos teclados de cordas e o CE-1, cada voz balança em dois ritmos ao mesmo tempo (lento e rápido) e o som fica largo e "coral"',
     params: [{ label: 'Velocidade', def: 0.3 }, { label: 'Profund.', def: 0.5 }, { label: 'Mix', def: 0.5 }],
     toggles: [
-      { labels: ['Analógico', 'Digital'], titles: ['Chorus analógico: quente, escuro, onda triangular', 'Chorus digital: limpo e brilhante, onda senoidal'], def: 0 },
+      { labels: ['Analógico', 'Digital'], titles: ['Analógico: quente e escuro, como os chips BBD', 'Digital: limpo e brilhante'], def: 0 },
       { labels: ['Mono', 'Estéreo'], titles: ['Mono: vozes no centro', 'Estéreo: uma voz de cada lado e uma no centro'], def: 1 },
+      { labels: ['Chorus', 'Ensemble'], titles: ['Chorus: cada voz balança num ritmo só', 'Ensemble: cada voz balança num ritmo lento e num rápido ao mesmo tempo (som largo e "coral")'], def: 0 },
     ] },
-  { id: 'ensemble', name: 'Ensemble', color: '#7c8cf0', post: true,
-    desc: 'Chorus ensemble (como o dos teclados de cordas e o CE-1): cada voz balança em dois ritmos ao mesmo tempo, lento e rápido, e o som fica largo e "coral" · Brilho: escurece as repetições como os chips antigos',
-    params: [{ label: 'Velocidade', def: 0.4 }, { label: 'Profund.', def: 0.6 }, { label: 'Brilho', def: 0.45 }, { label: 'Mix', def: 0.5 }],
-    toggles: [{ labels: ['Mono', 'Estéreo'], titles: ['Mono: vozes no centro', 'Estéreo: uma voz de cada lado e uma no centro'], def: 1 }] },
   { id: 'phaser', name: 'Phaser', color: '#b98cff', post: true,
     desc: '4 estágios: o "whoosh" suave clássico · 8 estágios: mais vales, mais intenso · Realim.: ressonância, o som fica "falado"',
     params: [{ label: 'Velocidade', def: 0.25 }, { label: 'Profund.', def: 0.6 }, { label: 'Intens.', def: 0.6 }, { label: 'Realim.', def: 0.3 }],
@@ -575,6 +572,14 @@ function transparentDrive(ctx: BaseAudioContext, put: Put): Fx {
 /** Estado de um pedal no rack (convertendo o que foi salvo em formatos antigos). */
 export function pedalOf(rig: AmpRig, d: PedalDef): PedalState {
   if (d.models) return rig.pedals[d.id] ?? fromSeparate(rig, d);
+  // o Ensemble foi um pedal separado ([Velocidade, Profund., Brilho, Mix, Mono/Estéreo]) antes de virar modo do
+  // Chorus. Só converte um Chorus salvo antes da chave de modo (menos de 6 valores): mexer no Chorus grava os 6,
+  // então desligá-lo depois não traz o ensemble antigo de volta.
+  const ens = rig.pedals.ensemble, cho = rig.pedals.chorus;
+  if (d.id === 'chorus' && ens?.on && !cho?.on && (cho?.p.length ?? 0) < 6) {
+    const e = ens.p;
+    return { on: true, p: [e[0] ?? 0.4, e[1] ?? 0.6, e[3] ?? 0.5, (e[2] ?? 0.45) < 0.5 ? 0 : 1, e[4] ?? 1, 1] };
+  }
   const st = rig.pedals[d.id] ?? { on: false, p: pedalDefaults(d) };
   return d.id === 'delay' ? { ...st, p: migrateDelay(st.p, d) } : st;
 }
@@ -683,7 +688,34 @@ function chorusPedal(ctx: BaseAudioContext, put: Put): Fx {
 
 // ---------- Ensemble ----------
 
-/** Chorus ensemble (o Ensemble de rt/post.ts com nós): cada voz tem um LFO lento e um rápido somados no atraso. */
+/**
+ * O pedal de Chorus com nós (o ChorusPedal de rt/post.ts): o chorus comum e o ensemble lado a lado, a 3ª chave
+ * troca qual soa (com a suavização do `put`, sem estalo). Os dois têm o direto, e os ganhos somam 1.
+ */
+function chorusWithEnsemble(ctx: BaseAudioContext, put: Put): Fx {
+  const inp = ctx.createGain(), out = ctx.createGain();
+  const fxs = [chorusPedal(ctx, put), ensemblePedal(ctx, put)].map((fx, i) => {
+    const g = ctx.createGain();
+    g.gain.value = i === 0 ? 1 : 0;
+    inp.connect(fx.in);
+    fx.out.connect(g).connect(out);
+    return { fx, g };
+  });
+  return {
+    in: inp,
+    out,
+    oscs: fxs.flatMap((x) => x.fx.oscs ?? []),
+    set: (p) => {
+      const ensemble = (p[5] ?? 0) >= 0.5;
+      fxs.forEach((x, i) => {
+        x.fx.set(p);
+        put(x.g.gain, (i === 1) === ensemble ? 1 : 0);
+      });
+    },
+  };
+}
+
+/** Modo Ensemble do Chorus (o Ensemble de rt/post.ts com nós): cada voz tem um LFO lento e um rápido somados no atraso. */
 function ensemblePedal(ctx: BaseAudioContext, put: Put): Fx {
   const inp = ctx.createGain(), out = ctx.createGain(), wet = ctx.createGain(), net = ctx.createGain();
   net.gain.value = ENSEMBLE.net;
@@ -2024,8 +2056,7 @@ function makePedal(ctx: BaseAudioContext, id: string, put: Put): Fx {
     case 'fuzzMuff': return muffFuzz(ctx, put);
     case 'fuzzGerm': return germFuzz(ctx, put);
     case 'fuzz': return drivePedal(ctx, put, 60, 600, 'asym', 700, 6000, 0.25);
-    case 'chorus': return chorusPedal(ctx, put);
-    case 'ensemble': return ensemblePedal(ctx, put);
+    case 'chorus': return chorusWithEnsemble(ctx, put);
     case 'rotary': return rotaryPedal(ctx, put);
     case 'univibe': return univibePedal(ctx, put);
     case 'phaser': {

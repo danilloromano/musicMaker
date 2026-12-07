@@ -88,21 +88,22 @@ export function envFilterSettings([sens, range, res, mix, mode, dir]: number[]) 
 export const ENSEMBLE = { bases: [0.0085, 0.0105, 0.0125], net: 0.45 };
 
 /**
- * Chorus ensemble: botões [Velocidade, Profund., Brilho, Mix, Mono/Estéreo] → as duas velocidades dos LFOs
- * (o rápido anda ~9× o lento, como nos ensembles de cordas), quanto cada um varre do atraso (s), o corte das
- * repetições e os ganhos de mistura (o volume total igual ao do Chorus).
+ * Modo Ensemble do Chorus: os botões do Chorus [Velocidade, Profund., Mix, Analógico/Digital, Mono/Estéreo] →
+ * as duas velocidades dos LFOs (o rápido anda ~9× o lento, como nos ensembles de cordas), quanto cada um varre
+ * do atraso (s), o corte das repetições (Analógico escuro, Digital aberto) e os ganhos de mistura (o mesmo
+ * volume do Chorus).
  */
-export function ensembleSettings([rate, depth, bright, mix, side]: number[]) {
+export function ensembleSettings([rate, depth, mix, kind, side]: number[]) {
   const v = (x: number | undefined, d: number) => (typeof x === 'number' && Number.isFinite(x) ? x : d);
-  const slow = expMap(v(rate, 0.4), 0.25, 1.6);
-  const slowAmt = 0.0005 + v(depth, 0.6) * 0.003;
+  const slow = expMap(v(rate, 0.3), 0.25, 1.6);
+  const slowAmt = 0.0005 + v(depth, 0.5) * 0.003;
   const m = v(mix, 0.5);
   return {
     slow,
     fast: slow * 9,
     slowAmt,
     fastAmt: slowAmt * 0.12,
-    tone: expMap(v(bright, 0.45), 2500, 14000),
+    tone: v(kind, 0) < 0.5 ? 5000 : 11000,
     wet: m,
     out: 1 / (1 + m * 0.6),
     stereo: v(side, 1) >= 0.5,
