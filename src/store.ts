@@ -68,7 +68,7 @@ interface State {
   bottomTab: BottomTab;
   /** painel lateral da letra aberto (preferência, lembrada entre sessões) */
   lyricsOpen: boolean;
-  countIn: boolean; // conta 1 compasso no metrônomo antes de gravar
+  countIn: boolean; // 4 cliques de contagem antes de gravar
   /** metrônomo: subdivisão, volume e o treino de velocidade (preferências, não vão no projeto) */
   metro: MetroSettings;
   setMetro: (patch: Partial<MetroSettings>) => void;
@@ -182,7 +182,8 @@ export const useStore = create<State>((set, get) => ({
   ppb: 24,
   bottomTab: 'loops',
   lyricsOpen: pref('mm.lyricsOpen') === '1',
-  countIn: pref('mm.countIn') === '1',
+  // ligada por padrão; só fica desligada se o usuário desligou
+  countIn: pref('mm.countIn') !== '0',
   metro: loadMetro(),
   setMetro: (patch) => {
     const metro = { ...get().metro, ...patch };

@@ -35,7 +35,7 @@ export const pt = {
     metronome: 'Metrônomo',
     metronomeTitle: 'Metrônomo (opções de compasso, subdivisão e treino no ▾ ao lado)',
     countIn: 'Contagem',
-    countInTitle: 'Contar 1 compasso no metrônomo antes de começar a gravar',
+    countInTitle: 'Contagem: 4 cliques antes de começar a gravar (clique para desligar ou ligar)',
     punch: 'Punch',
     punchTitle:
       'Punch-in (I): a gravação só substitui o trecho vermelho da régua, começando um compasso antes para você entrar no tempo. Arraste a faixa vermelha para ajustar o trecho.',

@@ -19,6 +19,9 @@ import { applyStretched, needsStretch, retimeAudio, stretchBuffer, stretchedId }
 import { micSettingsPath } from '../platform';
 import { lowLatencyActive, setLowLatencyMuted } from './lowLatency';
 
+/** Cliques da contagem antes de gravar (um por tempo). */
+const COUNT_IN_CLICKS = 4;
+
 const LOOKAHEAD = 0.2; // s de antecedência com que as notas são agendadas (folga para a interface ocupada)
 const TICK_MS = 25;
 
@@ -727,11 +730,11 @@ class Engine {
       }
     }
     if (s.countIn) {
-      // um compasso de metrônomo antes de a música (e a gravação) começar
+      // contagem: 4 cliques, um por tempo (o 1º acentuado), antes de a música e a gravação começarem
       const spb = 60 / this.bpm;
       const t0 = this.ctx.currentTime + 0.1;
-      for (const c of barClicks(meterOf(s.project), s.metro.sub)) this.click(t0 + c.at * spb, c.level);
-      this.play(0.1 + barBeats(s.project) * spb);
+      for (let i = 0; i < COUNT_IN_CLICKS; i++) this.click(t0 + i * spb, i === 0 ? 0 : 1);
+      this.play(0.1 + COUNT_IN_CLICKS * spb);
     } else this.play();
     this.recFrom = this.startTime;
     if (punch && this.punchDuck) {
