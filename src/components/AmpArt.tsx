@@ -109,6 +109,22 @@ export const AMP_ART: Record<string, Art> = {
       </>
     ),
   },
+  // Combo Americano: cabeçote compacto em tolex marrom, painel preto com friso prata e tela trançada clara
+  deluxe: {
+    w: 430, h: 150, panel: { x: 16, y: 20, w: 398, h: 66 },
+    draw: (p) => (
+      <>
+        {defs(p)}
+        {handle(215, 14, 96, '#2a1a10')}
+        <rect x="0" y="12" width="430" height="138" rx="10" fill="#5a3a24" />
+        <rect x="0" y="12" width="430" height="138" rx="10" fill={`url(#${p}tolex)`} opacity="0.3" />
+        <rect x="10" y="18" width="410" height="72" rx="4" fill="#121212" stroke="#c9ced3" strokeWidth="1.2" />
+        <rect x="10" y="96" width="410" height="46" rx="4" fill={`url(#${p}wheat)`} stroke="#3a2616" strokeWidth="1.4" />
+        <rect x="160" y="108" width="110" height="22" rx="11" fill="#5a3a24" stroke="#e8dcc0" strokeWidth="1.2" />
+        <text x="215" y="123" textAnchor="middle" fontFamily="Georgia, serif" fontStyle="italic" fontWeight="700" fontSize="12" fill="#f2e8d0">Alien Studio</text>
+      </>
+    ),
+  },
   // Jazz Limpo: caixa de madeira de cantos arredondados, alça de couro e painel creme embaixo
   jazz: {
     w: 400, h: 150, panel: { x: 16, y: 76, w: 368, h: 62 },
