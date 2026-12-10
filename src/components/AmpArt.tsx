@@ -200,6 +200,42 @@ export const AMP_ART: Record<string, Art> = {
       </>
     ),
   },
+  // Lead Moderno: tolex grafite, painel de metal escovado escuro com frisos e luzes azuis nas laterais
+  lead: {
+    w: 480, h: 155, panel: { x: 20, y: 22, w: 440, h: 66 },
+    draw: (p, lit) => (
+      <>
+        {defs(p)}
+        {handle(240, 14, 120, '#0a0a0b')}
+        <rect x="0" y="12" width="480" height="143" rx="6" fill={`url(#${p}tolex)`} />
+        <rect x="10" y="20" width="460" height="72" rx="3" fill="#1b1e23" stroke="#4b525c" strokeWidth="1.4" />
+        <g stroke="#ffffff" strokeOpacity="0.05">{Array.from({ length: 14 }, (_, i) => <line key={i} x1="10" x2="470" y1={23 + i * 5} y2={23 + i * 5} />)}</g>
+        <rect x="10" y="100" width="460" height="46" rx="3" fill={`url(#${p}perf)`} stroke="#0c0c0d" strokeWidth="1.4" />
+        {[18, 458].map((x) => <rect key={x} x={x} y="108" width="4" height="30" rx="2" fill={lit ? '#4aa8ff' : '#1a2a3a'} />)}
+        {lit && [20, 460].map((x) => <ellipse key={x} cx={x} cy="123" rx="10" ry="20" fill="#4aa8ff" opacity="0.15" />)}
+        <rect x="180" y="112" width="120" height="22" rx="3" fill="#0d0f12" stroke="#4aa8ff" strokeWidth="1" />
+        <text x="240" y="127" textAnchor="middle" fontFamily="Consolas, monospace" fontWeight="800" fontSize="10" letterSpacing="3" fill="#8cc8ff">ALIEN STUDIO</text>
+      </>
+    ),
+  },
+  // Britânico Vintage: tolex creme com friso marrom, painel de alumínio escovado e grade de tecido marrom
+  vintage: {
+    w: 480, h: 165, panel: { x: 20, y: 92, w: 440, h: 62 },
+    draw: (p) => (
+      <>
+        {defs(p)}
+        {handle(240, 14, 120, '#3a2a1a')}
+        <rect x="0" y="12" width="480" height="153" rx="6" fill={`url(#${p}cream)`} stroke="#8a7550" strokeWidth="1.5" />
+        <rect x="5" y="17" width="470" height="143" rx="4" fill="none" stroke="#6b4a2a" strokeWidth="2" />
+        <rect x="14" y="24" width="452" height="60" rx="2" fill={`url(#${p}cloth)`} stroke="#2a2016" strokeWidth="1.5" />
+        <rect x="186" y="42" width="108" height="22" rx="11" fill="#efe6d0" stroke="#6b4a2a" strokeWidth="1.2" />
+        <text x="240" y="57" textAnchor="middle" fontFamily="Georgia, serif" fontWeight="700" fontSize="11" letterSpacing="1" fill="#4a3220">Alien Studio</text>
+        <rect x="14" y="88" width="452" height="70" rx="3" fill={`url(#${p}alu)`} stroke="#5d5d5d" strokeWidth="1.2" />
+        <g stroke="#ffffff" strokeOpacity="0.25">{Array.from({ length: 13 }, (_, i) => <line key={i} x1="14" x2="466" y1={91 + i * 5} y2={91 + i * 5} />)}</g>
+        {[[22, 96], [458, 96], [22, 150], [458, 150]].map(([x, y]) => <circle key={`${x}${y}`} cx={x} cy={y} r="2.2" fill="url(#chrome)" stroke="#333" strokeWidth="0.5" />)}
+      </>
+    ),
+  },
   // Baixo Valvulado: frente de alumínio com orelhas de rack e alças laterais, faixa azul e grade de ventilação
   bass: {
     w: 480, h: 160, panel: { x: 46, y: 72, w: 388, h: 64 },

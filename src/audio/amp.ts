@@ -312,6 +312,14 @@ export const RIG_PRESETS: { name: string; make: () => AmpRig }[] = tlAll([
   }) },
   // stoner/doom: britânico encorpado no talo, graves gordos e caixa fechada
   { name: 'Stoner / Doom', make: () => preset('thick', { gain: 0.75, bass: 0.65, mid: 0.6, treble: 0.45 }, '4x12', { gate: [0.4, 0.3] }) },
+  // solo anos 80: lead moderno com delay e reverb
+  { name: 'Solo Anos 80', make: () => preset('lead', { gain: 0.65, bass: 0.5, mid: 0.55, treble: 0.6, presence: 0.6 }, '4x12', {
+    gate: [0.4, 0.25],
+    delay: [0.4, 0.25, 0.2, 0, 0, 0, 0, 0],
+    reverb: [0.35, 0.5, 0.25, 0],
+  }) },
+  // rock anos 70: britânico vintage com o master alto (sujeira da potência)
+  { name: 'Rock Anos 70', make: () => preset('vintage', { gain: 0.6, bass: 0.5, mid: 0.65, treble: 0.6, master: 0.75 }, '4x12') },
   { name: 'Fuzz Anos 60', make: () => preset('clean', { gain: 0.3 }, '2x12', { fuzzbox: { model: 'fuzz', p: [0.7, 0.45, 0.5] } }) },
   // Psicodélico anos 70: fuzz de germânio, phaser lento, delay de fita na colcheia pontuada e mola
   { name: 'Psicodélico 70', make: () => preset('crunch', { gain: 0.45, bass: 0.5, mid: 0.6, treble: 0.55 }, '2x12', {

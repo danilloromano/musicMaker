@@ -24,6 +24,10 @@ export const STACKS = {
   bassman: { R1: 56e3, R2: 1e6, R3: 25e3, R4: 250e3, C1: 250e-12, C2: 20e-9, C3: 20e-9 },
   // Marshall JCM800 2203
   jcm800: { R1: 33e3, R2: 1e6, R3: 25e3, R4: 220e3, C1: 470e-12, C2: 22e-9, C3: 22e-9 },
+  // lead moderno de alto ganho (estilo SLO-100): slope maior que o do JCM800
+  slo: { R1: 47e3, R2: 1e6, R3: 25e3, R4: 250e3, C1: 470e-12, C2: 22e-9, C3: 22e-9 },
+  // britânico dos anos 60 sem master (estilo 1959 Super Lead "plexi")
+  plexi: { R1: 33e3, R2: 1e6, R3: 25e3, R4: 220e3, C1: 500e-12, C2: 22e-9, C3: 22e-9 },
   // overdrive "boutique" californiano (estilo ODS): valores aproximados das réplicas, médios mais presentes
   ods: { R1: 100e3, R2: 250e3, R3: 25e3, R4: 250e3, C1: 500e-12, C2: 22e-9, C3: 22e-9 },
   // britânico de graves gordos (estilo dos cabeçotes ingleses dos anos 70): capacitor de graves maior
@@ -188,6 +192,16 @@ export const AMPS: AmpModel[] = [
     id: 'thick', name: 'Britânico Encorpado', desc: 'Médios-graves gordos, distorção grossa e áspera',
     ref: 'Cabeçote britânico estilo anos 70: EQ depois dos estágios de ganho, graves cheios entre estágios e potência bem empurrada',
     stack: STACKS.thick, stackPos: 'late', inHp: 60, v1: 1.5, stages: [10, 6], stageHp: 60, stageLp: 6000, bright: 2, power: 1.5, comp: 0.12, out: 0.41,
+  },
+  {
+    id: 'lead', name: 'Lead Moderno', desc: 'Alto ganho liso e cortante, sustain infinito',
+    ref: 'Lead de alto ganho estilo SLO-100: quatro triodos em cascata, EQ depois do ganho, graves apertados entre estágios',
+    stack: STACKS.slo, stackPos: 'late', inHp: 100, v1: 1.5, stages: [14, 10, 5], stageHp: 150, stageLp: 7500, bright: 3, power: 1.1, comp: 0.1, out: 0.437,
+  },
+  {
+    id: 'vintage', name: 'Britânico Vintage', desc: 'Rugido dos anos 60/70, sujeira das válvulas de potência',
+    ref: 'Britânico sem master estilo 1959 Super Lead (canais em ponte): pouco ganho no pré, capacitor bright forte, potência saturando',
+    stack: STACKS.plexi, stackPos: 'late', inHp: 50, v1: 1.5, stages: [5], stageHp: 60, stageLp: 10000, bright: 7, power: 1.9, comp: 0.3, out: 0.513,
   },
   {
     id: 'bass', name: 'Baixo Valvulado', desc: 'Grave cheio, quebra suave no talo',
