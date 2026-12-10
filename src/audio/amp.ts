@@ -301,6 +301,8 @@ export const RIG_PRESETS: { name: string; make: () => AmpRig }[] = tlAll([
   { name: 'Funk', make: () => preset('clean', { gain: 0.15, bass: 0.4, mid: 0.45, treble: 0.7, presence: 0.65 }, '1x12', { comp: [0.75, 0.5] }) },
   { name: 'Reggae Skank', make: () => preset('clean', { gain: 0.15, bass: 0.3, mid: 0.6, treble: 0.65 }, '1x12', { delay: [0.4, 0.25, 0.2, 0, 0, 0, 0, 0], reverb: [0.35, 0.5, 0.25, 0] }) },
   { name: 'Surf', make: () => preset('clean', { gain: 0.3, bass: 0.45, treble: 0.7 }, '2x12', { reverb: [0.65, 0.6, 0.6, 0], tremolo: [0.45, 0.3] }) },
+  // rockabilly: tweed quebrando de leve e eco curto de uma repetição (slapback)
+  { name: 'Rockabilly', make: () => preset('tweed', { gain: 0.35, bass: 0.45, mid: 0.55, treble: 0.6 }, '2x12', { delay: [0.05, 0.1, 0.3, 0, 0, 0, 0, 0], reverb: [0.25, 0.4, 0.2, 0] }) },
   { name: 'Blues', make: () => preset('crunch', { gain: 0.35, mid: 0.6 }, '2x12', { overdrive: { model: 'odGreen', p: [0.3, 0.45, 0.6] }, reverb: [0.3, 0.45, 0.2, 0] }) },
   // blues texano: combo americano no limite da quebra, overdrive verde de leve e mola
   { name: 'Blues Texano', make: () => preset('deluxe', { gain: 0.5, bass: 0.45, mid: 0.6, treble: 0.55, master: 0.65 }, '1x12', { overdrive: { model: 'odGreen', p: [0.25, 0.5, 0.7] }, reverb: [0.35, 0.5, 0.25, 0] }) },

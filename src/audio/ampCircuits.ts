@@ -181,6 +181,11 @@ export const AMPS: AmpModel[] = [
     stack: STACKS.blackface, stackPos: 'early', inHp: 40, v1: 0.8, stages: [6], stageHp: 20, stageLp: 10000, bright: 0, power: 1.6, comp: 0.5, out: 1.3,
   },
   {
+    id: 'tweed', name: 'Tweed Anos 50', desc: 'Distorção gorda e crua, graves soltos, rosna no volume',
+    ref: 'Tweed 5F6-A Bassman tocado com guitarra (canais em ponte): EQ depois do seguidor de catodo, pré e potência saturando juntos',
+    stack: STACKS.bassman, stackPos: 'late', inHp: 30, v1: 1.5, stages: [5], stageHp: 40, stageLp: 9000, bright: 4, power: 1.9, comp: 0.3, out: 0.372,
+  },
+  {
     id: 'jazz', name: 'Jazz Limpo', desc: 'Redondo e quente, agudos domados',
     ref: 'Tone stack Fender AB763 "blackface", com corte de agudos na saída',
     stack: STACKS.blackface, stackPos: 'early', inHp: 40, v1: 0.5, stages: [2], stageHp: 20, stageLp: 9000, bright: 0, power: 0.6, postLp: 4500, comp: 0.8, out: 5.64,

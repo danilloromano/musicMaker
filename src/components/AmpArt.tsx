@@ -125,6 +125,24 @@ export const AMP_ART: Record<string, Art> = {
       </>
     ),
   },
+  // Tweed Anos 50: tecido de linho envernizado em diagonal, painel cromado em cima e tela marrom-escura
+  tweed: {
+    w: 450, h: 155, panel: { x: 16, y: 20, w: 418, h: 64 },
+    draw: (p) => (
+      <>
+        {defs(p)}
+        <pattern id={`${p}tw`} width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(35)">
+          <rect width="6" height="6" fill="#c9a66b" /><rect width="3" height="6" fill="#b48d52" /><path d="M0 0 H6" stroke="#8d6a38" strokeWidth="0.6" />
+        </pattern>
+        {handle(225, 14, 100, '#3a2412')}
+        <rect x="0" y="12" width="450" height="143" rx="12" fill={`url(#${p}tw)`} stroke="#6b4a24" strokeWidth="2" />
+        <rect x="0" y="12" width="450" height="143" rx="12" fill="#5a3a14" opacity="0.18" />
+        <rect x="10" y="18" width="430" height="70" rx="4" fill="url(#chrome)" stroke="#555" strokeWidth="1.2" />
+        <rect x="10" y="94" width="430" height="52" rx="6" fill={`url(#${p}cloth)`} stroke="#3a2412" strokeWidth="1.5" />
+        <text x="225" y="126" textAnchor="middle" fontFamily="Brush Script MT, Georgia, serif" fontStyle="italic" fontWeight="700" fontSize="18" fill="#e8d6a8">Alien Studio</text>
+      </>
+    ),
+  },
   // Jazz Limpo: caixa de madeira de cantos arredondados, alça de couro e painel creme embaixo
   jazz: {
     w: 400, h: 150, panel: { x: 16, y: 76, w: 368, h: 62 },
