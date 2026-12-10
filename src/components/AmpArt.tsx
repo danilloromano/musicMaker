@@ -363,6 +363,24 @@ export const AMP_ART: Record<string, Art> = {
       </>
     ),
   },
+  // Baixo Transistorizado: cabeçote baixo de rack em metal preto, frente de alumínio escovado com faixa laranja-âmbar
+  // de LEDs e aberturas de ventilação laterais
+  gk: {
+    w: 480, h: 130, panel: { x: 46, y: 34, w: 388, h: 64 },
+    draw: (p, lit) => (
+      <>
+        {defs(p)}
+        <rect x="0" y="6" width="480" height="118" rx="4" fill="#0e0f11" stroke="#2a2c30" strokeWidth="2" />
+        {[6, 450].map((x) => <rect key={x} x={x} y="14" width="24" height="102" rx="3" fill="#18191c" />)}
+        {[6, 450].map((x) => Array.from({ length: 9 }, (_, i) => <rect key={`${x}${i}`} x={x + 5} y={20 + i * 10.5} width="14" height="4" rx="2" fill="#050506" />))}
+        <rect x="36" y="12" width="408" height="106" rx="3" fill={`url(#${p}alu)`} stroke="#6f757d" />
+        <rect x="36" y="16" width="408" height="10" fill="#1a1b1e" />
+        {Array.from({ length: 10 }, (_, i) => <circle key={i} cx={60 + i * 10} cy="21" r="2.4" fill={lit ? (i < 7 ? '#ffb02e' : '#ff5a1f') : '#3a2a14'} />)}
+        <rect x="36" y="104" width="408" height="10" fill="#1a1b1e" />
+        <text x="240" y="112" textAnchor="middle" fontFamily="Consolas, monospace" fontWeight="800" fontSize="8" letterSpacing="4" fill="#ffb02e">ALIEN STUDIO · BASS</text>
+      </>
+    ),
+  },
   // Sem amp: caixinha de linha direta
   none: {
     w: 300, h: 110, panel: { x: 16, y: 26, w: 268, h: 64 },

@@ -356,6 +356,8 @@ export const RIG_PRESETS: { name: string; make: () => AmpRig }[] = tlAll([
   }) },
   // baixo de rock clássico: cabeçote de palco empurrado, caixa 8x10 e compressor segurando
   { name: 'Baixo Rock Clássico', make: () => preset('svt', { gain: 0.5, bass: 0.6, mid: 0.4, treble: 0.5, master: 0.6 }, '8x10b', { comp: [0.5, 0.5] }) },
+  // slap: transistorizado com agudos abertos, compressor firme e caixa 4x10
+  { name: 'Baixo Slap', make: () => preset('gk', { gain: 0.3, bass: 0.6, mid: 0.35, treble: 0.7, presence: 0.6 }, '4x10b', { comp: [0.65, 0.5] }) },
   { name: 'Baixo Funk', make: () => preset('bass', { gain: 0.2, bass: 0.5, treble: 0.6 }, '4x10b', {
     comp: [0.6, 0.5],
     envfilter: [0.55, 0.3, 0.65, 0.85, 0, 0],

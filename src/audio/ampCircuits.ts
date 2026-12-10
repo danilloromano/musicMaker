@@ -36,6 +36,9 @@ export const STACKS = {
   // baixo valvulado de palco (estilo SVT): capacitores de graves e médios maiores, grave fundo e médios cavados em 500 Hz.
   // O circuito real tem outro EQ (graves/médios com frequência/agudos); aqui um TMB que chega perto da curva
   svt: { R1: 47e3, R2: 1e6, R3: 25e3, R4: 250e3, C1: 250e-12, C2: 47e-9, C3: 47e-9 },
+  // baixo transistorizado (estilo Gallien-Krueger RB): curva em "sorriso", médios bem cavados em 500 Hz e agudos
+  // abertos. O circuito real é ativo e tem "contour" e EQ de 4 bandas; aqui um TMB que chega perto da curva
+  gk: { R1: 100e3, R2: 1e6, R3: 10e3, R4: 250e3, C1: 250e-12, C2: 47e-9, C3: 47e-9 },
   // britânico dos anos 60 sem master (estilo 1959 Super Lead "plexi")
   plexi: { R1: 33e3, R2: 1e6, R3: 25e3, R4: 220e3, C1: 500e-12, C2: 22e-9, C3: 22e-9 },
   // overdrive "boutique" californiano (estilo ODS): valores aproximados das réplicas, médios mais presentes
@@ -247,6 +250,11 @@ export const AMPS: AmpModel[] = [
     id: 'svt', name: 'Baixo de Palco', desc: 'Grave enorme e rosnado, médios cavados, quebra com peso',
     ref: 'Cabeçote de baixo valvulado de 300 W estilo SVT: graves fundos, médios cavados, pré com dois estágios e potência (6550) com muita folga',
     stack: STACKS.svt, stackPos: 'late', inHp: 15, v1: 1.2, stages: [4], stageHp: 15, stageLp: 8000, bright: 2, power: 1.3, postLp: 7000, comp: 0.5, out: 0.79,
+  },
+  {
+    id: 'gk', name: 'Baixo Transistorizado', desc: 'Ataque estalado e agudos brilhantes, grave firme, muita folga',
+    ref: 'Cabeçote de baixo transistorizado estilo Gallien-Krueger RB: curva em sorriso, muita folga, pouca saturação; as curvas de válvula aqui trabalham quase sempre na região linear',
+    stack: STACKS.gk, stackPos: 'late', inHp: 20, v1: 0.6, stages: [2], stageHp: 20, stageLp: 14000, bright: 4, power: 0.7, comp: 0.8, out: 2.99,
   },
 ];
 

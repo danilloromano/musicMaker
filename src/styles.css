@@ -552,6 +552,7 @@ body.resizing-v, body.resizing-v * { cursor: ns-resize !important; user-select: 
 .amphead.m-metal { --panel-ink: #f0f0f0; --k-cap: #111; --k-skirt: #050505; --k-pointer: #f0f0f0; --k-track: rgba(255,255,255,.14); --k-fill: rgba(208,34,26,.85); }
 .amphead.m-bass { --panel-ink: #e3e9f0; --k-cap: #d9dde2; --k-skirt: #14181d; --k-pointer: #14181d; --k-track: rgba(255,255,255,.15); --k-fill: #5fa0ff; }
 .amphead.m-svt { --panel-ink: #1c1d20; --k-cap: #111; --k-skirt: #050505; --k-pointer: #f0f0f0; --k-track: rgba(0,0,0,.2); --k-fill: rgba(28,29,32,.85); }
+.amphead.m-gk { --panel-ink: #14161a; --k-cap: #1a1b1e; --k-skirt: #050506; --k-pointer: #ffb02e; --k-track: rgba(0,0,0,.2); --k-fill: rgba(255,176,46,.9); }
 .amphead.m-none { --panel-ink: #9a9a92; }
 
 /* seletor ‹ nome › */
