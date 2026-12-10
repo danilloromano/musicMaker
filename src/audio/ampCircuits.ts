@@ -24,6 +24,27 @@ export const STACKS = {
   bassman: { R1: 56e3, R2: 1e6, R3: 25e3, R4: 250e3, C1: 250e-12, C2: 20e-9, C3: 20e-9 },
   // Marshall JCM800 2203
   jcm800: { R1: 33e3, R2: 1e6, R3: 25e3, R4: 220e3, C1: 470e-12, C2: 22e-9, C3: 22e-9 },
+  // lead moderno de alto ganho (estilo SLO-100): slope maior que o do JCM800
+  slo: { R1: 47e3, R2: 1e6, R3: 25e3, R4: 250e3, C1: 470e-12, C2: 22e-9, C3: 22e-9 },
+  // retificador americano de alto ganho (estilo Dual Rectifier): agudos com capacitor maior, valores aproximados
+  rect: { R1: 47e3, R2: 1e6, R3: 25e3, R4: 250e3, C1: 680e-12, C2: 22e-9, C3: 22e-9 },
+  // classe A britânico (estilo AC30 Top Boost): o circuito real só tem graves e agudos; aqui um TMB com médios
+  // bem cavados e agudos abertos, que dá o "brilho de sino"
+  topboost: { R1: 100e3, R2: 1e6, R3: 10e3, R4: 1e6, C1: 100e-12, C2: 47e-9, C3: 22e-9 },
+  // metal americano (estilo 5150): capacitor de agudos pequeno, valores aproximados
+  metal: { R1: 47e3, R2: 1e6, R3: 25e3, R4: 250e3, C1: 250e-12, C2: 22e-9, C3: 22e-9 },
+  // baixo valvulado de palco (estilo SVT): capacitores de graves e médios maiores, grave fundo e médios cavados em 500 Hz.
+  // O circuito real tem outro EQ (graves/médios com frequência/agudos); aqui um TMB que chega perto da curva
+  svt: { R1: 47e3, R2: 1e6, R3: 25e3, R4: 250e3, C1: 250e-12, C2: 47e-9, C3: 47e-9 },
+  // baixo transistorizado (estilo Gallien-Krueger RB): curva em "sorriso", médios bem cavados em 500 Hz e agudos
+  // abertos. O circuito real é ativo e tem "contour" e EQ de 4 bandas; aqui um TMB que chega perto da curva
+  gk: { R1: 100e3, R2: 1e6, R3: 10e3, R4: 250e3, C1: 250e-12, C2: 47e-9, C3: 47e-9 },
+  // britânico dos anos 60 sem master (estilo 1959 Super Lead "plexi")
+  plexi: { R1: 33e3, R2: 1e6, R3: 25e3, R4: 220e3, C1: 500e-12, C2: 22e-9, C3: 22e-9 },
+  // overdrive "boutique" californiano (estilo ODS): valores aproximados das réplicas, médios mais presentes
+  ods: { R1: 100e3, R2: 250e3, R3: 25e3, R4: 250e3, C1: 500e-12, C2: 22e-9, C3: 22e-9 },
+  // britânico de graves gordos (estilo dos cabeçotes ingleses dos anos 70): capacitor de graves maior
+  thick: { R1: 47e3, R2: 1e6, R3: 25e3, R4: 250e3, C1: 470e-12, C2: 47e-9, C3: 22e-9 },
 } satisfies Record<string, ToneStackParts>;
 
 /** Potenciômetro logarítmico (curva de áudio), como os de graves e médios dos amps. */
@@ -161,6 +182,16 @@ export const AMPS: AmpModel[] = [
     stack: STACKS.blackface, stackPos: 'early', inHp: 40, v1: 0.5, stages: [3], stageHp: 20, stageLp: 12000, bright: 6, power: 0.8, comp: 0.8, out: 2.82,
   },
   {
+    id: 'deluxe', name: 'Combo Americano', desc: 'Limpo gordo que quebra cedo, ótimo para blues',
+    ref: 'Combo americano pequeno estilo Deluxe Reverb AB763: tone stack "blackface" logo após o 1º triodo, mais ganho no pré e potência (6V6) saturando cedo',
+    stack: STACKS.blackface, stackPos: 'early', inHp: 40, v1: 0.8, stages: [6], stageHp: 20, stageLp: 10000, bright: 0, power: 1.6, comp: 0.5, out: 1.3,
+  },
+  {
+    id: 'tweed', name: 'Tweed Anos 50', desc: 'Distorção gorda e crua, graves soltos, rosna no volume',
+    ref: 'Tweed 5F6-A Bassman tocado com guitarra (canais em ponte): EQ depois do seguidor de catodo, pré e potência saturando juntos',
+    stack: STACKS.bassman, stackPos: 'late', inHp: 30, v1: 1.5, stages: [5], stageHp: 40, stageLp: 9000, bright: 4, power: 1.9, comp: 0.3, out: 0.372,
+  },
+  {
     id: 'jazz', name: 'Jazz Limpo', desc: 'Redondo e quente, agudos domados',
     ref: 'Tone stack Fender AB763 "blackface", com corte de agudos na saída',
     stack: STACKS.blackface, stackPos: 'early', inHp: 40, v1: 0.5, stages: [2], stageHp: 20, stageLp: 9000, bright: 0, power: 0.6, postLp: 4500, comp: 0.8, out: 5.64,
@@ -176,9 +207,54 @@ export const AMPS: AmpModel[] = [
     stack: STACKS.jcm800, stackPos: 'late', inHp: 120, v1: 1.5, stages: [12, 8, 4], stageHp: 180, stageLp: 7000, bright: 3, power: 1.2, comp: 0.1, out: 0.433,
   },
   {
+    id: 'boutique', name: 'Overdrive Boutique', desc: 'Lead suave e vocal, médios cantando, sustain longo',
+    ref: 'Overdrive boutique estilo ODS: EQ logo após o 1º triodo e cascata de ganho macia depois, agudos domados',
+    stack: STACKS.ods, stackPos: 'early', inHp: 50, v1: 1.2, stages: [7, 4], stageHp: 90, stageLp: 6500, bright: 3, power: 1, postLp: 7000, comp: 0.3, out: 1,
+  },
+  {
+    id: 'thick', name: 'Britânico Encorpado', desc: 'Médios-graves gordos, distorção grossa e áspera',
+    ref: 'Cabeçote britânico estilo anos 70: EQ depois dos estágios de ganho, graves cheios entre estágios e potência bem empurrada',
+    stack: STACKS.thick, stackPos: 'late', inHp: 60, v1: 1.5, stages: [10, 6], stageHp: 60, stageLp: 6000, bright: 2, power: 1.5, comp: 0.12, out: 0.41,
+  },
+  {
+    id: 'lead', name: 'Lead Moderno', desc: 'Alto ganho liso e cortante, sustain infinito',
+    ref: 'Lead de alto ganho estilo SLO-100: quatro triodos em cascata, EQ depois do ganho, graves apertados entre estágios',
+    stack: STACKS.slo, stackPos: 'late', inHp: 100, v1: 1.5, stages: [14, 10, 5], stageHp: 150, stageLp: 7500, bright: 3, power: 1.1, comp: 0.1, out: 0.437,
+  },
+  {
+    id: 'vintage', name: 'Britânico Vintage', desc: 'Rugido dos anos 60/70, sujeira das válvulas de potência',
+    ref: 'Britânico sem master estilo 1959 Super Lead (canais em ponte): pouco ganho no pré, capacitor bright forte, potência saturando',
+    stack: STACKS.plexi, stackPos: 'late', inHp: 50, v1: 1.5, stages: [5], stageHp: 60, stageLp: 10000, bright: 7, power: 1.9, comp: 0.3, out: 0.513,
+  },
+  {
+    id: 'rectifier', name: 'Retificador Americano', desc: 'Alto ganho moderno, grave enorme e solto, médios cavados',
+    ref: 'Alto ganho americano estilo Dual Rectifier: três triodos em cascata, EQ depois do ganho, graves mais soltos entre estágios e potência empurrada',
+    stack: STACKS.rect, stackPos: 'late', inHp: 70, v1: 1.5, stages: [14, 10, 6], stageHp: 70, stageLp: 6500, bright: 2, power: 1.6, comp: 0.1, out: 0.372,
+  },
+  {
+    id: 'classA', name: 'Classe A Britânico', desc: 'Brilho de sino, quebra cedo e responde à palhetada',
+    ref: 'Classe A britânico estilo AC30 Top Boost: pouco ganho no pré, agudos abertos, válvulas de potência saturando cedo (sem realimentação)',
+    stack: STACKS.topboost, stackPos: 'late', inHp: 40, v1: 1.5, stages: [4], stageHp: 40, stageLp: 12000, bright: 4, power: 1.8, postLp: 10000, comp: 0.4, out: 0.589,
+  },
+  {
+    id: 'metal', name: 'Metal Americano', desc: 'Ganho extremo, grave apertado e médios agressivos',
+    ref: 'Metal americano estilo 5150 (canal lead): quatro triodos em cascata com graves bem cortados entre estágios, EQ depois do ganho',
+    stack: STACKS.metal, stackPos: 'late', inHp: 150, v1: 2, stages: [16, 12, 8], stageHp: 200, stageLp: 7000, bright: 3, power: 1.3, comp: 0.1, out: 0.363,
+  },
+  {
     id: 'bass', name: 'Baixo Valvulado', desc: 'Grave cheio, quebra suave no talo',
     ref: 'Tone stack Fender 5F6-A Bassman; EQ depois do seguidor de catodo',
     stack: STACKS.bassman, stackPos: 'late', inHp: 20, v1: 1, stages: [2.5], stageHp: 15, stageLp: 10000, bright: 0, power: 1, comp: 0.6, out: 0.815,
+  },
+  {
+    id: 'svt', name: 'Baixo de Palco', desc: 'Grave enorme e rosnado, médios cavados, quebra com peso',
+    ref: 'Cabeçote de baixo valvulado de 300 W estilo SVT: graves fundos, médios cavados, pré com dois estágios e potência (6550) com muita folga',
+    stack: STACKS.svt, stackPos: 'late', inHp: 15, v1: 1.2, stages: [4], stageHp: 15, stageLp: 8000, bright: 2, power: 1.3, postLp: 7000, comp: 0.5, out: 0.79,
+  },
+  {
+    id: 'gk', name: 'Baixo Transistorizado', desc: 'Ataque estalado e agudos brilhantes, grave firme, muita folga',
+    ref: 'Cabeçote de baixo transistorizado estilo Gallien-Krueger RB: curva em sorriso, muita folga, pouca saturação; as curvas de válvula aqui trabalham quase sempre na região linear',
+    stack: STACKS.gk, stackPos: 'late', inHp: 20, v1: 0.6, stages: [2], stageHp: 20, stageLp: 14000, bright: 4, power: 0.7, comp: 0.8, out: 2.99,
   },
 ];
 

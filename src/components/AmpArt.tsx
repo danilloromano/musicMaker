@@ -31,6 +31,15 @@ const defs = (p: string) => (
     <pattern id={`${p}tolexRed`} width="4" height="4" patternUnits="userSpaceOnUse">
       <rect width="4" height="4" fill="#4a1418" /><circle cx="1" cy="1" r="0.7" fill="#5c1c21" /><circle cx="3" cy="3" r="0.6" fill="#350c10" />
     </pattern>
+    <pattern id={`${p}tolexGreen`} width="4" height="4" patternUnits="userSpaceOnUse">
+      <rect width="4" height="4" fill="#1f3a2a" /><circle cx="1" cy="1" r="0.7" fill="#2a4a37" /><circle cx="3" cy="3" r="0.6" fill="#15281d" />
+    </pattern>
+    <linearGradient id={`${p}gold`} x1="0" x2="1">
+      <stop offset="0" stopColor="#8a6a2a" /><stop offset="0.5" stopColor="#e3c47a" /><stop offset="1" stopColor="#8a6a2a" />
+    </linearGradient>
+    <linearGradient id={`${p}smoke`} x1="0" x2="0" y1="0" y2="1">
+      <stop offset="0" stopColor="#2a2a2e" /><stop offset="0.5" stopColor="#141417" /><stop offset="1" stopColor="#0a0a0c" />
+    </linearGradient>
     <pattern id={`${p}sparkle`} width="6" height="6" patternUnits="userSpaceOnUse">
       <rect width="6" height="6" fill="#9ea3a8" /><path d="M0 0 L6 6 M6 0 L0 6" stroke="#c9ced3" strokeWidth="0.6" /><circle cx="3" cy="3" r="0.6" fill="#f4f6f8" />
     </pattern>
@@ -100,6 +109,40 @@ export const AMP_ART: Record<string, Art> = {
       </>
     ),
   },
+  // Combo Americano: cabeçote compacto em tolex marrom, painel preto com friso prata e tela trançada clara
+  deluxe: {
+    w: 430, h: 150, panel: { x: 16, y: 20, w: 398, h: 66 },
+    draw: (p) => (
+      <>
+        {defs(p)}
+        {handle(215, 14, 96, '#2a1a10')}
+        <rect x="0" y="12" width="430" height="138" rx="10" fill="#5a3a24" />
+        <rect x="0" y="12" width="430" height="138" rx="10" fill={`url(#${p}tolex)`} opacity="0.3" />
+        <rect x="10" y="18" width="410" height="72" rx="4" fill="#121212" stroke="#c9ced3" strokeWidth="1.2" />
+        <rect x="10" y="96" width="410" height="46" rx="4" fill={`url(#${p}wheat)`} stroke="#3a2616" strokeWidth="1.4" />
+        <rect x="160" y="108" width="110" height="22" rx="11" fill="#5a3a24" stroke="#e8dcc0" strokeWidth="1.2" />
+        <text x="215" y="123" textAnchor="middle" fontFamily="Georgia, serif" fontStyle="italic" fontWeight="700" fontSize="12" fill="#f2e8d0">Alien Studio</text>
+      </>
+    ),
+  },
+  // Tweed Anos 50: tecido de linho envernizado em diagonal, painel cromado em cima e tela marrom-escura
+  tweed: {
+    w: 450, h: 155, panel: { x: 16, y: 20, w: 418, h: 64 },
+    draw: (p) => (
+      <>
+        {defs(p)}
+        <pattern id={`${p}tw`} width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(35)">
+          <rect width="6" height="6" fill="#c9a66b" /><rect width="3" height="6" fill="#b48d52" /><path d="M0 0 H6" stroke="#8d6a38" strokeWidth="0.6" />
+        </pattern>
+        {handle(225, 14, 100, '#3a2412')}
+        <rect x="0" y="12" width="450" height="143" rx="12" fill={`url(#${p}tw)`} stroke="#6b4a24" strokeWidth="2" />
+        <rect x="0" y="12" width="450" height="143" rx="12" fill="#5a3a14" opacity="0.18" />
+        <rect x="10" y="18" width="430" height="70" rx="4" fill="url(#chrome)" stroke="#555" strokeWidth="1.2" />
+        <rect x="10" y="94" width="430" height="52" rx="6" fill={`url(#${p}cloth)`} stroke="#3a2412" strokeWidth="1.5" />
+        <text x="225" y="126" textAnchor="middle" fontFamily="Brush Script MT, Georgia, serif" fontStyle="italic" fontWeight="700" fontSize="18" fill="#e8d6a8">Alien Studio</text>
+      </>
+    ),
+  },
   // Jazz Limpo: caixa de madeira de cantos arredondados, alça de couro e painel creme embaixo
   jazz: {
     w: 400, h: 150, panel: { x: 16, y: 76, w: 368, h: 62 },
@@ -156,6 +199,129 @@ export const AMP_ART: Record<string, Art> = {
       </>
     ),
   },
+  // Overdrive Boutique: tolex preto com friso dourado fino, painel de vidro fumê e plaqueta oval dourada
+  boutique: {
+    w: 470, h: 150, panel: { x: 18, y: 20, w: 434, h: 66 },
+    draw: (p, lit) => (
+      <>
+        {defs(p)}
+        {handle(235, 14, 100, '#0c0c0c')}
+        <rect x="0" y="12" width="470" height="138" rx="10" fill={`url(#${p}tolex)`} />
+        <rect x="5" y="17" width="460" height="128" rx="7" fill="none" stroke={`url(#${p}gold)`} strokeWidth="1.2" />
+        <rect x="12" y="20" width="446" height="70" rx="4" fill={`url(#${p}smoke)`} stroke="#3a3a40" strokeWidth="1.2" />
+        <path d="M14 22 H456" stroke="#ffffff" strokeOpacity="0.08" strokeWidth="2" />
+        <rect x="12" y="98" width="446" height="40" rx="4" fill={`url(#${p}cloth)`} stroke="#0d0d0d" strokeWidth="1.2" />
+        <ellipse cx="235" cy="118" rx="62" ry="13" fill="#111" stroke={`url(#${p}gold)`} strokeWidth="1.6" />
+        {lit && <ellipse cx="235" cy="118" rx="58" ry="10" fill="#e3c47a" opacity="0.08" />}
+        <text x="235" y="122" textAnchor="middle" fontFamily="Georgia, serif" fontStyle="italic" fontWeight="700" fontSize="12" fill="#e3c47a">Alien Studio</text>
+      </>
+    ),
+  },
+  // Britânico Encorpado: tolex verde-floresta, grade de tecido no alto e painel creme com parafusos de latão
+  thick: {
+    w: 480, h: 165, panel: { x: 20, y: 92, w: 440, h: 62 },
+    draw: (p) => (
+      <>
+        {defs(p)}
+        {handle(240, 14, 130, '#0f1a13')}
+        <rect x="0" y="12" width="480" height="153" rx="4" fill={`url(#${p}tolexGreen)`} />
+        <rect x="12" y="22" width="456" height="62" rx="2" fill={`url(#${p}wheat)`} stroke="#0f1a13" strokeWidth="2" />
+        <g stroke="#7d7258" strokeOpacity="0.5">{Array.from({ length: 11 }, (_, i) => <line key={i} x1="12" x2="468" y1={27 + i * 5.5} y2={27 + i * 5.5} />)}</g>
+        <rect x="178" y="40" width="124" height="26" rx="3" fill="#13261b" stroke="#c9a85a" strokeWidth="1.4" />
+        <text x="240" y="58" textAnchor="middle" fontFamily="Trebuchet MS, sans-serif" fontWeight="800" fontSize="12" letterSpacing="2" fill="#e8dcbc">ALIEN STUDIO</text>
+        <rect x="12" y="88" width="456" height="70" rx="3" fill={`url(#${p}cream)`} stroke="#5d5338" strokeWidth="1.4" />
+        {[[22, 96], [458, 96], [22, 150], [458, 150]].map(([x, y]) => <circle key={`${x}${y}`} cx={x} cy={y} r="2.4" fill={`url(#${p}gold)`} stroke="#4a3d1e" strokeWidth="0.5" />)}
+      </>
+    ),
+  },
+  // Lead Moderno: tolex grafite, painel de metal escovado escuro com frisos e luzes azuis nas laterais
+  lead: {
+    w: 480, h: 155, panel: { x: 20, y: 22, w: 440, h: 66 },
+    draw: (p, lit) => (
+      <>
+        {defs(p)}
+        {handle(240, 14, 120, '#0a0a0b')}
+        <rect x="0" y="12" width="480" height="143" rx="6" fill={`url(#${p}tolex)`} />
+        <rect x="10" y="20" width="460" height="72" rx="3" fill="#1b1e23" stroke="#4b525c" strokeWidth="1.4" />
+        <g stroke="#ffffff" strokeOpacity="0.05">{Array.from({ length: 14 }, (_, i) => <line key={i} x1="10" x2="470" y1={23 + i * 5} y2={23 + i * 5} />)}</g>
+        <rect x="10" y="100" width="460" height="46" rx="3" fill={`url(#${p}perf)`} stroke="#0c0c0d" strokeWidth="1.4" />
+        {[18, 458].map((x) => <rect key={x} x={x} y="108" width="4" height="30" rx="2" fill={lit ? '#4aa8ff' : '#1a2a3a'} />)}
+        {lit && [20, 460].map((x) => <ellipse key={x} cx={x} cy="123" rx="10" ry="20" fill="#4aa8ff" opacity="0.15" />)}
+        <rect x="180" y="112" width="120" height="22" rx="3" fill="#0d0f12" stroke="#4aa8ff" strokeWidth="1" />
+        <text x="240" y="127" textAnchor="middle" fontFamily="Consolas, monospace" fontWeight="800" fontSize="10" letterSpacing="3" fill="#8cc8ff">ALIEN STUDIO</text>
+      </>
+    ),
+  },
+  // Britânico Vintage: tolex creme com friso marrom, painel de alumínio escovado e grade de tecido marrom
+  vintage: {
+    w: 480, h: 165, panel: { x: 20, y: 92, w: 440, h: 62 },
+    draw: (p) => (
+      <>
+        {defs(p)}
+        {handle(240, 14, 120, '#3a2a1a')}
+        <rect x="0" y="12" width="480" height="153" rx="6" fill={`url(#${p}cream)`} stroke="#8a7550" strokeWidth="1.5" />
+        <rect x="5" y="17" width="470" height="143" rx="4" fill="none" stroke="#6b4a2a" strokeWidth="2" />
+        <rect x="14" y="24" width="452" height="60" rx="2" fill={`url(#${p}cloth)`} stroke="#2a2016" strokeWidth="1.5" />
+        <rect x="186" y="42" width="108" height="22" rx="11" fill="#efe6d0" stroke="#6b4a2a" strokeWidth="1.2" />
+        <text x="240" y="57" textAnchor="middle" fontFamily="Georgia, serif" fontWeight="700" fontSize="11" letterSpacing="1" fill="#4a3220">Alien Studio</text>
+        <rect x="14" y="88" width="452" height="70" rx="3" fill={`url(#${p}alu)`} stroke="#5d5d5d" strokeWidth="1.2" />
+        <g stroke="#ffffff" strokeOpacity="0.25">{Array.from({ length: 13 }, (_, i) => <line key={i} x1="14" x2="466" y1={91 + i * 5} y2={91 + i * 5} />)}</g>
+        {[[22, 96], [458, 96], [22, 150], [458, 150]].map(([x, y]) => <circle key={`${x}${y}`} cx={x} cy={y} r="2.2" fill="url(#chrome)" stroke="#333" strokeWidth="0.5" />)}
+      </>
+    ),
+  },
+  // Retificador Americano: chassi preto, frente de aço grafite parafusada e grade de fendas horizontais
+  rectifier: {
+    w: 490, h: 160, panel: { x: 22, y: 24, w: 446, h: 66 },
+    draw: (p, lit) => (
+      <>
+        {defs(p)}
+        {handle(245, 14, 130, '#0a0a0a')}
+        <rect x="0" y="12" width="490" height="148" rx="5" fill={`url(#${p}tolex)`} />
+        <rect x="10" y="20" width="470" height="76" rx="2" fill="#2a2c30" stroke="#0c0c0d" strokeWidth="2" />
+        <g stroke="#000" strokeOpacity="0.25">{Array.from({ length: 15 }, (_, i) => <line key={i} x1="10" x2="480" y1={22 + i * 5} y2={22 + i * 5} />)}</g>
+        {[[18, 28], [472, 28], [18, 88], [472, 88]].map(([x, y]) => <g key={`${x}${y}`}><circle cx={x} cy={y} r="3.2" fill="#7c8088" stroke="#111" /><path d={`M${x - 2} ${y} h4`} stroke="#222" /></g>)}
+        <rect x="10" y="102" width="470" height="50" rx="2" fill="#0a0a0b" />
+        {Array.from({ length: 7 }, (_, i) => <rect key={i} x="20" y={107 + i * 6.3} width="450" height="3" rx="1.5" fill={lit && i === 3 ? '#e04b2a' : '#26272a'} />)}
+        <rect x="190" y="116" width="110" height="20" rx="2" fill="#2a2c30" stroke="#7c8088" />
+        <text x="245" y="130" textAnchor="middle" fontFamily="Consolas, monospace" fontWeight="800" fontSize="10" letterSpacing="3" fill="#d9dce0">ALIEN STUDIO</text>
+      </>
+    ),
+  },
+  // Classe A Britânico: tolex azul-marinho, faixa cromada no alto, grade de tecido prateado e cantoneiras
+  classA: {
+    w: 470, h: 160, panel: { x: 18, y: 24, w: 434, h: 64 },
+    draw: (p) => (
+      <>
+        {defs(p)}
+        {handle(235, 14, 110, '#0d1626')}
+        <rect x="0" y="12" width="470" height="148" rx="8" fill="#1b2a44" />
+        <rect x="0" y="12" width="470" height="148" rx="8" fill={`url(#${p}tolex)`} opacity="0.35" />
+        <rect x="10" y="20" width="450" height="72" rx="3" fill={`url(#${p}alu)`} stroke="#4a5568" strokeWidth="1.4" />
+        <rect x="10" y="98" width="450" height="52" rx="3" fill={`url(#${p}sparkle)`} stroke="#0d1626" strokeWidth="1.5" />
+        <rect x="175" y="112" width="120" height="24" rx="12" fill="#1b2a44" stroke="#c9ced3" strokeWidth="1.2" />
+        <text x="235" y="128" textAnchor="middle" fontFamily="Trebuchet MS, sans-serif" fontWeight="800" fontSize="11" letterSpacing="2" fill="#e8edf3">ALIEN STUDIO</text>
+        <g transform="translate(0 12)">{corners(470, 148, 14)}</g>
+      </>
+    ),
+  },
+  // Metal Americano: tolex preto, frente de metal fosco cinza-chumbo com borda chanfrada e faixa vermelha embaixo
+  metal: {
+    w: 490, h: 160, panel: { x: 24, y: 26, w: 442, h: 66 },
+    draw: (p, lit) => (
+      <>
+        {defs(p)}
+        {handle(245, 14, 120, '#0a0a0a')}
+        <rect x="0" y="12" width="490" height="148" rx="4" fill={`url(#${p}tolex)`} />
+        <polygon points="18,20 472,20 482,30 482,96 472,104 18,104 8,96 8,30" fill="#3b3e43" stroke="#111" strokeWidth="1.5" />
+        <polygon points="22,24 468,24 476,32 476,94 468,100 22,100 14,94 14,32" fill="#45494f" />
+        <rect x="8" y="110" width="474" height="42" rx="2" fill={`url(#${p}cloth)`} stroke="#0a0a0a" strokeWidth="1.5" />
+        <rect x="8" y="146" width="474" height="5" fill={lit ? '#d0221a' : '#5a0f0c'} />
+        <rect x="180" y="118" width="130" height="22" rx="2" fill="#0d0d0e" stroke="#d0221a" strokeWidth="1.2" />
+        <text x="245" y="133" textAnchor="middle" fontFamily="Impact, Arial Black, sans-serif" fontSize="12" letterSpacing="3" fill="#e8e8e8">ALIEN STUDIO</text>
+      </>
+    ),
+  },
   // Baixo Valvulado: frente de alumínio com orelhas de rack e alças laterais, faixa azul e grade de ventilação
   bass: {
     w: 480, h: 160, panel: { x: 46, y: 72, w: 388, h: 64 },
@@ -175,6 +341,43 @@ export const AMP_ART: Record<string, Art> = {
         <rect x="44" y="62" width="392" height="6" fill="#2f6fd6" />
         <rect x="44" y="70" width="392" height="68" rx="3" fill="#20252c" stroke="#0f1215" />
         <text x="240" y="152" textAnchor="middle" fontFamily="Consolas, monospace" fontWeight="800" fontSize="9" letterSpacing="4" fill="#2b2f35">ALIEN STUDIO BASS</text>
+      </>
+    ),
+  },
+  // Baixo de Palco: cabeçote alto e pesado em tolex preto, painel prateado escovado e grade de metal com fendas verticais
+  svt: {
+    w: 490, h: 170, panel: { x: 22, y: 96, w: 446, h: 64 },
+    draw: (p, lit) => (
+      <>
+        {defs(p)}
+        {[60, 430].map((cx) => <g key={cx}>{handle(cx, 14, 70, '#111')}</g>)}
+        <rect x="0" y="12" width="490" height="158" rx="6" fill={`url(#${p}tolex)`} />
+        <rect x="12" y="22" width="466" height="66" rx="3" fill="#0c0c0d" stroke="#3a3c40" strokeWidth="1.5" />
+        {Array.from({ length: 30 }, (_, i) => <rect key={i} x={22 + i * 15.2} y="28" width="7" height="54" rx="3.5" fill={lit ? '#2a1410' : '#1c1d20'} />)}
+        {lit && <ellipse cx="245" cy="55" rx="220" ry="26" fill={`url(#${p}glow)`} opacity="0.35" />}
+        <rect x="12" y="94" width="466" height="68" rx="3" fill={`url(#${p}alu)`} stroke="#5d6066" strokeWidth="1.2" />
+        <g stroke="#ffffff" strokeOpacity="0.25">{Array.from({ length: 13 }, (_, i) => <line key={i} x1="12" x2="478" y1={97 + i * 5} y2={97 + i * 5} />)}</g>
+        <rect x="185" y="46" width="120" height="20" rx="2" fill="#0c0c0d" stroke="#c9ced3" strokeWidth="1" />
+        <text x="245" y="60" textAnchor="middle" fontFamily="Consolas, monospace" fontWeight="800" fontSize="10" letterSpacing="3" fill="#e8edf3">ALIEN STUDIO</text>
+        <g transform="translate(0 12)">{corners(490, 158, 16)}</g>
+      </>
+    ),
+  },
+  // Baixo Transistorizado: cabeçote baixo de rack em metal preto, frente de alumínio escovado com faixa laranja-âmbar
+  // de LEDs e aberturas de ventilação laterais
+  gk: {
+    w: 480, h: 130, panel: { x: 46, y: 34, w: 388, h: 64 },
+    draw: (p, lit) => (
+      <>
+        {defs(p)}
+        <rect x="0" y="6" width="480" height="118" rx="4" fill="#0e0f11" stroke="#2a2c30" strokeWidth="2" />
+        {[6, 450].map((x) => <rect key={x} x={x} y="14" width="24" height="102" rx="3" fill="#18191c" />)}
+        {[6, 450].map((x) => Array.from({ length: 9 }, (_, i) => <rect key={`${x}${i}`} x={x + 5} y={20 + i * 10.5} width="14" height="4" rx="2" fill="#050506" />))}
+        <rect x="36" y="12" width="408" height="106" rx="3" fill={`url(#${p}alu)`} stroke="#6f757d" />
+        <rect x="36" y="16" width="408" height="10" fill="#1a1b1e" />
+        {Array.from({ length: 10 }, (_, i) => <circle key={i} cx={60 + i * 10} cy="21" r="2.4" fill={lit ? (i < 7 ? '#ffb02e' : '#ff5a1f') : '#3a2a14'} />)}
+        <rect x="36" y="104" width="408" height="10" fill="#1a1b1e" />
+        <text x="240" y="112" textAnchor="middle" fontFamily="Consolas, monospace" fontWeight="800" fontSize="8" letterSpacing="4" fill="#ffb02e">ALIEN STUDIO · BASS</text>
       </>
     ),
   },
