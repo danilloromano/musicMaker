@@ -43,6 +43,9 @@ export const STACKS = {
   plexi: { R1: 33e3, R2: 1e6, R3: 25e3, R4: 220e3, C1: 500e-12, C2: 22e-9, C3: 22e-9 },
   // overdrive "boutique" californiano (estilo ODS): valores aproximados das réplicas, médios mais presentes
   ods: { R1: 100e3, R2: 250e3, R3: 25e3, R4: 250e3, C1: 500e-12, C2: 22e-9, C3: 22e-9 },
+  // boutique californiano de muita folga (estilo Two-Rock): parente do ODS com capacitor de agudos menor e médios mais abertos,
+  // valores aproximados
+  tworock: { R1: 100e3, R2: 250e3, R3: 25e3, R4: 250e3, C1: 250e-12, C2: 22e-9, C3: 22e-9 },
   // britânico de graves gordos (estilo dos cabeçotes ingleses dos anos 70): capacitor de graves maior
   thick: { R1: 47e3, R2: 1e6, R3: 25e3, R4: 250e3, C1: 470e-12, C2: 47e-9, C3: 22e-9 },
 } satisfies Record<string, ToneStackParts>;
@@ -212,6 +215,11 @@ export const AMPS: AmpModel[] = [
     id: 'boutique', name: 'Overdrive Boutique', desc: 'Lead suave e vocal, médios cantando, sustain longo',
     ref: 'Overdrive boutique estilo ODS: EQ logo após o 1º triodo e cascata de ganho macia depois, agudos domados',
     stack: STACKS.ods, stackPos: 'early', inHp: 50, v1: 1.2, stages: [7, 4], stageHp: 90, stageLp: 6500, bright: 3, power: 1, postLp: 7000, comp: 0.3, out: 1,
+  },
+  {
+    id: 'tworock', name: 'Limpo Boutique', desc: 'Limpo enorme e tridimensional, responde ao toque e quebra vocal no talo',
+    ref: 'Boutique californiano estilo Two-Rock: EQ logo após o 1º triodo, muita folga na potência, agudos abertos e médios-graves cheios',
+    stack: STACKS.tworock, stackPos: 'early', inHp: 40, v1: 0.9, stages: [5], stageHp: 40, stageLp: 11000, bright: 4, power: 1.1, postLp: 9000, comp: 0.5, out: 1.9,
   },
   {
     id: 'thick', name: 'Britânico Encorpado', desc: 'Médios-graves gordos, distorção grossa e áspera',

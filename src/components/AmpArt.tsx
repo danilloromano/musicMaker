@@ -217,6 +217,24 @@ export const AMP_ART: Record<string, Art> = {
       </>
     ),
   },
+  // Limpo Boutique: caixa de madeira com laterais aparentes, painel de alumínio escovado e plaqueta de cobre na tela
+  tworock: {
+    w: 470, h: 155, panel: { x: 22, y: 24, w: 426, h: 62 },
+    draw: (p, lit) => (
+      <>
+        {defs(p)}
+        {handle(235, 14, 110, '#2a1a0e')}
+        <rect x="0" y="12" width="470" height="143" rx="6" fill={`url(#${p}wood)`} stroke="#3a2412" strokeWidth="1.5" />
+        <rect x="14" y="20" width="442" height="70" rx="3" fill={`url(#${p}alu)`} stroke="#4a4e55" strokeWidth="1.2" />
+        <g stroke="#ffffff" strokeOpacity="0.18">{Array.from({ length: 13 }, (_, i) => <line key={i} x1="16" x2="454" y1={23 + i * 5.2} y2={23 + i * 5.2} />)}</g>
+        <rect x="14" y="96" width="442" height="50" rx="3" fill={`url(#${p}weave)`} stroke="#2a1a0e" strokeWidth="1.6" />
+        <rect x="175" y="110" width="120" height="22" rx="3" fill={`url(#${p}copper)`} stroke="#4a2c16" strokeWidth="1" />
+        {lit && <rect x="178" y="113" width="114" height="16" rx="2" fill="#ffcf9a" opacity="0.12" />}
+        <text x="235" y="125" textAnchor="middle" fontFamily="Trebuchet MS, sans-serif" fontWeight="700" fontSize="10" letterSpacing="3" fill="#2a1608">ALIEN STUDIO</text>
+        {[[8, 20], [462, 20], [8, 146], [462, 146]].map(([x, y]) => <circle key={`${x}${y}`} cx={x} cy={y} r="2.2" fill="#c9a85a" stroke="#3a2412" strokeWidth="0.5" />)}
+      </>
+    ),
+  },
   // Britânico Encorpado: tolex verde-floresta, grade de tecido no alto e painel creme com parafusos de latão
   thick: {
     w: 480, h: 165, panel: { x: 20, y: 92, w: 440, h: 62 },
