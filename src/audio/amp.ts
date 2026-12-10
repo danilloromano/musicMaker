@@ -324,6 +324,8 @@ export const RIG_PRESETS: { name: string; make: () => AmpRig }[] = tlAll([
   { name: 'Nu Metal', make: () => preset('rectifier', { gain: 0.6, bass: 0.7, mid: 0.3, treble: 0.6 }, '4x12', { gate: [0.55, 0.2] }) },
   // britpop: classe A quebrando de leve, um pouco de mola
   { name: 'Britpop', make: () => preset('classA', { gain: 0.45, bass: 0.45, mid: 0.5, treble: 0.6 }, '2x12', { reverb: [0.3, 0.45, 0.2, 0] }) },
+  // thrash: metal americano com overdrive na frente apertando o grave, gate firme
+  { name: 'Thrash', make: () => preset('metal', { gain: 0.55, bass: 0.55, mid: 0.6, treble: 0.6 }, '4x12', { gate: [0.55, 0.15], overdrive: { model: 'odGreen', p: [0, 0.6, 0.9] } }) },
   { name: 'Fuzz Anos 60', make: () => preset('clean', { gain: 0.3 }, '2x12', { fuzzbox: { model: 'fuzz', p: [0.7, 0.45, 0.5] } }) },
   // Psicodélico anos 70: fuzz de germânio, phaser lento, delay de fita na colcheia pontuada e mola
   { name: 'Psicodélico 70', make: () => preset('crunch', { gain: 0.45, bass: 0.5, mid: 0.6, treble: 0.55 }, '2x12', {

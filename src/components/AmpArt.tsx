@@ -271,6 +271,23 @@ export const AMP_ART: Record<string, Art> = {
       </>
     ),
   },
+  // Metal Americano: tolex preto, frente de metal fosco cinza-chumbo com borda chanfrada e faixa vermelha embaixo
+  metal: {
+    w: 490, h: 160, panel: { x: 24, y: 26, w: 442, h: 66 },
+    draw: (p, lit) => (
+      <>
+        {defs(p)}
+        {handle(245, 14, 120, '#0a0a0a')}
+        <rect x="0" y="12" width="490" height="148" rx="4" fill={`url(#${p}tolex)`} />
+        <polygon points="18,20 472,20 482,30 482,96 472,104 18,104 8,96 8,30" fill="#3b3e43" stroke="#111" strokeWidth="1.5" />
+        <polygon points="22,24 468,24 476,32 476,94 468,100 22,100 14,94 14,32" fill="#45494f" />
+        <rect x="8" y="110" width="474" height="42" rx="2" fill={`url(#${p}cloth)`} stroke="#0a0a0a" strokeWidth="1.5" />
+        <rect x="8" y="146" width="474" height="5" fill={lit ? '#d0221a' : '#5a0f0c'} />
+        <rect x="180" y="118" width="130" height="22" rx="2" fill="#0d0d0e" stroke="#d0221a" strokeWidth="1.2" />
+        <text x="245" y="133" textAnchor="middle" fontFamily="Impact, Arial Black, sans-serif" fontSize="12" letterSpacing="3" fill="#e8e8e8">ALIEN STUDIO</text>
+      </>
+    ),
+  },
   // Baixo Valvulado: frente de alumínio com orelhas de rack e alças laterais, faixa azul e grade de ventilação
   bass: {
     w: 480, h: 160, panel: { x: 46, y: 72, w: 388, h: 64 },

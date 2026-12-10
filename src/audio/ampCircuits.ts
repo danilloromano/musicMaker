@@ -31,6 +31,8 @@ export const STACKS = {
   // classe A britânico (estilo AC30 Top Boost): o circuito real só tem graves e agudos; aqui um TMB com médios
   // bem cavados e agudos abertos, que dá o "brilho de sino"
   topboost: { R1: 100e3, R2: 1e6, R3: 10e3, R4: 1e6, C1: 100e-12, C2: 47e-9, C3: 22e-9 },
+  // metal americano (estilo 5150): capacitor de agudos pequeno, valores aproximados
+  metal: { R1: 47e3, R2: 1e6, R3: 25e3, R4: 250e3, C1: 250e-12, C2: 22e-9, C3: 22e-9 },
   // britânico dos anos 60 sem master (estilo 1959 Super Lead "plexi")
   plexi: { R1: 33e3, R2: 1e6, R3: 25e3, R4: 220e3, C1: 500e-12, C2: 22e-9, C3: 22e-9 },
   // overdrive "boutique" californiano (estilo ODS): valores aproximados das réplicas, médios mais presentes
@@ -217,6 +219,11 @@ export const AMPS: AmpModel[] = [
     id: 'classA', name: 'Classe A Britânico', desc: 'Brilho de sino, quebra cedo e responde à palhetada',
     ref: 'Classe A britânico estilo AC30 Top Boost: pouco ganho no pré, agudos abertos, válvulas de potência saturando cedo (sem realimentação)',
     stack: STACKS.topboost, stackPos: 'late', inHp: 40, v1: 1.5, stages: [4], stageHp: 40, stageLp: 12000, bright: 4, power: 1.8, postLp: 10000, comp: 0.4, out: 0.589,
+  },
+  {
+    id: 'metal', name: 'Metal Americano', desc: 'Ganho extremo, grave apertado e médios agressivos',
+    ref: 'Metal americano estilo 5150 (canal lead): quatro triodos em cascata com graves bem cortados entre estágios, EQ depois do ganho',
+    stack: STACKS.metal, stackPos: 'late', inHp: 150, v1: 2, stages: [16, 12, 8], stageHp: 200, stageLp: 7000, bright: 3, power: 1.3, comp: 0.1, out: 0.363,
   },
   {
     id: 'bass', name: 'Baixo Valvulado', desc: 'Grave cheio, quebra suave no talo',
