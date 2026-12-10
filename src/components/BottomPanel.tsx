@@ -218,6 +218,7 @@ function LowLatencyRow() {
   const deviceId = useStore((s) => s.llDeviceId);
   const buffer = useStore((s) => s.llBuffer);
   const safe = useStore((s) => s.llSafe);
+  const inGain = useStore((s) => s.llInGain);
   const status = useStore((s) => s.llStatus);
   const meter = useStore((s) => s.llMeter);
   const open = useStore((s) => s.inputOpen);
@@ -227,6 +228,8 @@ function LowLatencyRow() {
   const missing = lowLatencyMissing(track);
   const low = engineSel === 'low';
   const load = meter && meter.budget ? Math.round((100 * meter.loadAvg) / meter.budget) : 0;
+  // pico perto do máximo: o amp satura até no limpo (a medida já é depois do ganho de entrada)
+  const hot = status.running && (meter?.peak ?? 0) > 0.7;
 
   return (
     <>
@@ -278,9 +281,27 @@ function LowLatencyRow() {
               <input type="checkbox" checked={safe} onChange={(e) => setLowLatency({ llSafe: e.target.checked })} />
               {t.input.safe}
             </label>
+            <label className="ll-gain" title={t.input.inGainTitle}>
+              {t.input.inGain}: {inGain > 0 ? '+' : ''}{t.num(inGain, 1)} dB
+              <input
+                type="range"
+                min={-24}
+                max={12}
+                step={0.5}
+                value={inGain}
+                aria-label={t.input.inGain}
+                onKeyDown={(e) => e.stopPropagation()}
+                onChange={(e) => setLowLatency({ llInGain: +e.target.value })}
+                onDoubleClick={() => setLowLatency({ llInGain: 0 })}
+              />
+              <div className="meter">
+                <div className="meter-fill" style={{ transform: `scaleX(${Math.min(1, status.running ? meter?.peak ?? 0 : 0)})` }} />
+              </div>
+            </label>
           </>
         )}
       </div>
+      {low && hot && <small className="input-warn">{t.input.inGainHot}</small>}
       {low && (
         <small className={status.error ? 'input-warn' : 'input-hint'}>
           {status.error

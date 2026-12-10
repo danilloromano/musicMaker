@@ -23,7 +23,14 @@ export interface PedalDef {
   /** descrição curta do timbre, mostrada no pedal */
   desc?: string;
   /** `fmt` mostra o valor do botão na unidade dele (ex.: semitons) em vez da escala 0–10 */
-  params: { label: string; def: number; fmt?: (v: number, all: number[]) => string; short?: string }[];
+  params: {
+    label: string;
+    def: number;
+    fmt?: (v: number, all: number[]) => string;
+    short?: string;
+    /** botão de escolha (ex.: tipo do reverb): vira um menu com estas opções; a opção i vale i / (n - 1) */
+    options?: () => string[];
+  }[];
   /** chave de dois lados (como as mini-chaves de pedal): guardada como 0/1 logo depois dos botões */
   toggles?: { labels: [string, string]; titles: [string, string]; def: 0 | 1 }[];
   /** pedal com vários circuitos: cada modelo tem nome, cor, descrição e botões próprios (`params` acima = os do 1º) */
@@ -219,7 +226,7 @@ export const PEDALS: PedalDef[] = [
       { label: 'Tempo', def: 0.4 },
       { label: 'Tom', def: 0.5 },
       { label: 'Mix', def: 0.35 },
-      { label: 'Tipo', def: 0, fmt: (v) => REVERB_TYPES[reverbType(v)].name },
+      { label: 'Tipo', def: 0, fmt: (v) => REVERB_TYPES[reverbType(v)].name, options: () => REVERB_TYPES.map((r) => r.name) },
     ] },
 ];
 

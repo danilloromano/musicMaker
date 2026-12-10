@@ -37,6 +37,17 @@ export function applyGain(buf: Float64Array, n: number, p: Param) {
   for (let i = 0; i < n; i++) buf[i] *= a + d * (i + 1);
 }
 
+/**
+ * Zera restos abaixo de ~1e-37 (somar e subtrair uma constante, sem desvio): sem isso, quando a entrada fica em
+ * silêncio os estados dos filtros decaem até números subnormais, que o processador calcula dezenas de vezes mais
+ * devagar — o rack passava do tempo do bloco e o áudio falhava. O Chromium faz o mesmo nos nós dele (FTZ).
+ * Valores de áudio de verdade (bem acima de 1e-20) passam sem mudar nenhum bit.
+ */
+export const DENORM = 1e-20;
+export const ftz = (v: number) => v + DENORM - DENORM;
+/** zera um estado de filtro desprezível (no fim do bloco) */
+export const tiny = (v: number) => (v < 1e-30 && v > -1e-30 ? 0 : v);
+
 export type BiquadType = 'lowpass' | 'highpass' | 'peaking' | 'lowshelf' | 'highshelf';
 
 /**
@@ -100,7 +111,7 @@ export class Biquad {
     this.b0 = b0 / a0; this.b1 = b1 / a0; this.b2 = b2 / a0; this.a1 = a1 / a0; this.a2 = a2 / a0;
   }
   tick(x: number) {
-    const y = this.b0 * x + this.z1;
+    const y = ftz(this.b0 * x + this.z1);
     this.z1 = this.b1 * x - this.a1 * y + this.z2;
     this.z2 = this.b2 * x - this.a2 * y;
     return y;
@@ -115,7 +126,7 @@ export class Biquad {
       z2 = b2 * x - a2 * y;
       buf[i] = y;
     }
-    this.z1 = z1; this.z2 = z2;
+    this.z1 = tiny(z1); this.z2 = tiny(z2);
   }
 }
 
@@ -166,7 +177,7 @@ export class Highpass1 {
       x1 = x; y1 = y;
       buf[i] = y;
     }
-    this.x1 = x1; this.y1 = y1;
+    this.x1 = tiny(x1); this.y1 = tiny(y1);
   }
 }
 
@@ -187,7 +198,7 @@ export class Iir3 {
   }
   tick(x: number) {
     const b = this.b, a = this.a;
-    const y = b[0] * x + this.z0;
+    const y = ftz(b[0] * x + this.z0);
     this.z0 = b[1] * x - a[1] * y + this.z1;
     this.z1 = b[2] * x - a[2] * y + this.z2;
     this.z2 = b[3] * x - a[3] * y;

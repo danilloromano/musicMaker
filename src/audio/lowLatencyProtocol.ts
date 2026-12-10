@@ -23,8 +23,11 @@ export type HostRequest =
       rate: number;
     }
   | { type: 'stop' }
-  /** canal da placa (0, 1 ou 2 = soma dos dois) e ganho da monitoração (linear; 0 = mudo) */
-  | { type: 'monitor'; channel: number; gain: number }
+  /**
+   * canal da placa (0, 1 ou 2 = soma dos dois), ganho de entrada antes do rack (linear) e ganho da monitoração
+   * (linear; 0 = mudo)
+   */
+  | { type: 'monitor'; channel: number; input: number; gain: number }
   /** rack de amp/pedais da trilha monitorada (null = sinal limpo) */
   | { type: 'rig'; rig: RtRig | null }
   /**

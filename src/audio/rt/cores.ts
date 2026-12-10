@@ -6,6 +6,9 @@
 
 type Buf = { [i: number]: number; length: number };
 
+/** zera um estado desprezível (subnormais deixam o processamento muito lento no silêncio; ver dsp.ts) */
+const tiny = (v: number) => (v < 1e-30 && v > -1e-30 ? 0 : v);
+
 /**
  * Octaver analógico (estilo dos pedais de oitava clássicos, monofônico). O sinal passa por um filtro
  * de rastreamento (só a fundamental fica forte) e por um detector com histerese que acha cada ciclo
@@ -330,6 +333,10 @@ export class PhaserCore {
         outs[c][i] = v;
       }
     }
+    // estados desprezíveis viram zero (subnormais deixam o processamento muito lento no silêncio)
+    for (const st of this.st) for (let k = 0; k < st.length; k++) st[k] = tiny(st[k]);
+    this.last[0] = tiny(this.last[0]);
+    this.last[1] = tiny(this.last[1]);
   }
 }
 

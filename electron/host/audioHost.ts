@@ -30,6 +30,8 @@ let status: HostStatus = { running: false, deviceId: null, buffer: 0, rate: 0, l
 
 // parâmetros da monitoração (o callback lê direto destas variáveis)
 let channel = 0;
+/** ganho de entrada (antes do rack): acerta o nível da guitarra que chega pela placa */
+let inGain = 1;
 let targetGain = 0;
 let gain = 0;
 
@@ -190,7 +192,7 @@ function render(pcm: Buffer, block: number, outChannels: number) {
   for (let i = 0; i < n; i++) {
     const a = inp[i * inChannels];
     const b = inChannels > 1 ? inp[i * inChannels + 1] : a;
-    const x = ch === 2 ? a + b : ch === 1 ? b : a;
+    const x = (ch === 2 ? a + b : ch === 1 ? b : a) * inGain;
     const ax = x < 0 ? -x : x;
     if (ax > peak) peak = ax;
     // ±1e-18 alternado: impede números subnormais (lentos) nos filtros quando a entrada fica em silêncio
@@ -231,6 +233,7 @@ function onMessage(m: HostRequest) {
       break;
     case 'monitor':
       channel = m.channel;
+      inGain = m.input ?? 1;
       targetGain = m.gain;
       break;
     case 'rig':

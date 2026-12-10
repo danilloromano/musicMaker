@@ -49,6 +49,7 @@ export function AmpRack({ track: t }: { track: Track }) {
     const ps = pedalState(d);
     const model = modelOf(d, ps.model);
     const params = paramsOf(d, ps.model);
+    const knobCount = params.filter((x) => !x.options).length;
     // os valores salvos podem ter menos posições que o pedal tem hoje (botão novo): completa com os padrões
     const withValue = (i: number, v: number) => pedalDefaults(d, ps.model).map((def, j) => (j === i ? v : ps.p[j] ?? def));
     return (
@@ -83,12 +84,13 @@ export function AmpRack({ track: t }: { track: Track }) {
             })}
           </div>
         ) : (
+        <>
         <div className="stomp-knobs">
-          {params.map((x, i) => (
+          {params.map((x, i) => !x.options && (
             <RotaryKnob
               key={`${model?.id ?? ''}${x.label}`}
               label={x.label}
-              size={params.length > 3 ? 28 : params.length > 2 ? 32 : 36}
+              size={knobCount > 3 ? 28 : knobCount > 2 ? 32 : 36}
               value={ps.p[i] ?? x.def}
               reset={x.def}
               fmt={x.fmt && ((v: number) => x.fmt!(v, ps.p))}
@@ -96,6 +98,32 @@ export function AmpRack({ track: t }: { track: Track }) {
             />
           ))}
         </div>
+        {params.some((x) => x.options) && (
+          <div className="stomp-options">
+            {params.map((x, i) => {
+              if (!x.options) return null;
+              const opts = x.options();
+              const last = Math.max(1, opts.length - 1);
+              const sel = Math.min(opts.length - 1, Math.round((ps.p[i] ?? x.def) * last));
+              return (
+                <select
+                  key={`${model?.id ?? ''}${x.label}`}
+                  className="stomp-model stomp-option"
+                  value={sel}
+                  title={x.label}
+                  aria-label={`${d.name}: ${x.label}`}
+                  onChange={(e) => {
+                    setPedal(d, { p: withValue(i, +e.target.value / last) }, true);
+                    e.currentTarget.blur();
+                  }}
+                >
+                  {opts.map((o, k) => <option key={k} value={k}>{o}</option>)}
+                </select>
+              );
+            })}
+          </div>
+        )}
+        </>
         )}
         {d.toggles && (
           <div className={d.dropdowns ? "stomp-options" : "stomp-toggles"}>
