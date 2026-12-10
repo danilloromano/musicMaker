@@ -1,6 +1,6 @@
 // Rack de guitarra/baixo: pedais → amplificador → caixa (impulse response) → pedais de modulação e tempo.
 // Tudo roda no canal da trilha, então a gravação continua seca e o timbre pode ser trocado depois (re-amp).
-import { AmpRig, MusicKey, PedalState } from '../types';
+import { AmpRig, MusicKey, PedalState, RigInstrument } from '../types';
 import { workletsReady } from './master';
 import { Curve, GateCurve, curveFn, gateCurveFn, sampleCurve } from './rt/curves';
 import {
@@ -39,6 +39,8 @@ export interface PedalDef {
   faders?: boolean;
   /** desenha as chaves como menus suspensos (pedais com muitas chaves, como o delay) */
   dropdowns?: boolean;
+  /** pedal de um instrumento só (ausente = aparece na guitarra e no baixo) */
+  only?: RigInstrument;
 }
 
 export interface PedalModel {
@@ -58,8 +60,8 @@ function delayTimeLabel(v: number, all: number[]) {
 }
 
 /** Pedal com vários modelos (antes da pedaleira; os botões do pedal são os do modelo escolhido). */
-function group(id: string, name: string, models: PedalModel[]): PedalDef {
-  return { id, name, color: models[0].color, post: false, params: models[0].params, models };
+function group(id: string, name: string, models: PedalModel[], only?: RigInstrument): PedalDef {
+  return { id, name, color: models[0].color, post: false, params: models[0].params, models, ...(only ? { only } : {}) };
 }
 
 const fmtHz = (f: number) => (f >= 1000 ? `${tr().num(f / 1000, f % 1000 ? 1 : 0)}k` : `${f}`);
@@ -88,7 +90,7 @@ export const PEDALS: PedalDef[] = [
       { label: 'Fino', def: 0.5, fmt: (v) => `${Math.round((v - 0.5) * 100)} ct` },
       { label: 'Mix', def: 0.5 },
     ] },
-  { id: 'harmony', name: 'Harmonizer', color: '#4fc3a1', post: false,
+  { id: 'harmony', name: 'Harmonizer', color: '#4fc3a1', post: false, only: 'guitar',
     desc: 'Segunda voz no intervalo escolhido, dentro da escala do tom (terça maior ou menor conforme a nota). Uma nota por vez · Tom da música: segue o tom escolhido na barra de cima (sem tom escolhido, usa o botão Tom e a chave Maior/Menor) · Manual: usa sempre o botão Tom e a chave',
     params: [
       { label: 'Tom', def: 0, fmt: (v) => translate(`harmonyKey.${harmonyKey(v)}`, KEY_NAMES[harmonyKey(v)]) },
@@ -99,7 +101,7 @@ export const PEDALS: PedalDef[] = [
       { labels: ['Maior', 'Menor'], titles: ['Escala maior', 'Escala menor natural'], def: 0 },
       { labels: ['Da música', 'Manual'], titles: ['Segue o tom da música escolhido na barra de cima', 'Usa o botão Tom e a chave Maior/Menor do pedal'], def: 0 },
     ] },
-  { id: 'wah', name: 'Wah', color: '#9bd94a', post: false,
+  { id: 'wah', name: 'Wah', color: '#9bd94a', post: false, only: 'guitar',
     desc: 'Pedal: o filtro fica parado na posição escolhida · Auto: abre sozinho com a força da palhetada',
     params: [{ label: 'Posição', def: 0.5 }, { label: 'Sensib.', def: 0.5 }, { label: 'Resson.', def: 0.5 }],
     toggles: [{ labels: ['Pedal', 'Auto'], titles: ['Wah parado na posição do botão (como o pedal meio aberto)', 'Auto-wah: a palhetada abre o filtro e ele fecha quando a nota cai'], def: 0 }] },
@@ -133,7 +135,7 @@ export const PEDALS: PedalDef[] = [
       params: [{ label: 'Drive', def: 0.5 }, { label: 'Blend', def: 0.6 }, { label: 'Grunt', def: 0.5 }, { label: 'Ataque', def: 0.5 }, { label: 'Nível', def: 0.5 }] },
     { id: 'bdFuzz', name: 'Fuzz', color: '#5a8a3c', desc: 'Fuzz de baixo áspero, com o limpo por baixo para o grave não sumir',
       params: [{ label: 'Fuzz', def: 0.6 }, { label: 'Blend', def: 0.5 }, { label: 'Tom', def: 0.5 }, { label: 'Nível', def: 0.5 }] },
-  ]),
+  ], 'bass'),
   // Overdrive, distorção e fuzz: um pedal de cada, com vários circuitos clássicos dentro (os nomes na tela
   // são genéricos de propósito). Dourado ≈ Klon Centaur, Verde ≈ Ibanez TS808, Amarelo ≈ Boss SD-1;
   // Preta ≈ ProCo RAT, Britânica ≈ Marshall Guv'nor, Metal ≈ Boss MT-2; Muff ≈ Big Muff Pi, Germânio ≈ Fuzz Face.
@@ -144,7 +146,7 @@ export const PEDALS: PedalDef[] = [
       params: [{ label: 'Drive', def: 0.4 }, { label: 'Tom', def: 0.5 }, { label: 'Nível', def: 0.5 }] },
     { id: 'odYellow', name: 'Amarelo', color: '#f2d33c', desc: 'Clipagem assimétrica: mais brilho e harmônicos pares',
       params: [{ label: 'Drive', def: 0.45 }, { label: 'Tom', def: 0.5 }, { label: 'Nível', def: 0.5 }] },
-  ]),
+  ], 'guitar'),
   group('distortion', 'Distorção', [
     { id: 'dist', name: 'Clássica', color: '#ff9a3c', desc: 'Distorção dura e direta, de rock',
       params: [{ label: 'Drive', def: 0.5 }, { label: 'Tom', def: 0.5 }, { label: 'Nível', def: 0.5 }] },
@@ -154,7 +156,7 @@ export const PEDALS: PedalDef[] = [
       params: [{ label: 'Ganho', def: 0.5 }, { label: 'Tom', def: 0.5 }, { label: 'Nível', def: 0.5 }] },
     { id: 'distMetal', name: 'Metal', color: '#9aa0a6', desc: 'Dois estágios de ganho altíssimo e EQ ativo: médios cavados para metal, ou no máximo para solos',
       params: [{ label: 'Drive', def: 0.6 }, { label: 'Médios', def: 0.3 }, { label: 'Agudos', def: 0.55 }, { label: 'Nível', def: 0.5 }] },
-  ]),
+  ], 'guitar'),
   group('fuzzbox', 'Fuzz', [
     { id: 'fuzz', name: 'Clássico', color: '#e8564a', desc: 'Fuzz de silício áspero e cheio',
       params: [{ label: 'Fuzz', def: 0.6 }, { label: 'Tom', def: 0.5 }, { label: 'Nível', def: 0.5 }] },
@@ -162,8 +164,8 @@ export const PEDALS: PedalDef[] = [
       params: [{ label: 'Sustain', def: 0.6 }, { label: 'Tom', def: 0.5 }, { label: 'Volume', def: 0.5 }] },
     { id: 'fuzzGerm', name: 'Germânio', color: '#b0412e', desc: 'Fuzz redondo e quente dos anos 60; limpa quando você toca mais leve',
       params: [{ label: 'Fuzz', def: 0.65 }, { label: 'Volume', def: 0.5 }] },
-  ]),
-  { id: 'univibe', name: 'Univibe', color: '#8a6e4b', post: false,
+  ], 'guitar'),
+  { id: 'univibe', name: 'Univibe', color: '#8a6e4b', post: false, only: 'guitar',
     desc: 'O pulso "latejante" do fim dos anos 60: quatro fases em frequências diferentes varridas por uma lâmpada, com o redemoinho do chorus e a afinação balançando do vibrato ao mesmo tempo',
     params: [{ label: 'Velocidade', def: 0.35 }, { label: 'Intens.', def: 0.65 }, { label: 'Volume', def: 0.5 }] },
   { id: 'eq', name: 'Equalizador', color: '#e9e9e4', post: false, faders: true,
@@ -189,9 +191,9 @@ export const PEDALS: PedalDef[] = [
     ] },
   { id: 'flanger', name: 'Flanger', color: '#7fd6e8', post: true, desc: 'O "avião a jato": eco curtíssimo que varre, com realimentação para ficar mais metálico',
     params: [{ label: 'Velocidade', def: 0.25 }, { label: 'Profund.', def: 0.6 }, { label: 'Realim.', def: 0.5 }] },
-  { id: 'vibrato', name: 'Vibrato', color: '#e8a33c', post: true, desc: 'Ondula a afinação (não o volume, como o tremolo): só o sinal modulado, sem o direto',
+  { id: 'vibrato', name: 'Vibrato', color: '#e8a33c', post: true, only: 'guitar', desc: 'Ondula a afinação (não o volume, como o tremolo): só o sinal modulado, sem o direto',
     params: [{ label: 'Velocidade', def: 0.35 }, { label: 'Profund.', def: 0.35 }] },
-  { id: 'rotary', name: 'Rotary', color: '#a0522d', post: true,
+  { id: 'rotary', name: 'Rotary', color: '#a0522d', post: true, only: 'guitar',
     desc: 'Caixa rotativa: corneta (agudos) e tambor (graves) girando · Lento/Rápido acelera e freia aos poucos, como a de verdade · Velocidade: gira mais devagar ou mais rápido nos dois modos (no meio, a velocidade de uma caixa de verdade)',
     params: [
       { label: 'Drive', def: 0.2 },
@@ -257,6 +259,8 @@ interface CabSpec {
   lpOrder: number;
   peaks: [number, number, number][]; // [Hz, dB, Q]
   taps: [number, number][]; // reflexões dentro da caixa: [ms, ganho]
+  /** caixa de baixo (o rack no modo Baixo mostra só estas; no modo Guitarra, só as outras) */
+  bass?: boolean;
 }
 
 export const CABS: CabSpec[] = tlAll([
@@ -264,18 +268,65 @@ export const CABS: CabSpec[] = tlAll([
   { id: '2x12', name: '2x12 Combo', hp: 75, lp: 5000, lpOrder: 3, peaks: [[100, 4, 1.1], [1800, 3, 1.2], [3200, 2, 2]], taps: [[0.5, 0.3], [1.2, -0.2], [2.3, 0.1]] },
   { id: '4x12', name: '4x12 Fechada', hp: 70, lp: 4500, lpOrder: 4, peaks: [[90, 6, 1.2], [400, -3, 1], [3000, 5, 1.5]], taps: [[0.4, 0.35], [1.1, -0.25], [2.6, 0.15]] },
   { id: '1x8', name: '1x8 Pequena', hp: 220, lp: 3500, lpOrder: 3, peaks: [[1200, 6, 1], [2600, 3, 2]], taps: [[0.3, 0.3], [0.8, -0.2]] },
-  { id: '4x10b', name: '4x10 Baixo', hp: 40, lp: 4000, lpOrder: 2, peaks: [[65, 4, 1], [800, 2, 1], [2500, 2, 1.5]], taps: [[0.6, 0.25], [1.5, -0.15]] },
-  { id: '8x10b', name: '8x10 Baixo', hp: 35, lp: 3000, lpOrder: 3, peaks: [[80, 5, 1], [500, -2, 1]], taps: [[0.5, 0.3], [1.3, -0.2], [2.2, 0.12]] },
+  { id: '4x10b', name: '4x10 Baixo', hp: 40, lp: 4000, lpOrder: 2, peaks: [[65, 4, 1], [800, 2, 1], [2500, 2, 1.5]], taps: [[0.6, 0.25], [1.5, -0.15]], bass: true },
+  { id: '8x10b', name: '8x10 Baixo', hp: 35, lp: 3000, lpOrder: 3, peaks: [[80, 5, 1], [500, -2, 1]], taps: [[0.5, 0.3], [1.3, -0.2], [2.2, 0.12]], bass: true },
 ], (x) => `cab.${x.id}`, ['name']);
 
-export function defaultRig(): AmpRig {
+export function defaultRig(instrument: RigInstrument = 'guitar'): AmpRig {
+  const bass = instrument === 'bass';
   return {
     on: true,
+    instrument,
     pedals: Object.fromEntries(PEDALS.map((p) => [p.id, { on: false, p: pedalDefaults(p), ...(p.models ? { model: p.models[0].id } : {}) }])),
-    amp: 'clean',
+    amp: bass ? 'bass' : 'clean',
     knobs: { gain: 0.3, bass: 0.5, mid: 0.5, treble: 0.5, presence: 0.5, master: 0.5 },
-    cab: '2x12',
+    cab: bass ? '8x10b' : '2x12',
     cabMix: 1,
+  };
+}
+
+// ---------- Guitarra ou baixo ----------
+
+const isBassAmp = (id: string) => !!AMPS.find((a) => a.id === id)?.bass;
+const isBassCab = (id: string | undefined) => !!CABS.find((c) => c.id === id)?.bass;
+
+/** Instrumento do rack: o escolhido, ou (projetos antigos) o que o amp — ou, sem amp, a caixa — indica. */
+export function rigInstrument(rig: AmpRig): RigInstrument {
+  if (rig.instrument) return rig.instrument;
+  if (rig.amp !== 'none') return isBassAmp(rig.amp) ? 'bass' : 'guitar';
+  return isBassCab(rig.cab) ? 'bass' : 'guitar';
+}
+
+/** Amps do instrumento, na ordem da lista. */
+export const ampsFor = (inst: RigInstrument) => AMPS.filter((a) => !!a.bass === (inst === 'bass'));
+/** Caixas embutidas do instrumento. */
+export const cabsFor = (inst: RigInstrument) => CABS.filter((c) => !!c.bass === (inst === 'bass'));
+/** O pedal aparece no rack deste instrumento. */
+export const pedalFor = (d: PedalDef, inst: RigInstrument) => !d.only || d.only === inst;
+
+/** Instrumento sugerido para uma trilha nova (trilha de baixo virtual ou com "baixo"/"bass" no nome = baixo). */
+export function guessInstrument(t: { instrument: string; name: string }): RigInstrument {
+  return /bass|baixo|bajo/i.test(`${t.instrument} ${t.name}`) ? 'bass' : 'guitar';
+}
+
+/**
+ * Troca o instrumento do rack: amp e caixa vão para os padrões do novo (se os atuais forem do outro) e os pedais
+ * que só existem no outro instrumento são desligados (senão continuariam soando sem aparecer).
+ */
+export function switchInstrument(rig: AmpRig, inst: RigInstrument): AmpRig {
+  const def = defaultRig(inst);
+  const ampOk = rig.amp === 'none' || isBassAmp(rig.amp) === (inst === 'bass');
+  const cabOk = rig.cab === 'none' || rig.cab === 'user' || isBassCab(rig.cab) === (inst === 'bass');
+  const cabBOk = !rig.cabB || rig.cabB === 'user' || isBassCab(rig.cabB) === (inst === 'bass');
+  const pedals = { ...rig.pedals };
+  for (const d of PEDALS) if (!pedalFor(d, inst) && pedals[d.id]?.on) pedals[d.id] = { ...pedals[d.id], on: false };
+  return {
+    ...rig,
+    instrument: inst,
+    pedals,
+    amp: ampOk ? rig.amp : def.amp,
+    cab: cabOk ? rig.cab : def.cab,
+    ...(cabBOk ? {} : { cabB: undefined }),
   };
 }
 
@@ -286,7 +337,7 @@ function preset(
   cab: string,
   pedals: Record<string, number[] | true | { model: string; p: number[] }> = {},
 ): AmpRig {
-  const r = defaultRig();
+  const r = defaultRig(isBassAmp(amp) ? 'bass' : 'guitar');
   r.amp = amp;
   r.knobs = { ...r.knobs, ...knobs };
   r.cab = cab;
