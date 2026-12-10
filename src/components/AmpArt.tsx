@@ -31,6 +31,15 @@ const defs = (p: string) => (
     <pattern id={`${p}tolexRed`} width="4" height="4" patternUnits="userSpaceOnUse">
       <rect width="4" height="4" fill="#4a1418" /><circle cx="1" cy="1" r="0.7" fill="#5c1c21" /><circle cx="3" cy="3" r="0.6" fill="#350c10" />
     </pattern>
+    <pattern id={`${p}tolexGreen`} width="4" height="4" patternUnits="userSpaceOnUse">
+      <rect width="4" height="4" fill="#1f3a2a" /><circle cx="1" cy="1" r="0.7" fill="#2a4a37" /><circle cx="3" cy="3" r="0.6" fill="#15281d" />
+    </pattern>
+    <linearGradient id={`${p}gold`} x1="0" x2="1">
+      <stop offset="0" stopColor="#8a6a2a" /><stop offset="0.5" stopColor="#e3c47a" /><stop offset="1" stopColor="#8a6a2a" />
+    </linearGradient>
+    <linearGradient id={`${p}smoke`} x1="0" x2="0" y1="0" y2="1">
+      <stop offset="0" stopColor="#2a2a2e" /><stop offset="0.5" stopColor="#141417" /><stop offset="1" stopColor="#0a0a0c" />
+    </linearGradient>
     <pattern id={`${p}sparkle`} width="6" height="6" patternUnits="userSpaceOnUse">
       <rect width="6" height="6" fill="#9ea3a8" /><path d="M0 0 L6 6 M6 0 L0 6" stroke="#c9ced3" strokeWidth="0.6" /><circle cx="3" cy="3" r="0.6" fill="#f4f6f8" />
     </pattern>
@@ -153,6 +162,41 @@ export const AMP_ART: Record<string, Art> = {
         <rect x="28" y="132" width="434" height="14" rx="2" fill="#0b0b0c" />
         <text x="245" y="143" textAnchor="middle" fontFamily="Consolas, monospace" fontWeight="800" fontSize="10" letterSpacing="5" fill="#ff4a3d">ALIEN STUDIO · {tr().rack.highGain}</text>
         {[[14, 14], [476, 14], [14, 146], [476, 146]].map(([x, y]) => <circle key={`${x}${y}`} cx={x} cy={y} r="3" fill="#6a6e74" stroke="#111" />)}
+      </>
+    ),
+  },
+  // Overdrive Boutique: tolex preto com friso dourado fino, painel de vidro fumê e plaqueta oval dourada
+  boutique: {
+    w: 470, h: 150, panel: { x: 18, y: 20, w: 434, h: 66 },
+    draw: (p, lit) => (
+      <>
+        {defs(p)}
+        {handle(235, 14, 100, '#0c0c0c')}
+        <rect x="0" y="12" width="470" height="138" rx="10" fill={`url(#${p}tolex)`} />
+        <rect x="5" y="17" width="460" height="128" rx="7" fill="none" stroke={`url(#${p}gold)`} strokeWidth="1.2" />
+        <rect x="12" y="20" width="446" height="70" rx="4" fill={`url(#${p}smoke)`} stroke="#3a3a40" strokeWidth="1.2" />
+        <path d="M14 22 H456" stroke="#ffffff" strokeOpacity="0.08" strokeWidth="2" />
+        <rect x="12" y="98" width="446" height="40" rx="4" fill={`url(#${p}cloth)`} stroke="#0d0d0d" strokeWidth="1.2" />
+        <ellipse cx="235" cy="118" rx="62" ry="13" fill="#111" stroke={`url(#${p}gold)`} strokeWidth="1.6" />
+        {lit && <ellipse cx="235" cy="118" rx="58" ry="10" fill="#e3c47a" opacity="0.08" />}
+        <text x="235" y="122" textAnchor="middle" fontFamily="Georgia, serif" fontStyle="italic" fontWeight="700" fontSize="12" fill="#e3c47a">Alien Studio</text>
+      </>
+    ),
+  },
+  // Britânico Encorpado: tolex verde-floresta, grade de tecido no alto e painel creme com parafusos de latão
+  thick: {
+    w: 480, h: 165, panel: { x: 20, y: 92, w: 440, h: 62 },
+    draw: (p) => (
+      <>
+        {defs(p)}
+        {handle(240, 14, 130, '#0f1a13')}
+        <rect x="0" y="12" width="480" height="153" rx="4" fill={`url(#${p}tolexGreen)`} />
+        <rect x="12" y="22" width="456" height="62" rx="2" fill={`url(#${p}wheat)`} stroke="#0f1a13" strokeWidth="2" />
+        <g stroke="#7d7258" strokeOpacity="0.5">{Array.from({ length: 11 }, (_, i) => <line key={i} x1="12" x2="468" y1={27 + i * 5.5} y2={27 + i * 5.5} />)}</g>
+        <rect x="178" y="40" width="124" height="26" rx="3" fill="#13261b" stroke="#c9a85a" strokeWidth="1.4" />
+        <text x="240" y="58" textAnchor="middle" fontFamily="Trebuchet MS, sans-serif" fontWeight="800" fontSize="12" letterSpacing="2" fill="#e8dcbc">ALIEN STUDIO</text>
+        <rect x="12" y="88" width="456" height="70" rx="3" fill={`url(#${p}cream)`} stroke="#5d5338" strokeWidth="1.4" />
+        {[[22, 96], [458, 96], [22, 150], [458, 150]].map(([x, y]) => <circle key={`${x}${y}`} cx={x} cy={y} r="2.4" fill={`url(#${p}gold)`} stroke="#4a3d1e" strokeWidth="0.5" />)}
       </>
     ),
   },

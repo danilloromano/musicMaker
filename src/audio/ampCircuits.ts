@@ -24,6 +24,10 @@ export const STACKS = {
   bassman: { R1: 56e3, R2: 1e6, R3: 25e3, R4: 250e3, C1: 250e-12, C2: 20e-9, C3: 20e-9 },
   // Marshall JCM800 2203
   jcm800: { R1: 33e3, R2: 1e6, R3: 25e3, R4: 220e3, C1: 470e-12, C2: 22e-9, C3: 22e-9 },
+  // overdrive "boutique" californiano (estilo ODS): valores aproximados das réplicas, médios mais presentes
+  ods: { R1: 100e3, R2: 250e3, R3: 25e3, R4: 250e3, C1: 500e-12, C2: 22e-9, C3: 22e-9 },
+  // britânico de graves gordos (estilo dos cabeçotes ingleses dos anos 70): capacitor de graves maior
+  thick: { R1: 47e3, R2: 1e6, R3: 25e3, R4: 250e3, C1: 470e-12, C2: 47e-9, C3: 22e-9 },
 } satisfies Record<string, ToneStackParts>;
 
 /** Potenciômetro logarítmico (curva de áudio), como os de graves e médios dos amps. */
@@ -174,6 +178,16 @@ export const AMPS: AmpModel[] = [
     id: 'high', name: 'Alto Ganho', desc: 'Distorção pesada e grave apertado',
     ref: 'Marshall JCM800 "envenenado": um triodo a mais e graves cortados entre estágios',
     stack: STACKS.jcm800, stackPos: 'late', inHp: 120, v1: 1.5, stages: [12, 8, 4], stageHp: 180, stageLp: 7000, bright: 3, power: 1.2, comp: 0.1, out: 0.433,
+  },
+  {
+    id: 'boutique', name: 'Overdrive Boutique', desc: 'Lead suave e vocal, médios cantando, sustain longo',
+    ref: 'Overdrive boutique estilo ODS: EQ logo após o 1º triodo e cascata de ganho macia depois, agudos domados',
+    stack: STACKS.ods, stackPos: 'early', inHp: 50, v1: 1.2, stages: [7, 4], stageHp: 90, stageLp: 6500, bright: 3, power: 1, postLp: 7000, comp: 0.3, out: 1,
+  },
+  {
+    id: 'thick', name: 'Britânico Encorpado', desc: 'Médios-graves gordos, distorção grossa e áspera',
+    ref: 'Cabeçote britânico estilo anos 70: EQ depois dos estágios de ganho, graves cheios entre estágios e potência bem empurrada',
+    stack: STACKS.thick, stackPos: 'late', inHp: 60, v1: 1.5, stages: [10, 6], stageHp: 60, stageLp: 6000, bright: 2, power: 1.5, comp: 0.12, out: 0.41,
   },
   {
     id: 'bass', name: 'Baixo Valvulado', desc: 'Grave cheio, quebra suave no talo',

@@ -305,6 +305,13 @@ export const RIG_PRESETS: { name: string; make: () => AmpRig }[] = tlAll([
   { name: 'Rock Clássico', make: () => preset('crunch', { gain: 0.6, mid: 0.55, treble: 0.55 }, '4x12') },
   { name: 'Hard Rock', make: () => preset('crunch', { gain: 0.8, bass: 0.55, mid: 0.6 }, '4x12', { gate: [0.45, 0.25], boost: [0.5, 0.2] }) },
   { name: 'Hardcore / Metal', make: () => preset('high', { gain: 0.7, bass: 0.6, mid: 0.4, treble: 0.6 }, '4x12', { gate: [0.55, 0.2], overdrive: { model: 'odGreen', p: [0, 0.6, 0.9] } }) },
+  // solo cantado: overdrive boutique com médios à frente, delay curto e um pouco de sala
+  { name: 'Lead Boutique', make: () => preset('boutique', { gain: 0.6, bass: 0.45, mid: 0.65, treble: 0.5 }, '2x12', {
+    delay: [0.4, 0.25, 0.2, 0, 0, 0, 0, 0],
+    reverb: [0.35, 0.5, 0.25, 0],
+  }) },
+  // stoner/doom: britânico encorpado no talo, graves gordos e caixa fechada
+  { name: 'Stoner / Doom', make: () => preset('thick', { gain: 0.75, bass: 0.65, mid: 0.6, treble: 0.45 }, '4x12', { gate: [0.4, 0.3] }) },
   { name: 'Fuzz Anos 60', make: () => preset('clean', { gain: 0.3 }, '2x12', { fuzzbox: { model: 'fuzz', p: [0.7, 0.45, 0.5] } }) },
   // Psicodélico anos 70: fuzz de germânio, phaser lento, delay de fita na colcheia pontuada e mola
   { name: 'Psicodélico 70', make: () => preset('crunch', { gain: 0.45, bass: 0.5, mid: 0.6, treble: 0.55 }, '2x12', {
