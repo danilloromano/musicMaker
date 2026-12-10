@@ -1,8 +1,8 @@
 import { useState } from 'react';
-import { PEDALS, PedalDef, RIG_PRESETS, defaultRig, modelOf, paramsOf, pedalDefaults, pedalOf } from '../audio/amp';
+import { PEDALS, PedalDef, RIG_PRESETS, defaultRig, guessInstrument, modelOf, paramsOf, pedalDefaults, pedalFor, pedalOf, rigInstrument, switchInstrument } from '../audio/amp';
 import { engine } from '../audio/engine';
 import { useStore } from '../store';
-import { AmpRig, Track } from '../types';
+import { AmpRig, RigInstrument, Track } from '../types';
 import { AmpHead, CabView } from './AmpVisuals';
 import { RotaryKnob } from './RotaryKnob';
 import { IrLibraryModal } from './IrLibraryModal';
@@ -23,7 +23,7 @@ export function AmpRack({ track: t }: { track: Track }) {
             ? T.rack.emptyAudio
             : T.rack.emptyInstrument}
         </p>
-        <button className="primary" onClick={() => st.updateTrack(t.id, { amp: defaultRig() })}>{T.rack.turnOn}</button>
+        <button className="primary" onClick={() => st.updateTrack(t.id, { amp: defaultRig(guessInstrument(t)) })}>{T.rack.turnOn}</button>
       </div>
     );
   }
@@ -43,6 +43,14 @@ export function AmpRack({ track: t }: { track: Track }) {
     const ps = pedalOf(cur, d);
     const saved = { ...ps.saved, [modelOf(d, ps.model)!.id]: ps.p };
     set({ pedals: { ...cur.pedals, [d.id]: { ...ps, model: id, p: saved[id] ?? pedalDefaults(d, id), saved } } }, true);
+  };
+
+  const inst = rigInstrument(rig);
+  // pedais do instrumento; um do outro que esteja ligado (projeto antigo) continua aparecendo, para dar para desligar
+  const shown = (d: PedalDef) => pedalFor(d, inst) || pedalState(d).on;
+  const presets = RIG_PRESETS.filter((p) => rigInstrument(p.make()) === inst);
+  const chooseInstrument = (i: RigInstrument) => {
+    if (i !== inst) set(switchInstrument(current(), i), true);
   };
 
   const pedal = (d: PedalDef) => {
@@ -206,9 +214,16 @@ export function AmpRack({ track: t }: { track: Track }) {
         <button className={rig.on ? 'toggle on' : 'toggle'} onClick={() => set({ on: !rig.on }, true)} title={T.rack.rackToggle}>
           ⏻ {rig.on ? T.rack.rackOn : T.rack.rackOff}
         </button>
+        <div className="seg rack-inst" role="radiogroup" aria-label={T.rack.instrument} title={T.rack.instrumentTitle}>
+          {(['guitar', 'bass'] as const).map((i) => (
+            <button key={i} role="radio" aria-checked={inst === i} className={inst === i ? 'on' : ''} onClick={() => chooseInstrument(i)}>
+              {i === 'guitar' ? T.rack.guitar : T.rack.bass}
+            </button>
+          ))}
+        </div>
         <span className="rack-lbl">{T.rack.presets}</span>
         <div className="presets">
-          {RIG_PRESETS.map((p) => (
+          {presets.map((p) => (
             <button key={p.name} onClick={() => st.updateTrack(t.id, { amp: { ...p.make(), irId: rig.irId, irName: rig.irName, irB: rig.irB, irBName: rig.irBName } })}>
               {p.name}
             </button>
@@ -218,7 +233,7 @@ export function AmpRack({ track: t }: { track: Track }) {
       </div>
 
       <div className="rack-chain">
-        {PEDALS.filter((d) => !d.post).map(pedal)}
+        {PEDALS.filter((d) => !d.post && shown(d)).map(pedal)}
 
         <AmpHead rig={rig} power={rig.on} set={set} />
         <CabView
@@ -229,7 +244,7 @@ export function AmpRack({ track: t }: { track: Track }) {
         />
         {irLib && <IrLibraryModal trackId={t.id} onClose={() => setIrLib(false)} />}
 
-        {PEDALS.filter((d) => d.post).map(pedal)}
+        {PEDALS.filter((d) => d.post && shown(d)).map(pedal)}
       </div>
     </div>
   );

@@ -1,11 +1,9 @@
-import { AMPS, CABS } from '../audio/amp';
+import { AMPS, CABS, ampsFor, cabsFor, rigInstrument } from '../audio/amp';
 import { AmpRig } from '../types';
 import { AMP_ART, ArtSvg, CAB_ART } from './AmpArt';
 import { RotaryKnob } from './RotaryKnob';
 import { useT } from '../i18n';
 
-/** Ordem de escolha nos seletores (‹ ›), incluindo as opções "sem amp" e "sem caixa". */
-const AMP_IDS = [...AMPS.map((a) => a.id), 'none'];
 
 const KNOBS = [
   ['gain', 0.3],
@@ -36,7 +34,9 @@ function Picker({ label, name, onPrev, onNext }: { label: string; name: string; 
 export function AmpHead({ rig, power, set }: { rig: AmpRig; power: boolean; set: (p: Partial<AmpRig>, history?: boolean) => void }) {
   const model = AMPS.find((a) => a.id === rig.amp);
   const art = AMP_ART[rig.amp] ?? AMP_ART.none;
-  const choose = (dir: 1 | -1) => set({ amp: cycle(AMP_IDS, rig.amp, dir) }, true);
+  // ordem de escolha nos seletores (‹ ›): os amps do instrumento do rack e "sem amp"
+  const ids = [...ampsFor(rigInstrument(rig)).map((a) => a.id), 'none'];
+  const choose = (dir: 1 | -1) => set({ amp: cycle(ids, rig.amp, dir) }, true);
   const lit = power && !!model;
   const t = useT();
   return (
@@ -78,9 +78,11 @@ const fmtHz = (hz: number) => (hz >= 1000 ? `${(hz / 1000).toFixed(1)}k` : `${hz
 export function CabView({
   rig, set, onLibrary, irMissing,
 }: { rig: AmpRig; set: (p: Partial<AmpRig>, history?: boolean) => void; onLibrary: () => void; irMissing: boolean }) {
-  const ids = [...CABS.map((c) => c.id), ...(rig.irId ? ['user'] : []), 'none'];
+  // só as caixas do instrumento do rack (os IRs do usuário valem para os dois)
+  const cabs = cabsFor(rigInstrument(rig));
+  const ids = [...cabs.map((c) => c.id), ...(rig.irId ? ['user'] : []), 'none'];
   const choose = (dir: 1 | -1) => set({ cab: cycle(ids, rig.cab, dir) }, true);
-  const idsB = ['none', ...CABS.map((c) => c.id), ...(rig.irB ? ['user'] : [])];
+  const idsB = ['none', ...cabs.map((c) => c.id), ...(rig.irB ? ['user'] : [])];
   const chooseB = (dir: 1 | -1) => {
     const cabB = cycle(idsB, rig.cabB ?? 'none', dir);
     set({ cabB: cabB === 'none' ? undefined : cabB, cabBlend: rig.cabBlend ?? 0.5 }, true);

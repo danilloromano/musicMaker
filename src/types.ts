@@ -167,8 +167,13 @@ export interface PedalState {
 }
 
 /** Rack de guitarra/baixo: pedais → amplificador → caixa (impulse response) → pedais de modulação/tempo. */
+/** Instrumento do rack: cada um mostra só os amps, caixas, pedais e timbres dele. */
+export type RigInstrument = 'guitar' | 'bass';
+
 export interface AmpRig {
   on: boolean;
+  /** guitarra ou baixo (ausente nos projetos antigos: deduzido do amp e da caixa, ver rigInstrument) */
+  instrument?: RigInstrument;
   pedals: Record<string, PedalState>;
   amp: string; // modelo do amplificador ('none' = sem amp)
   knobs: { gain: number; bass: number; mid: number; treble: number; presence: number; master: number }; // 0..1

@@ -173,6 +173,8 @@ export interface AmpModel {
   /** quanto do volume perdido no pot de ganho é devolvido na saída (0 = nada, 1 = tudo): o Ganho mexe na sujeira, não só no volume */
   comp: number;
   out: number; // compensação de volume (ajustada na simulação)
+  /** amp de baixo (o rack no modo Baixo mostra só estes; no modo Guitarra, só os outros) */
+  bass?: boolean;
 }
 
 export const AMPS: AmpModel[] = [
@@ -244,17 +246,17 @@ export const AMPS: AmpModel[] = [
   {
     id: 'bass', name: 'Baixo Valvulado', desc: 'Grave cheio, quebra suave no talo',
     ref: 'Tone stack Fender 5F6-A Bassman; EQ depois do seguidor de catodo',
-    stack: STACKS.bassman, stackPos: 'late', inHp: 20, v1: 1, stages: [2.5], stageHp: 15, stageLp: 10000, bright: 0, power: 1, comp: 0.6, out: 0.815,
+    stack: STACKS.bassman, stackPos: 'late', inHp: 20, v1: 1, stages: [2.5], stageHp: 15, stageLp: 10000, bright: 0, power: 1, comp: 0.6, out: 0.815, bass: true,
   },
   {
     id: 'svt', name: 'Baixo de Palco', desc: 'Grave enorme e rosnado, médios cavados, quebra com peso',
     ref: 'Cabeçote de baixo valvulado de 300 W estilo SVT: graves fundos, médios cavados, pré com dois estágios e potência (6550) com muita folga',
-    stack: STACKS.svt, stackPos: 'late', inHp: 15, v1: 1.2, stages: [4], stageHp: 15, stageLp: 8000, bright: 2, power: 1.3, postLp: 7000, comp: 0.5, out: 0.79,
+    stack: STACKS.svt, stackPos: 'late', inHp: 15, v1: 1.2, stages: [4], stageHp: 15, stageLp: 8000, bright: 2, power: 1.3, postLp: 7000, comp: 0.5, out: 0.79, bass: true,
   },
   {
     id: 'gk', name: 'Baixo Transistorizado', desc: 'Ataque estalado e agudos brilhantes, grave firme, muita folga',
     ref: 'Cabeçote de baixo transistorizado estilo Gallien-Krueger RB: curva em sorriso, muita folga, pouca saturação; as curvas de válvula aqui trabalham quase sempre na região linear',
-    stack: STACKS.gk, stackPos: 'late', inHp: 20, v1: 0.6, stages: [2], stageHp: 20, stageLp: 14000, bright: 4, power: 0.7, comp: 0.8, out: 2.99,
+    stack: STACKS.gk, stackPos: 'late', inHp: 20, v1: 0.6, stages: [2], stageHp: 20, stageLp: 14000, bright: 4, power: 0.7, comp: 0.8, out: 2.99, bass: true,
   },
 ];
 
