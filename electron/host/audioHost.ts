@@ -76,19 +76,24 @@ try {
 }
 const sendStatus = () => send({ type: 'status', ...status });
 
+/** Última lista lida com a placa fechada. */
+let known: LowLatencyDevice[] = [];
+
 function devices(): { devices: LowLatencyDevice[]; error?: string } {
+  // com um stream aberto, o ASIO não deixa outra instância consultar as placas (a lista viria vazia e a
+  // interface perderia a placa em uso): devolve a última lista lida
+  if (rt) return { devices: known };
   try {
     const r = new RtAudio(API);
-    return {
-      devices: r.getDevices().map((d) => ({
-        id: d.id,
-        name: d.name,
-        inputs: d.inputChannels,
-        outputs: d.outputChannels,
-        rates: d.sampleRates,
-        preferredRate: d.preferredSampleRate,
-      })),
-    };
+    known = r.getDevices().map((d) => ({
+      id: d.id,
+      name: d.name,
+      inputs: d.inputChannels,
+      outputs: d.outputChannels,
+      rates: d.sampleRates,
+      preferredRate: d.preferredSampleRate,
+    }));
+    return { devices: known };
   } catch (e) {
     return { devices: [], error: String((e as Error).message ?? e) };
   }

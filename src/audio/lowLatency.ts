@@ -90,10 +90,11 @@ function sync() {
   const key = want ? `${s.llDeviceId}:${s.llBuffer}:${s.llSafe}:${rate}` : '';
   if (key !== openKey) {
     if (key) {
-      const dev = s.llDevices.find((d) => d.id === s.llDeviceId);
-      if (!dev) return;
-      openKey = key;
-      send({ type: 'start', deviceId: dev.id, buffer: s.llBuffer, safety: s.llSafe ? 1 : 0, rate });
+      // placa fora da lista (ainda não listada): abre quando ela aparecer, mas segue ajustando ganho e rack abaixo
+      if (dev0) {
+        openKey = key;
+        send({ type: 'start', deviceId: dev0.id, buffer: s.llBuffer, safety: s.llSafe ? 1 : 0, rate });
+      }
     } else {
       openKey = '';
       if (s.llStatus.running) send({ type: 'stop' });
