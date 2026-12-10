@@ -236,6 +236,41 @@ export const AMP_ART: Record<string, Art> = {
       </>
     ),
   },
+  // Retificador Americano: chassi preto, frente de aço grafite parafusada e grade de fendas horizontais
+  rectifier: {
+    w: 490, h: 160, panel: { x: 22, y: 24, w: 446, h: 66 },
+    draw: (p, lit) => (
+      <>
+        {defs(p)}
+        {handle(245, 14, 130, '#0a0a0a')}
+        <rect x="0" y="12" width="490" height="148" rx="5" fill={`url(#${p}tolex)`} />
+        <rect x="10" y="20" width="470" height="76" rx="2" fill="#2a2c30" stroke="#0c0c0d" strokeWidth="2" />
+        <g stroke="#000" strokeOpacity="0.25">{Array.from({ length: 15 }, (_, i) => <line key={i} x1="10" x2="480" y1={22 + i * 5} y2={22 + i * 5} />)}</g>
+        {[[18, 28], [472, 28], [18, 88], [472, 88]].map(([x, y]) => <g key={`${x}${y}`}><circle cx={x} cy={y} r="3.2" fill="#7c8088" stroke="#111" /><path d={`M${x - 2} ${y} h4`} stroke="#222" /></g>)}
+        <rect x="10" y="102" width="470" height="50" rx="2" fill="#0a0a0b" />
+        {Array.from({ length: 7 }, (_, i) => <rect key={i} x="20" y={107 + i * 6.3} width="450" height="3" rx="1.5" fill={lit && i === 3 ? '#e04b2a' : '#26272a'} />)}
+        <rect x="190" y="116" width="110" height="20" rx="2" fill="#2a2c30" stroke="#7c8088" />
+        <text x="245" y="130" textAnchor="middle" fontFamily="Consolas, monospace" fontWeight="800" fontSize="10" letterSpacing="3" fill="#d9dce0">ALIEN STUDIO</text>
+      </>
+    ),
+  },
+  // Classe A Britânico: tolex azul-marinho, faixa cromada no alto, grade de tecido prateado e cantoneiras
+  classA: {
+    w: 470, h: 160, panel: { x: 18, y: 24, w: 434, h: 64 },
+    draw: (p) => (
+      <>
+        {defs(p)}
+        {handle(235, 14, 110, '#0d1626')}
+        <rect x="0" y="12" width="470" height="148" rx="8" fill="#1b2a44" />
+        <rect x="0" y="12" width="470" height="148" rx="8" fill={`url(#${p}tolex)`} opacity="0.35" />
+        <rect x="10" y="20" width="450" height="72" rx="3" fill={`url(#${p}alu)`} stroke="#4a5568" strokeWidth="1.4" />
+        <rect x="10" y="98" width="450" height="52" rx="3" fill={`url(#${p}sparkle)`} stroke="#0d1626" strokeWidth="1.5" />
+        <rect x="175" y="112" width="120" height="24" rx="12" fill="#1b2a44" stroke="#c9ced3" strokeWidth="1.2" />
+        <text x="235" y="128" textAnchor="middle" fontFamily="Trebuchet MS, sans-serif" fontWeight="800" fontSize="11" letterSpacing="2" fill="#e8edf3">ALIEN STUDIO</text>
+        <g transform="translate(0 12)">{corners(470, 148, 14)}</g>
+      </>
+    ),
+  },
   // Baixo Valvulado: frente de alumínio com orelhas de rack e alças laterais, faixa azul e grade de ventilação
   bass: {
     w: 480, h: 160, panel: { x: 46, y: 72, w: 388, h: 64 },

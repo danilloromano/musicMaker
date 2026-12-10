@@ -26,6 +26,11 @@ export const STACKS = {
   jcm800: { R1: 33e3, R2: 1e6, R3: 25e3, R4: 220e3, C1: 470e-12, C2: 22e-9, C3: 22e-9 },
   // lead moderno de alto ganho (estilo SLO-100): slope maior que o do JCM800
   slo: { R1: 47e3, R2: 1e6, R3: 25e3, R4: 250e3, C1: 470e-12, C2: 22e-9, C3: 22e-9 },
+  // retificador americano de alto ganho (estilo Dual Rectifier): agudos com capacitor maior, valores aproximados
+  rect: { R1: 47e3, R2: 1e6, R3: 25e3, R4: 250e3, C1: 680e-12, C2: 22e-9, C3: 22e-9 },
+  // classe A britânico (estilo AC30 Top Boost): o circuito real só tem graves e agudos; aqui um TMB com médios
+  // bem cavados e agudos abertos, que dá o "brilho de sino"
+  topboost: { R1: 100e3, R2: 1e6, R3: 10e3, R4: 1e6, C1: 100e-12, C2: 47e-9, C3: 22e-9 },
   // britânico dos anos 60 sem master (estilo 1959 Super Lead "plexi")
   plexi: { R1: 33e3, R2: 1e6, R3: 25e3, R4: 220e3, C1: 500e-12, C2: 22e-9, C3: 22e-9 },
   // overdrive "boutique" californiano (estilo ODS): valores aproximados das réplicas, médios mais presentes
@@ -202,6 +207,16 @@ export const AMPS: AmpModel[] = [
     id: 'vintage', name: 'Britânico Vintage', desc: 'Rugido dos anos 60/70, sujeira das válvulas de potência',
     ref: 'Britânico sem master estilo 1959 Super Lead (canais em ponte): pouco ganho no pré, capacitor bright forte, potência saturando',
     stack: STACKS.plexi, stackPos: 'late', inHp: 50, v1: 1.5, stages: [5], stageHp: 60, stageLp: 10000, bright: 7, power: 1.9, comp: 0.3, out: 0.513,
+  },
+  {
+    id: 'rectifier', name: 'Retificador Americano', desc: 'Alto ganho moderno, grave enorme e solto, médios cavados',
+    ref: 'Alto ganho americano estilo Dual Rectifier: três triodos em cascata, EQ depois do ganho, graves mais soltos entre estágios e potência empurrada',
+    stack: STACKS.rect, stackPos: 'late', inHp: 70, v1: 1.5, stages: [14, 10, 6], stageHp: 70, stageLp: 6500, bright: 2, power: 1.6, comp: 0.1, out: 0.372,
+  },
+  {
+    id: 'classA', name: 'Classe A Britânico', desc: 'Brilho de sino, quebra cedo e responde à palhetada',
+    ref: 'Classe A britânico estilo AC30 Top Boost: pouco ganho no pré, agudos abertos, válvulas de potência saturando cedo (sem realimentação)',
+    stack: STACKS.topboost, stackPos: 'late', inHp: 40, v1: 1.5, stages: [4], stageHp: 40, stageLp: 12000, bright: 4, power: 1.8, postLp: 10000, comp: 0.4, out: 0.589,
   },
   {
     id: 'bass', name: 'Baixo Valvulado', desc: 'Grave cheio, quebra suave no talo',
