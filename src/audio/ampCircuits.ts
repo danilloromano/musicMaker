@@ -33,6 +33,9 @@ export const STACKS = {
   topboost: { R1: 100e3, R2: 1e6, R3: 10e3, R4: 1e6, C1: 100e-12, C2: 47e-9, C3: 22e-9 },
   // metal americano (estilo 5150): capacitor de agudos pequeno, valores aproximados
   metal: { R1: 47e3, R2: 1e6, R3: 25e3, R4: 250e3, C1: 250e-12, C2: 22e-9, C3: 22e-9 },
+  // baixo valvulado de palco (estilo SVT): capacitores de graves e médios maiores, grave fundo e médios cavados em 500 Hz.
+  // O circuito real tem outro EQ (graves/médios com frequência/agudos); aqui um TMB que chega perto da curva
+  svt: { R1: 47e3, R2: 1e6, R3: 25e3, R4: 250e3, C1: 250e-12, C2: 47e-9, C3: 47e-9 },
   // britânico dos anos 60 sem master (estilo 1959 Super Lead "plexi")
   plexi: { R1: 33e3, R2: 1e6, R3: 25e3, R4: 220e3, C1: 500e-12, C2: 22e-9, C3: 22e-9 },
   // overdrive "boutique" californiano (estilo ODS): valores aproximados das réplicas, médios mais presentes
@@ -239,6 +242,11 @@ export const AMPS: AmpModel[] = [
     id: 'bass', name: 'Baixo Valvulado', desc: 'Grave cheio, quebra suave no talo',
     ref: 'Tone stack Fender 5F6-A Bassman; EQ depois do seguidor de catodo',
     stack: STACKS.bassman, stackPos: 'late', inHp: 20, v1: 1, stages: [2.5], stageHp: 15, stageLp: 10000, bright: 0, power: 1, comp: 0.6, out: 0.815,
+  },
+  {
+    id: 'svt', name: 'Baixo de Palco', desc: 'Grave enorme e rosnado, médios cavados, quebra com peso',
+    ref: 'Cabeçote de baixo valvulado de 300 W estilo SVT: graves fundos, médios cavados, pré com dois estágios e potência (6550) com muita folga',
+    stack: STACKS.svt, stackPos: 'late', inHp: 15, v1: 1.2, stages: [4], stageHp: 15, stageLp: 8000, bright: 2, power: 1.3, postLp: 7000, comp: 0.5, out: 0.79,
   },
 ];
 

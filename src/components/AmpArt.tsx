@@ -344,6 +344,25 @@ export const AMP_ART: Record<string, Art> = {
       </>
     ),
   },
+  // Baixo de Palco: cabeçote alto e pesado em tolex preto, painel prateado escovado e grade de metal com fendas verticais
+  svt: {
+    w: 490, h: 170, panel: { x: 22, y: 96, w: 446, h: 64 },
+    draw: (p, lit) => (
+      <>
+        {defs(p)}
+        {[60, 430].map((cx) => <g key={cx}>{handle(cx, 14, 70, '#111')}</g>)}
+        <rect x="0" y="12" width="490" height="158" rx="6" fill={`url(#${p}tolex)`} />
+        <rect x="12" y="22" width="466" height="66" rx="3" fill="#0c0c0d" stroke="#3a3c40" strokeWidth="1.5" />
+        {Array.from({ length: 30 }, (_, i) => <rect key={i} x={22 + i * 15.2} y="28" width="7" height="54" rx="3.5" fill={lit ? '#2a1410' : '#1c1d20'} />)}
+        {lit && <ellipse cx="245" cy="55" rx="220" ry="26" fill={`url(#${p}glow)`} opacity="0.35" />}
+        <rect x="12" y="94" width="466" height="68" rx="3" fill={`url(#${p}alu)`} stroke="#5d6066" strokeWidth="1.2" />
+        <g stroke="#ffffff" strokeOpacity="0.25">{Array.from({ length: 13 }, (_, i) => <line key={i} x1="12" x2="478" y1={97 + i * 5} y2={97 + i * 5} />)}</g>
+        <rect x="185" y="46" width="120" height="20" rx="2" fill="#0c0c0d" stroke="#c9ced3" strokeWidth="1" />
+        <text x="245" y="60" textAnchor="middle" fontFamily="Consolas, monospace" fontWeight="800" fontSize="10" letterSpacing="3" fill="#e8edf3">ALIEN STUDIO</text>
+        <g transform="translate(0 12)">{corners(490, 158, 16)}</g>
+      </>
+    ),
+  },
   // Sem amp: caixinha de linha direta
   none: {
     w: 300, h: 110, panel: { x: 16, y: 26, w: 268, h: 64 },
