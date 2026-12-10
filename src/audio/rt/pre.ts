@@ -1,6 +1,6 @@
 // Pedais de antes do amp (mono), como os do rack do app (amp.ts): mesmos filtros, curvas e valores.
 import { Curve } from './curves';
-import { Biquad, Highpass1, Shaper, applyGain } from './dsp';
+import { Biquad, Highpass1, Shaper, applyGain, tiny } from './dsp';
 import { COMP_REF, EQ_BANDS, HARMONY_DEF, HARMONY_STEPS, compSettings, envFilterSettings, expMap, harmonyKey, harmonyStep, pitchRatio, wahFreq } from './pedalMath';
 import { HarmonyCore, OctaveCore, PitchCore, UnivibeCore } from './cores';
 import { Fx, add, copy, f32, gateTable, num, scale } from './base';
@@ -517,8 +517,9 @@ class EnvFilter extends Fx {
       p2 = p1; p1 = x; l2 = l1; l1 = yb;
       b[i] = yl * (lg0 + dlg * k) + yb * (bg0 + dbg * k) + x * (d0 + dd * k);
     }
-    this.l1 = l1; this.l2 = l2; this.m1 = m1; this.m2 = m2;
-    this.p1 = p1; this.p2 = p2; this.n1 = n1; this.n2 = n2;
+    // estados desprezíveis viram zero (subnormais deixam o processamento muito lento no silêncio)
+    this.l1 = tiny(l1); this.l2 = tiny(l2); this.m1 = tiny(m1); this.m2 = tiny(m2);
+    this.p1 = tiny(p1); this.p2 = tiny(p2); this.n1 = tiny(n1); this.n2 = tiny(n2);
   }
   set(p: number[], snap: boolean) {
     const s = envFilterSettings(p);
@@ -841,10 +842,10 @@ export class Wah extends Fx {
       y1 = y;
       b[i] = y * (w0 + dw * (i + 1)) + x * 0.12;
     }
-    this.x1 = x1;
-    this.x2 = x2;
-    this.y1 = y1;
-    this.y2 = y2;
+    this.x1 = tiny(x1);
+    this.x2 = tiny(x2);
+    this.y1 = tiny(y1);
+    this.y2 = tiny(y2);
   }
   set([pos, sens, res, mode]: number[], snap: boolean) {
     const auto = (this.auto = num(mode, 0) >= 0.5);
