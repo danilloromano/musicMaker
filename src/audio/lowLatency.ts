@@ -68,12 +68,13 @@ export function setLowLatencyMuted(mute: boolean) {
 }
 
 /** Escolhas do usuário (salvas como preferência do computador). */
-export function setLowLatency(patch: { monitorEngine?: 'system' | 'low'; llDeviceId?: number; llBuffer?: number; llSafe?: boolean }) {
+export function setLowLatency(patch: { monitorEngine?: 'system' | 'low'; llDeviceId?: number; llBuffer?: number; llSafe?: boolean; llInGain?: number }) {
   useStore.getState().set(patch);
   if (patch.monitorEngine) savePref('mm.monitorEngine', patch.monitorEngine);
   if (patch.llDeviceId !== undefined) savePref('mm.llDevice', String(patch.llDeviceId));
   if (patch.llBuffer) savePref('mm.llBuffer', String(patch.llBuffer));
   if (patch.llSafe !== undefined) savePref('mm.llSafe', patch.llSafe ? '1' : '0');
+  if (patch.llInGain !== undefined) savePref('mm.llInGain', String(patch.llInGain));
 }
 
 /** Abre/fecha a placa e ajusta a monitoração conforme o estado do app. */
@@ -103,10 +104,11 @@ function sync() {
   const on = want && s.monitor && !muted && t?.kind === 'audio' && !t.mute;
   const gain = on ? faderGain(t.volume) : 0;
   if (s.llStatus.running) syncRig(t, s.llStatus.rate);
-  const m = `${s.inputChannel}:${gain.toFixed(4)}`;
+  const input = 10 ** (s.llInGain / 20);
+  const m = `${s.inputChannel}:${input.toFixed(5)}:${gain.toFixed(4)}`;
   if (m !== lastMonitor) {
     lastMonitor = m;
-    send({ type: 'monitor', channel: s.inputChannel, gain });
+    send({ type: 'monitor', channel: s.inputChannel, input, gain });
   }
 }
 

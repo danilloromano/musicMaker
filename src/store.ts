@@ -114,6 +114,8 @@ interface State {
   llBuffer: number;
   /** 1 bloco de folga na saída (mais 1,5 ms a 64 amostras, sem estalos se o processo atrasar) */
   llSafe: boolean;
+  /** ganho de entrada da monitoração de baixa latência, em dB (antes do rack) */
+  llInGain: number;
   llStatus: HostStatus;
   llMeter: { peak: number; loadAvg: number; loadMax: number; budget: number; late: number } | null;
 
@@ -212,13 +214,15 @@ export const useStore = create<State>((set, get) => ({
   inputMuted: false,
   monitor: false,
 
-  monitorEngine: pref('mm.monitorEngine') === 'low' ? 'low' : 'system',
+  // baixa latência por padrão: sem placa/driver (ou no navegador) a monitoração cai sozinha no áudio do sistema
+  monitorEngine: pref('mm.monitorEngine') === 'system' ? 'system' : 'low',
   llAvailable: false,
   llApi: '',
   llDevices: [],
   llDeviceId: pref('mm.llDevice') ? +pref('mm.llDevice')! : null,
   llBuffer: +(pref('mm.llBuffer') ?? 64) || 64,
   llSafe: pref('mm.llSafe') !== '0',
+  llInGain: Number.isFinite(+(pref('mm.llInGain') ?? 0)) ? +(pref('mm.llInGain') ?? 0) : 0,
   llStatus: { running: false, deviceId: null, buffer: 0, rate: 0, latencyMs: 0, error: null },
   llMeter: null,
 
