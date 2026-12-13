@@ -2,7 +2,7 @@
 // usuário no formato que o processador recebe e gera os IRs (caixas e reverb) na taxa de quem vai tocar.
 // Usado pelo AudioWorklet do rack (rigNode.ts) e pela monitoração de baixa latência (lowLatency.ts).
 import type { AmpRig, MusicKey } from '../types';
-import { CABS, PEDALS, cabIR, convolverScale, modelOf, pedalOf, prepIr, reverbIR } from './amp';
+import { CABS, PEDALS, cabIR, convolverScale, micOf, micTag, modelOf, pedalOf, prepIr, reverbIR, type MicChoice } from './amp';
 import { AMPS } from './ampCircuits';
 import type { RtRig } from './lowLatencyProtocol';
 import { REVERB_TYPES, reverbStep, reverbType } from './rt/pedalMath';
@@ -35,7 +35,7 @@ export function toRtRig(
           blend: a.cabBlend ?? 0.5,
           low: a.cabLow ?? 0,
           high: a.cabHigh ?? 0,
-          irKey: `${rate}|${hasA ? (a.cab === 'user' ? `u:${a.irId}` : a.cab) : '-'}|${hasB ? (a.cabB === 'user' ? `u:${a.irB}` : a.cabB) : '-'}`,
+          irKey: `${rate}|${hasA ? (a.cab === 'user' ? `u:${a.irId}` : `${a.cab}:${micTag(micOf(a, 'a'))}`) : '-'}|${hasB ? (a.cabB === 'user' ? `u:${a.irB}` : `${a.cabB}:${micTag(micOf(a, 'b'))}`) : '-'}`,
         }
       : null,
   };
@@ -45,9 +45,9 @@ export function toRtRig(
  * IR de uma caixa na taxa pedida, com o mesmo volume do ConvolverNode do rack de nós: as embutidas com a
  * normalização dele (aplicada aqui), as do usuário já igualadas por prepIr. Um canal por canal do IR (até 2).
  */
-export function cabIrData(rate: number, cab: string | undefined, user: AudioBuffer | undefined): Float32Array[] | null {
+export function cabIrData(rate: number, cab: string | undefined, user: AudioBuffer | undefined, mic?: MicChoice): Float32Array[] | null {
   const ctx = new OfflineAudioContext(1, 1, rate);
-  const b = cab === 'user' ? (user ? prepIr(ctx, user) : null) : cab ? cabIR(ctx, cab) : null;
+  const b = cab === 'user' ? (user ? prepIr(ctx, user) : null) : cab ? cabIR(ctx, cab, mic) : null;
   if (!b) return null;
   const g = cab === 'user' ? 1 : convolverScale(b);
   const chans = Math.min(2, b.numberOfChannels);
@@ -57,8 +57,8 @@ export function cabIrData(rate: number, cab: string | undefined, user: AudioBuff
 /** IRs das caixas A e B do rack. */
 export function cabIrs(a: AmpRig, rate: number, getBuffer: (id: string) => AudioBuffer | undefined) {
   return {
-    a: cabIrData(rate, a.cab, a.irId ? getBuffer(a.irId) : undefined),
-    b: cabIrData(rate, a.cabB, a.irB ? getBuffer(a.irB) : undefined),
+    a: cabIrData(rate, a.cab, a.irId ? getBuffer(a.irId) : undefined, micOf(a, 'a')),
+    b: cabIrData(rate, a.cabB, a.irB ? getBuffer(a.irB) : undefined, micOf(a, 'b')),
   };
 }
 

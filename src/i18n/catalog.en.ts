@@ -4,6 +4,8 @@ import type { CatalogTexts } from './catalog';
 
 export const catalogEn: CatalogTexts = {
   byKey: {
+    // microfone de fita é "ribbon" (nos pedais, "Fita" é a fita magnética: "Tape")
+    'mic.ribbon.name': 'Ribbon',
     // "Tom" do harmonizador é o tom da música; nos outros pedais, o timbre
     'pedal.harmony.p0.label': 'Key',
     // faixas da análise (A/B do master): regiões do espectro, não botões de tom
@@ -334,6 +336,11 @@ export const catalogEn: CatalogTexts = {
     "1x8 Pequena": "1x8 Small",
     "4x10 Baixo": "4x10 Bass",
     "8x10 Baixo": "8x10 Bass",
+    "Dinâmico": "Dynamic",
+    "Médios na frente e presença: o som clássico de guitarra gravada": "Forward mids and presence: the classic recorded guitar sound",
+    "Condensador": "Condenser",
+    "Aberto e detalhado: mais agudo, mais grave e menos médio anasalado": "Open and detailed: more highs, more lows and less nasal mids",
+    "Escuro e macio: o agudo cai cedo e o grave fica encorpado; doma o drive": "Dark and smooth: highs roll off early and lows get fuller; tames drive",
     "Limpo Cristalino": "Crystal Clean",
     "Funk": "Funk",
     "Reggae Skank": "Reggae Skank",

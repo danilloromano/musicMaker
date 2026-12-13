@@ -1,4 +1,4 @@
-import { AMPS, CABS, ampsFor, cabsFor, rigInstrument } from '../audio/amp';
+import { AMPS, CABS, MICS, MIC_STEPS, ampsFor, cabsFor, micOf, rigInstrument } from '../audio/amp';
 import { AmpRig } from '../types';
 import { AMP_ART, ArtSvg, CAB_ART } from './AmpArt';
 import { RotaryKnob } from './RotaryKnob';
@@ -74,6 +74,39 @@ const highHz = (v: number) => (v >= 0.99 ? 0 : Math.round(HIGH_A * (HIGH_B / HIG
 const highV = (hz?: number) => (hz ? Math.log(hz / HIGH_A) / Math.log(HIGH_B / HIGH_A) : 1);
 const fmtHz = (hz: number) => (hz >= 1000 ? `${(hz / 1000).toFixed(1)}k` : `${hz}`);
 
+// o mic só vale nas caixas embutidas (o IR do usuário já tem o mic gravado nele)
+const builtin = (cab: string | undefined) => CABS.some((c) => c.id === cab);
+
+/** Microfone de uma caixa (A ou B): o modelo e a posição, do centro do cone à borda. */
+function MicControls({ rig, set, which }: { rig: AmpRig; set: (p: Partial<AmpRig>, history?: boolean) => void; which: 'a' | 'b' }) {
+  const t = useT();
+  const mic = micOf(rig, which);
+  const spec = MICS.find((m) => m.id === mic.mic)!;
+  const label = which === 'a' ? t.rack.micA : t.rack.micB;
+  const choose = (dir: 1 | -1) => {
+    const id = cycle(MICS.map((m) => m.id), mic.mic, dir);
+    set(which === 'a' ? { micA: id } : { micB: id }, true);
+  };
+  const pos = (which === 'a' ? rig.micPosA : rig.micPosB) ?? 0.5;
+  return (
+    <>
+      <div title={`${label}: ${spec.desc}`}>
+        <Picker label={label} name={`${label}: ${spec.name}`} onPrev={() => choose(-1)} onNext={() => choose(1)} />
+      </div>
+      <div className="cab-mix" title={t.rack.micPosTitle}>
+        <RotaryKnob
+          label={t.rack.micPos}
+          size={26}
+          value={pos}
+          reset={0.5}
+          fmt={(v) => t.rack.micPositions[Math.round(v * MIC_STEPS)]}
+          onChange={(v) => set(which === 'a' ? { micPosA: v } : { micPosB: v })}
+        />
+      </div>
+    </>
+  );
+}
+
 /** Gabinete com grade de tecido e falantes; abaixo, as caixas A e B, a biblioteca de IRs, o mix e os cortes. */
 export function CabView({
   rig, set, onLibrary, irMissing,
@@ -117,6 +150,12 @@ export function CabView({
           <RotaryKnob label={t.rack.highCut} size={26} value={highV(rig.cabHigh)} reset={1} fmt={(v) => (highHz(v) ? `${fmtHz(highHz(v))} Hz` : t.rack.off)} onChange={(v) => set({ cabHigh: highHz(v) || undefined })} />
         </div>
       </div>
+      {(builtin(rig.cab) || builtin(rig.cabB)) && (
+        <div className="cab-tools">
+          {builtin(rig.cab) && <MicControls rig={rig} set={set} which="a" />}
+          {builtin(rig.cabB) && <MicControls rig={rig} set={set} which="b" />}
+        </div>
+      )}
       {irMissing && <small className="warn">{t.rack.irMissing}</small>}
     </div>
   );

@@ -272,6 +272,36 @@ export const CABS: CabSpec[] = tlAll([
   { id: '8x10b', name: '8x10 Baixo', hp: 35, lp: 3000, lpOrder: 3, peaks: [[80, 5, 1], [500, -2, 1]], taps: [[0.5, 0.3], [1.3, -0.2], [2.2, 0.12]], bass: true },
 ], (x) => `cab.${x.id}`, ['name']);
 
+/**
+ * Microfone na frente da caixa: muda o corte de agudos dela (`lpMul`) e soma picos de EQ. O dinâmico é neutro
+ * (o som das caixas sempre foi o de um dinâmico), então rigs sem mic escolhido continuam soando igual.
+ */
+interface MicSpec {
+  id: string;
+  name: string;
+  desc: string;
+  lpMul: number;
+  peaks: [number, number, number][]; // [Hz, dB, Q]
+}
+
+export const MICS: MicSpec[] = tlAll([
+  { id: 'dyn', name: 'Dinâmico', desc: 'Médios na frente e presença: o som clássico de guitarra gravada', lpMul: 1, peaks: [] },
+  { id: 'cond', name: 'Condensador', desc: 'Aberto e detalhado: mais agudo, mais grave e menos médio anasalado', lpMul: 1.45, peaks: [[110, 1.5, 0.8], [2500, -1.5, 1.2], [7000, 3, 0.9]] },
+  { id: 'ribbon', name: 'Fita', desc: 'Escuro e macio: o agudo cai cedo e o grave fica encorpado; doma o drive', lpMul: 0.78, peaks: [[160, 3, 0.8], [3200, -2.5, 1]] },
+], (x) => `mic.${x.id}`, ['name', 'desc']);
+
+/** posições do mic: de 0 (centro do cone) a 1 (borda), em MIC_STEPS passos (cada passo gera um IR novo) */
+export const MIC_STEPS = 4;
+export interface MicChoice { mic: string; pos: number }
+export const DEFAULT_MIC: MicChoice = { mic: 'dyn', pos: 0.5 };
+const micStep = (v: number | undefined) => Math.round(Math.min(1, Math.max(0, v ?? 0.5)) * MIC_STEPS) / MIC_STEPS;
+/** mic da caixa A ou B do rack, com a posição já arredondada para o passo */
+export const micOf = (r: AmpRig, which: 'a' | 'b'): MicChoice => {
+  const mic = which === 'a' ? r.micA : r.micB;
+  return { mic: MICS.some((m) => m.id === mic) ? mic! : 'dyn', pos: micStep(which === 'a' ? r.micPosA : r.micPosB) };
+};
+export const micTag = (m: MicChoice) => `${m.mic}@${m.pos}`;
+
 export function defaultRig(instrument: RigInstrument = 'guitar'): AmpRig {
   const bass = instrument === 'bass';
   return {
@@ -444,13 +474,21 @@ function biquad(x: Float32Array, type: 'lowpass' | 'highpass' | 'peaking', f: nu
 
 const irCache = new WeakMap<BaseAudioContext, Map<string, AudioBuffer>>();
 
-export function cabIR(ctx: BaseAudioContext, id: string): AudioBuffer | null {
+export function cabIR(ctx: BaseAudioContext, id: string, mic: MicChoice = DEFAULT_MIC): AudioBuffer | null {
   const spec = CABS.find((c) => c.id === id);
   if (!spec) return null;
   let cache = irCache.get(ctx);
   if (!cache) irCache.set(ctx, (cache = new Map()));
-  const hit = cache.get(id);
+  const ck = `${id}|${micTag(mic)}`;
+  const hit = cache.get(ck);
   if (hit) return hit;
+
+  const m = MICS.find((x) => x.id === mic.mic) ?? MICS[0];
+  // posição: no centro do cone o som é mais brilhante e com mais presença; na borda, mais escuro e encorpado
+  // (no meio, 0,5, não muda nada)
+  const c = 0.5 - mic.pos;
+  const lp = spec.lp * m.lpMul * 2 ** (c * 0.8);
+  const peaks: [number, number, number][] = [...spec.peaks, ...m.peaks, [3500, c * 8, 1.2], [300, -c * 3, 0.9]];
 
   const sr = ctx.sampleRate;
   const len = Math.floor(sr * 0.08);
@@ -458,12 +496,12 @@ export function cabIR(ctx: BaseAudioContext, id: string): AudioBuffer | null {
   d[0] = 1;
   for (const [ms, g] of spec.taps) d[Math.round((ms / 1000) * sr)] += g;
   biquad(d, 'highpass', spec.hp, sr);
-  for (const [f, db, q] of spec.peaks) biquad(d, 'peaking', f, sr, q, db);
-  for (let i = 0; i < spec.lpOrder; i++) biquad(d, 'lowpass', spec.lp, sr, 0.6);
+  for (const [f, db, q] of peaks) if (db) biquad(d, 'peaking', f, sr, q, db);
+  for (let i = 0; i < spec.lpOrder; i++) biquad(d, 'lowpass', lp, sr, 0.6);
   for (let i = Math.floor(len * 0.6); i < len; i++) d[i] *= (len - i) / (len * 0.4); // fim suave
   const buf = ctx.createBuffer(1, len, sr);
   buf.getChannelData(0).set(d);
-  cache.set(id, buf);
+  cache.set(ck, buf);
   return buf;
 }
 
@@ -2389,7 +2427,7 @@ class Slot {
 
 /** Identifica a estrutura do rack: se mudar, o rack é remontado; o resto só ajusta parâmetros. */
 export const rigKey = (r: AmpRig, hasIr: boolean, hasIrB = false) =>
-  `${r.amp}|${r.cab}|${r.cab === 'user' ? `${r.irId}:${hasIr}` : ''}|${r.cabB ?? 'none'}|${r.cabB === 'user' ? `${r.irB}:${hasIrB}` : ''}`;
+  `${r.amp}|${r.cab}|${r.cab === 'user' ? `${r.irId}:${hasIr}` : micTag(micOf(r, 'a'))}|${r.cabB ?? 'none'}|${r.cabB === 'user' ? `${r.irB}:${hasIrB}` : micTag(micOf(r, 'b'))}`;
 
 /**
  * IR do usuário pronto para usar: na taxa do contexto, sem o silêncio do começo (dois IRs misturados ficam
@@ -2536,9 +2574,10 @@ export class Rig implements RigLike {
     }
 
     // caixa A e (opcional) caixa B, misturadas; depois, os cortes de grave e agudo
-    const irOf = (cab: string | undefined, user?: AudioBuffer) => (cab === 'user' ? (user ? prepIr(ctx, user) : null) : cab ? cabIR(ctx, cab) : null);
-    const irA = irOf(rig.cab, userIr);
-    const irB = irOf(rig.cabB, userIrB);
+    const irOf = (cab: string | undefined, mic: MicChoice, user?: AudioBuffer) =>
+      cab === 'user' ? (user ? prepIr(ctx, user) : null) : cab ? cabIR(ctx, cab, mic) : null;
+    const irA = irOf(rig.cab, micOf(rig, 'a'), userIr);
+    const irB = irOf(rig.cabB, micOf(rig, 'b'), userIrB);
     if (irA || irB) {
       const sum = ctx.createGain();
       const wet = ctx.createGain();

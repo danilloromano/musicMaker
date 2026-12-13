@@ -190,6 +190,12 @@ export interface AmpRig {
   /** corte de graves e de agudos depois da caixa, em Hz (ausente/0 = desligado) */
   cabLow?: number;
   cabHigh?: number;
+  /** microfone das caixas embutidas A e B ('dyn', 'cond', 'ribbon'; ausente = dinâmico, ver MICS em amp.ts) */
+  micA?: string;
+  micB?: string;
+  /** posição do mic: 0 = centro do cone (brilhante), 1 = borda (escuro); ausente = 0,5 */
+  micPosA?: number;
+  micPosB?: number;
 }
 
 export type ArpMode = 'up' | 'down' | 'updown' | 'random' | 'order' | 'chord';
