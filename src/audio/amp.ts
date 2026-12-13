@@ -282,25 +282,35 @@ interface MicSpec {
   desc: string;
   lpMul: number;
   peaks: [number, number, number][]; // [Hz, dB, Q]
+  /** força do efeito de proximidade (grave a mais quando o mic encosta na caixa); a fita, bidirecional, tem mais */
+  prox: number;
 }
 
 export const MICS: MicSpec[] = tlAll([
-  { id: 'dyn', name: 'Dinâmico', desc: 'Médios na frente e presença: o som clássico de guitarra gravada', lpMul: 1, peaks: [] },
-  { id: 'cond', name: 'Condensador', desc: 'Aberto e detalhado: mais agudo, mais grave e menos médio anasalado', lpMul: 1.45, peaks: [[110, 1.5, 0.8], [2500, -1.5, 1.2], [7000, 3, 0.9]] },
-  { id: 'ribbon', name: 'Fita', desc: 'Escuro e macio: o agudo cai cedo e o grave fica encorpado; doma o drive', lpMul: 0.78, peaks: [[160, 3, 0.8], [3200, -2.5, 1]] },
+  { id: 'dyn', name: 'Dinâmico', desc: 'Médios na frente e presença: o som clássico de guitarra gravada', lpMul: 1, peaks: [], prox: 1 },
+  { id: 'cond', name: 'Condensador', desc: 'Aberto e detalhado: mais agudo, mais grave e menos médio anasalado', lpMul: 1.45, peaks: [[110, 1.5, 0.8], [2500, -1.5, 1.2], [7000, 3, 0.9]], prox: 0.7 },
+  { id: 'ribbon', name: 'Fita', desc: 'Escuro e macio: o agudo cai cedo e o grave fica encorpado; doma o drive', lpMul: 0.78, peaks: [[160, 3, 0.8], [3200, -2.5, 1]], prox: 1.5 },
 ], (x) => `mic.${x.id}`, ['name', 'desc']);
 
-/** posições do mic: de 0 (centro do cone) a 1 (borda), em MIC_STEPS passos (cada passo gera um IR novo) */
+/**
+ * Posição (0 = centro do cone, 1 = borda) e distância (0 = encostado, 1 = longe, com a sala) do mic, em
+ * MIC_STEPS passos: cada passo gera um IR novo. Os padrões (meio, perto) são o som original das caixas.
+ */
 export const MIC_STEPS = 4;
-export interface MicChoice { mic: string; pos: number }
-export const DEFAULT_MIC: MicChoice = { mic: 'dyn', pos: 0.5 };
-const micStep = (v: number | undefined) => Math.round(Math.min(1, Math.max(0, v ?? 0.5)) * MIC_STEPS) / MIC_STEPS;
-/** mic da caixa A ou B do rack, com a posição já arredondada para o passo */
+export interface MicChoice { mic: string; pos: number; dist: number }
+export const DEFAULT_MIC: MicChoice = { mic: 'dyn', pos: 0.5, dist: 0.25 };
+const micStep = (v: number | undefined, def: number) => Math.round(Math.min(1, Math.max(0, v ?? def)) * MIC_STEPS) / MIC_STEPS;
+/** mic da caixa A ou B do rack, com a posição e a distância já arredondadas para o passo */
 export const micOf = (r: AmpRig, which: 'a' | 'b'): MicChoice => {
-  const mic = which === 'a' ? r.micA : r.micB;
-  return { mic: MICS.some((m) => m.id === mic) ? mic! : 'dyn', pos: micStep(which === 'a' ? r.micPosA : r.micPosB) };
+  const a = which === 'a';
+  const mic = a ? r.micA : r.micB;
+  return {
+    mic: MICS.some((m) => m.id === mic) ? mic! : 'dyn',
+    pos: micStep(a ? r.micPosA : r.micPosB, DEFAULT_MIC.pos),
+    dist: micStep(a ? r.micDistA : r.micDistB, DEFAULT_MIC.dist),
+  };
 };
-export const micTag = (m: MicChoice) => `${m.mic}@${m.pos}`;
+export const micTag = (m: MicChoice) => `${m.mic}@${m.pos}~${m.dist}`;
 
 export function defaultRig(instrument: RigInstrument = 'guitar'): AmpRig {
   const bass = instrument === 'bass';
@@ -487,14 +497,26 @@ export function cabIR(ctx: BaseAudioContext, id: string, mic: MicChoice = DEFAUL
   // posição: no centro do cone o som é mais brilhante e com mais presença; na borda, mais escuro e encorpado
   // (no meio, 0,5, não muda nada)
   const c = 0.5 - mic.pos;
-  const lp = spec.lp * m.lpMul * 2 ** (c * 0.8);
-  const peaks: [number, number, number][] = [...spec.peaks, ...m.peaks, [3500, c * 8, 1.2], [300, -c * 3, 0.9]];
+  // distância: encostado, o efeito de proximidade engorda o grave; afastando, o grave afina, o agudo amacia e
+  // entram as reflexões do chão e da sala (em "perto", 0,25, não muda nada)
+  const near = Math.max(0, DEFAULT_MIC.dist - mic.dist) / DEFAULT_MIC.dist; // 0..1
+  const far = Math.max(0, mic.dist - DEFAULT_MIC.dist) / (1 - DEFAULT_MIC.dist); // 0..1
+  const lp = spec.lp * m.lpMul * 2 ** (c * 0.8) * 2 ** (-far * 0.35);
+  const peaks: [number, number, number][] = [
+    ...spec.peaks, ...m.peaks, [3500, c * 8, 1.2], [300, -c * 3, 0.9],
+    [120, near * 4 * m.prox - far * 3, 0.7],
+  ];
+  // reflexões: o chão (a primeira, forte) e as paredes, chegando mais tarde quanto mais longe está o mic
+  const floorMs = 1.2 + far * 3.5;
+  const room: [number, number][] = far
+    ? [[floorMs, 0.3 * far], [floorMs * 2.3, 0.18 * far], [floorMs * 3.7, -0.12 * far], [floorMs * 6.1, 0.09 * far], [floorMs * 9.3, 0.06 * far]]
+    : [];
 
   const sr = ctx.sampleRate;
   const len = Math.floor(sr * 0.08);
   const d = new Float32Array(len);
   d[0] = 1;
-  for (const [ms, g] of spec.taps) d[Math.round((ms / 1000) * sr)] += g;
+  for (const [ms, g] of [...spec.taps, ...room]) d[Math.round((ms / 1000) * sr)] += g;
   biquad(d, 'highpass', spec.hp, sr);
   for (const [f, db, q] of peaks) if (db) biquad(d, 'peaking', f, sr, q, db);
   for (let i = 0; i < spec.lpOrder; i++) biquad(d, 'lowpass', lp, sr, 0.6);

@@ -1,4 +1,4 @@
-import { AMPS, CABS, MICS, MIC_STEPS, ampsFor, cabsFor, micOf, rigInstrument } from '../audio/amp';
+import { AMPS, CABS, DEFAULT_MIC, MICS, MIC_STEPS, ampsFor, cabsFor, micOf, rigInstrument } from '../audio/amp';
 import { AmpRig } from '../types';
 import { AMP_ART, ArtSvg, CAB_ART } from './AmpArt';
 import { RotaryKnob } from './RotaryKnob';
@@ -87,9 +87,10 @@ function MicControls({ rig, set, which }: { rig: AmpRig; set: (p: Partial<AmpRig
     const id = cycle(MICS.map((m) => m.id), mic.mic, dir);
     set(which === 'a' ? { micA: id } : { micB: id }, true);
   };
-  const pos = (which === 'a' ? rig.micPosA : rig.micPosB) ?? 0.5;
+  const pos = (which === 'a' ? rig.micPosA : rig.micPosB) ?? DEFAULT_MIC.pos;
+  const dist = (which === 'a' ? rig.micDistA : rig.micDistB) ?? DEFAULT_MIC.dist;
   return (
-    <>
+    <div className="cab-tools">
       <div title={`${label}: ${spec.desc}`}>
         <Picker label={label} name={`${label}: ${spec.name}`} onPrev={() => choose(-1)} onNext={() => choose(1)} />
       </div>
@@ -98,12 +99,22 @@ function MicControls({ rig, set, which }: { rig: AmpRig; set: (p: Partial<AmpRig
           label={t.rack.micPos}
           size={26}
           value={pos}
-          reset={0.5}
+          reset={DEFAULT_MIC.pos}
           fmt={(v) => t.rack.micPositions[Math.round(v * MIC_STEPS)]}
           onChange={(v) => set(which === 'a' ? { micPosA: v } : { micPosB: v })}
         />
       </div>
-    </>
+      <div className="cab-mix" title={t.rack.micDistTitle}>
+        <RotaryKnob
+          label={t.rack.micDist}
+          size={26}
+          value={dist}
+          reset={DEFAULT_MIC.dist}
+          fmt={(v) => t.rack.micDistances[Math.round(v * MIC_STEPS)]}
+          onChange={(v) => set(which === 'a' ? { micDistA: v } : { micDistB: v })}
+        />
+      </div>
+    </div>
   );
 }
 
@@ -150,12 +161,8 @@ export function CabView({
           <RotaryKnob label={t.rack.highCut} size={26} value={highV(rig.cabHigh)} reset={1} fmt={(v) => (highHz(v) ? `${fmtHz(highHz(v))} Hz` : t.rack.off)} onChange={(v) => set({ cabHigh: highHz(v) || undefined })} />
         </div>
       </div>
-      {(builtin(rig.cab) || builtin(rig.cabB)) && (
-        <div className="cab-tools">
-          {builtin(rig.cab) && <MicControls rig={rig} set={set} which="a" />}
-          {builtin(rig.cabB) && <MicControls rig={rig} set={set} which="b" />}
-        </div>
-      )}
+      {builtin(rig.cab) && <MicControls rig={rig} set={set} which="a" />}
+      {builtin(rig.cabB) && <MicControls rig={rig} set={set} which="b" />}
       {irMissing && <small className="warn">{t.rack.irMissing}</small>}
     </div>
   );
