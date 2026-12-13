@@ -1,4 +1,4 @@
-import { AMPS, CABS, ampsFor, cabsFor, rigInstrument } from '../audio/amp';
+import { AMPS, CABS, DEFAULT_MIC, MICS, MIC_STEPS, activeMicSetup, ampsFor, applyMicSetup, cabsFor, micOf, micSetupsFor, micsFor, rigInstrument } from '../audio/amp';
 import { AmpRig } from '../types';
 import { AMP_ART, ArtSvg, CAB_ART } from './AmpArt';
 import { RotaryKnob } from './RotaryKnob';
@@ -74,6 +74,75 @@ const highHz = (v: number) => (v >= 0.99 ? 0 : Math.round(HIGH_A * (HIGH_B / HIG
 const highV = (hz?: number) => (hz ? Math.log(hz / HIGH_A) / Math.log(HIGH_B / HIGH_A) : 1);
 const fmtHz = (hz: number) => (hz >= 1000 ? `${(hz / 1000).toFixed(1)}k` : `${hz}`);
 
+// o mic só vale nas caixas embutidas (o IR do usuário já tem o mic gravado nele)
+const builtin = (cab: string | undefined) => CABS.some((c) => c.id === cab);
+
+/** Microfone de uma caixa (A ou B): o modelo e a posição, do centro do cone à borda. */
+function MicControls({ rig, set, which }: { rig: AmpRig; set: (p: Partial<AmpRig>, history?: boolean) => void; which: 'a' | 'b' }) {
+  const t = useT();
+  const mic = micOf(rig, which);
+  const spec = MICS.find((m) => m.id === mic.mic)!;
+  const label = which === 'a' ? t.rack.micA : t.rack.micB;
+  const choose = (dir: 1 | -1) => {
+    const id = cycle(micsFor(which === 'a' ? rig.cab : rig.cabB).map((m) => m.id), mic.mic, dir);
+    set(which === 'a' ? { micA: id } : { micB: id }, true);
+  };
+  const pos = (which === 'a' ? rig.micPosA : rig.micPosB) ?? DEFAULT_MIC.pos;
+  const dist = (which === 'a' ? rig.micDistA : rig.micDistB) ?? DEFAULT_MIC.dist;
+  return (
+    <div className="cab-tools">
+      <div title={`${label}: ${spec.desc}`}>
+        <Picker label={label} name={`${label}: ${spec.name}`} onPrev={() => choose(-1)} onNext={() => choose(1)} />
+      </div>
+      <div className="cab-mix" title={t.rack.micPosTitle}>
+        <RotaryKnob
+          label={t.rack.micPos}
+          size={26}
+          value={pos}
+          reset={DEFAULT_MIC.pos}
+          fmt={(v) => t.rack.micPositions[Math.round(v * MIC_STEPS)]}
+          onChange={(v) => set(which === 'a' ? { micPosA: v } : { micPosB: v })}
+        />
+      </div>
+      <div className="cab-mix" title={t.rack.micDistTitle}>
+        <RotaryKnob
+          label={t.rack.micDist}
+          size={26}
+          value={dist}
+          reset={DEFAULT_MIC.dist}
+          fmt={(v) => t.rack.micDistances[Math.round(v * MIC_STEPS)]}
+          onChange={(v) => set(which === 'a' ? { micDistA: v } : { micDistB: v })}
+        />
+      </div>
+    </div>
+  );
+}
+
+/** Combinações prontas de mics para a caixa (só troca os mics; a caixa, o amp e os pedais ficam). */
+function MicSetups({ rig, set }: { rig: AmpRig; set: (p: Partial<AmpRig>, history?: boolean) => void }) {
+  const t = useT();
+  const list = micSetupsFor(rig);
+  const active = activeMicSetup(rig);
+  return (
+    <div className="cab-tools">
+      <select
+        className="cab-setups"
+        value={active ? list.indexOf(active) : -1}
+        title={active ? `${active.name}: ${active.desc}` : t.rack.micSetupsTitle}
+        aria-label={t.rack.micSetups}
+        onChange={(e) => {
+          const s = list[+e.target.value];
+          if (s) set(applyMicSetup(rig, s), true);
+          e.currentTarget.blur();
+        }}
+      >
+        <option value={-1} disabled>{t.rack.micSetupsPick}</option>
+        {list.map((s, i) => <option key={s.name} value={i} title={s.desc}>{s.name}</option>)}
+      </select>
+    </div>
+  );
+}
+
 /** Gabinete com grade de tecido e falantes; abaixo, as caixas A e B, a biblioteca de IRs, o mix e os cortes. */
 export function CabView({
   rig, set, onLibrary, irMissing,
@@ -117,6 +186,9 @@ export function CabView({
           <RotaryKnob label={t.rack.highCut} size={26} value={highV(rig.cabHigh)} reset={1} fmt={(v) => (highHz(v) ? `${fmtHz(highHz(v))} Hz` : t.rack.off)} onChange={(v) => set({ cabHigh: highHz(v) || undefined })} />
         </div>
       </div>
+      {builtin(rig.cab) && <MicSetups rig={rig} set={set} />}
+      {builtin(rig.cab) && <MicControls rig={rig} set={set} which="a" />}
+      {builtin(rig.cabB) && <MicControls rig={rig} set={set} which="b" />}
       {irMissing && <small className="warn">{t.rack.irMissing}</small>}
     </div>
   );

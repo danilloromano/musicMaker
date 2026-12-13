@@ -272,6 +272,111 @@ export const CABS: CabSpec[] = tlAll([
   { id: '8x10b', name: '8x10 Baixo', hp: 35, lp: 3000, lpOrder: 3, peaks: [[80, 5, 1], [500, -2, 1]], taps: [[0.5, 0.3], [1.3, -0.2], [2.2, 0.12]], bass: true },
 ], (x) => `cab.${x.id}`, ['name']);
 
+/**
+ * Microfone na frente da caixa: muda o corte de agudos dela (`lpMul`) e soma picos de EQ. O dinâmico é neutro
+ * (o som das caixas sempre foi o de um dinâmico), então rigs sem mic escolhido continuam soando igual.
+ */
+interface MicSpec {
+  id: string;
+  name: string;
+  desc: string;
+  lpMul: number;
+  peaks: [number, number, number][]; // [Hz, dB, Q]
+  /** força do efeito de proximidade (grave a mais quando o mic encosta na caixa); a fita, bidirecional, tem mais */
+  prox: number;
+  /** só nas caixas desse instrumento (ausente = nas duas) */
+  only?: RigInstrument;
+}
+
+export const MICS: MicSpec[] = tlAll([
+  { id: 'dyn', name: 'Dinâmico', desc: 'Médios na frente e presença: o som clássico de caixa microfonada', lpMul: 1, peaks: [], prox: 1 },
+  { id: 'cond', name: 'Condensador', desc: 'Aberto e detalhado: mais agudo, mais grave e menos médio anasalado', lpMul: 1.45, peaks: [[110, 1.5, 0.8], [2500, -1.5, 1.2], [7000, 3, 0.9]], prox: 0.7, only: 'guitar' },
+  // de baixo: o dinâmico de grave (de bumbo) e o condensador de diafragma grande
+  { id: 'bassdyn', name: 'Dinâmico de Grave', desc: 'Grave gordo e ataque estalado, médios cavados: o clássico de bumbo e caixa de baixo', lpMul: 1.15, peaks: [[65, 4, 0.9], [400, -3.5, 1], [3500, 3, 1.3]], prox: 1.2, only: 'bass' },
+  { id: 'ldc', name: 'Condensador Grande', desc: 'Diafragma grande: grave cheio e natural, médio aberto e o clique das cordas aparecendo', lpMul: 1.35, peaks: [[50, 2, 0.8], [250, -1.5, 0.9], [5000, 2.5, 0.8]], prox: 0.8, only: 'bass' },
+  { id: 'ribbon', name: 'Fita', desc: 'Escuro e macio: o agudo cai cedo e o grave fica encorpado; doma o drive', lpMul: 0.78, peaks: [[160, 3, 0.8], [3200, -2.5, 1]], prox: 1.5 },
+], (x) => `mic.${x.id}`, ['name', 'desc']);
+
+/** mics que servem numa caixa (as de baixo têm os seus) */
+export const micsFor = (cab: string | undefined) => {
+  const inst: RigInstrument = isBassCab(cab) ? 'bass' : 'guitar';
+  return MICS.filter((m) => !m.only || m.only === inst);
+};
+
+/**
+ * Posição (0 = centro do cone, 1 = borda) e distância (0 = encostado, 1 = longe, com a sala) do mic, em
+ * MIC_STEPS passos: cada passo gera um IR novo. Os padrões (meio, perto) são o som original das caixas.
+ */
+export const MIC_STEPS = 4;
+export interface MicChoice { mic: string; pos: number; dist: number }
+export const DEFAULT_MIC: MicChoice = { mic: 'dyn', pos: 0.5, dist: 0.25 };
+const micStep = (v: number | undefined, def: number) => Math.round(Math.min(1, Math.max(0, v ?? def)) * MIC_STEPS) / MIC_STEPS;
+/** mic da caixa A ou B do rack, com a posição e a distância já arredondadas para o passo */
+export const micOf = (r: AmpRig, which: 'a' | 'b'): MicChoice => {
+  const a = which === 'a';
+  const mic = a ? r.micA : r.micB;
+  return {
+    // mic que não serve na caixa (trocou de guitarra para baixo, por exemplo): volta ao dinâmico
+    mic: micsFor(a ? r.cab : r.cabB).some((m) => m.id === mic) ? mic! : 'dyn',
+    pos: micStep(a ? r.micPosA : r.micPosB, DEFAULT_MIC.pos),
+    dist: micStep(a ? r.micDistA : r.micDistB, DEFAULT_MIC.dist),
+  };
+};
+export const micTag = (m: MicChoice) => `${m.mic}@${m.pos}~${m.dist}`;
+
+/** [mic, posição, distância] de um mic numa combinação pronta */
+type MicAt = [string, number, number];
+/**
+ * Combinação pronta de mics na caixa: o mic A e, quando tem `b`, um segundo mic na mesma caixa (a caixa B vira
+ * a mesma da A), misturados por `blend`. Não troca a caixa, o amp nem os pedais.
+ */
+export interface MicSetup {
+  name: string;
+  desc: string;
+  only: RigInstrument;
+  a: MicAt;
+  b?: MicAt;
+  blend?: number;
+}
+
+export const MIC_SETUPS: MicSetup[] = tlAll([
+  { name: 'Dinâmico no Cone', desc: 'Um dinâmico perto do centro: direto e presente, o padrão de estúdio', only: 'guitar', a: ['dyn', 0.25, 0.25] },
+  { name: 'Dinâmico + Fita', desc: 'O par clássico: o ataque do dinâmico com o corpo macio da fita', only: 'guitar', a: ['dyn', 0.25, 0.25], b: ['ribbon', 0.5, 0.25], blend: 0.4 },
+  { name: 'Dinâmico + Condensador', desc: 'A presença do dinâmico e o brilho aberto do condensador um pouco afastado', only: 'guitar', a: ['dyn', 0.5, 0.25], b: ['cond', 0.25, 0.5], blend: 0.35 },
+  { name: 'Centro + Borda', desc: 'Dois dinâmicos: um brilhante no centro do cone, outro escuro na borda', only: 'guitar', a: ['dyn', 0, 0.25], b: ['dyn', 1, 0.25], blend: 0.5 },
+  { name: 'Perto + Sala', desc: 'Dinâmico colado na caixa e um condensador longe pegando a sala', only: 'guitar', a: ['dyn', 0.25, 0], b: ['cond', 0.5, 1], blend: 0.3 },
+  { name: 'Fita Macia', desc: 'Só a fita, um pouco afastada: escura e suave, boa para jazz e drive pesado', only: 'guitar', a: ['ribbon', 0.5, 0.5] },
+  { name: 'Grave de Estúdio', desc: 'Dinâmico de grave perto e condensador grande no meio: cheio e definido', only: 'bass', a: ['bassdyn', 0.5, 0.25], b: ['ldc', 0.5, 0.5], blend: 0.4 },
+  { name: 'Grave Colado', desc: 'Dinâmico de grave encostado na caixa: grave enorme pelo efeito de proximidade', only: 'bass', a: ['bassdyn', 0.75, 0] },
+  { name: 'Clique Moderno', desc: 'Condensador grande no centro com um dinâmico: ataque e cordas na frente', only: 'bass', a: ['ldc', 0, 0.25], b: ['dyn', 0.25, 0.25], blend: 0.4 },
+  { name: 'Grave + Sala', desc: 'Dinâmico de grave colado e um condensador grande longe pegando a sala', only: 'bass', a: ['bassdyn', 0.5, 0], b: ['ldc', 0.5, 1], blend: 0.3 },
+  { name: 'Fita Vintage', desc: 'Só a fita, um pouco afastada: grave redondo e agudo macio, som antigo', only: 'bass', a: ['ribbon', 0.5, 0.5] },
+], (x) => `micSetup.${x.name}`, ['name', 'desc']);
+
+/** combinações que servem na caixa A do rack (só nas caixas embutidas) */
+export const micSetupsFor = (r: AmpRig) =>
+  CABS.some((c) => c.id === r.cab) ? MIC_SETUPS.filter((s) => s.only === (isBassCab(r.cab) ? 'bass' : 'guitar')) : [];
+
+/** O que aplicar no rack para usar a combinação. */
+export function applyMicSetup(r: AmpRig, s: MicSetup): Partial<AmpRig> {
+  const [micA, micPosA, micDistA] = s.a;
+  const p: Partial<AmpRig> = { micA, micPosA, micDistA };
+  if (!s.b) return { ...p, cabB: undefined };
+  const [micB, micPosB, micDistB] = s.b;
+  return { ...p, cabB: r.cab, micB, micPosB, micDistB, cabBlend: s.blend ?? 0.5 };
+}
+
+/** A combinação que o rack está usando agora (null = mics ajustados à mão). */
+export function activeMicSetup(r: AmpRig): MicSetup | null {
+  const same = (m: MicChoice, [mic, pos, dist]: MicAt) => m.mic === mic && m.pos === pos && m.dist === dist;
+  return micSetupsFor(r).find((s) =>
+    same(micOf(r, 'a'), s.a) &&
+    (s.b
+      ? r.cabB === r.cab && same(micOf(r, 'b'), s.b) && Math.abs((r.cabBlend ?? 0.5) - (s.blend ?? 0.5)) < 0.01
+      : !r.cabB),
+  ) ?? null;
+}
+
 export function defaultRig(instrument: RigInstrument = 'guitar'): AmpRig {
   const bass = instrument === 'bass';
   return {
@@ -444,26 +549,46 @@ function biquad(x: Float32Array, type: 'lowpass' | 'highpass' | 'peaking', f: nu
 
 const irCache = new WeakMap<BaseAudioContext, Map<string, AudioBuffer>>();
 
-export function cabIR(ctx: BaseAudioContext, id: string): AudioBuffer | null {
+export function cabIR(ctx: BaseAudioContext, id: string, mic: MicChoice = DEFAULT_MIC): AudioBuffer | null {
   const spec = CABS.find((c) => c.id === id);
   if (!spec) return null;
   let cache = irCache.get(ctx);
   if (!cache) irCache.set(ctx, (cache = new Map()));
-  const hit = cache.get(id);
+  const ck = `${id}|${micTag(mic)}`;
+  const hit = cache.get(ck);
   if (hit) return hit;
+
+  const m = MICS.find((x) => x.id === mic.mic) ?? MICS[0];
+  // posição: no centro do cone o som é mais brilhante e com mais presença; na borda, mais escuro e encorpado
+  // (no meio, 0,5, não muda nada)
+  const c = 0.5 - mic.pos;
+  // distância: encostado, o efeito de proximidade engorda o grave; afastando, o grave afina, o agudo amacia e
+  // entram as reflexões do chão e da sala (em "perto", 0,25, não muda nada)
+  const near = Math.max(0, DEFAULT_MIC.dist - mic.dist) / DEFAULT_MIC.dist; // 0..1
+  const far = Math.max(0, mic.dist - DEFAULT_MIC.dist) / (1 - DEFAULT_MIC.dist); // 0..1
+  const lp = spec.lp * m.lpMul * 2 ** (c * 0.8) * 2 ** (-far * 0.35);
+  const peaks: [number, number, number][] = [
+    ...spec.peaks, ...m.peaks, [3500, c * 8, 1.2], [300, -c * 3, 0.9],
+    [120, near * 4 * m.prox - far * 3, 0.7],
+  ];
+  // reflexões: o chão (a primeira, forte) e as paredes, chegando mais tarde quanto mais longe está o mic
+  const floorMs = 1.2 + far * 3.5;
+  const room: [number, number][] = far
+    ? [[floorMs, 0.3 * far], [floorMs * 2.3, 0.18 * far], [floorMs * 3.7, -0.12 * far], [floorMs * 6.1, 0.09 * far], [floorMs * 9.3, 0.06 * far]]
+    : [];
 
   const sr = ctx.sampleRate;
   const len = Math.floor(sr * 0.08);
   const d = new Float32Array(len);
   d[0] = 1;
-  for (const [ms, g] of spec.taps) d[Math.round((ms / 1000) * sr)] += g;
+  for (const [ms, g] of [...spec.taps, ...room]) d[Math.round((ms / 1000) * sr)] += g;
   biquad(d, 'highpass', spec.hp, sr);
-  for (const [f, db, q] of spec.peaks) biquad(d, 'peaking', f, sr, q, db);
-  for (let i = 0; i < spec.lpOrder; i++) biquad(d, 'lowpass', spec.lp, sr, 0.6);
+  for (const [f, db, q] of peaks) if (db) biquad(d, 'peaking', f, sr, q, db);
+  for (let i = 0; i < spec.lpOrder; i++) biquad(d, 'lowpass', lp, sr, 0.6);
   for (let i = Math.floor(len * 0.6); i < len; i++) d[i] *= (len - i) / (len * 0.4); // fim suave
   const buf = ctx.createBuffer(1, len, sr);
   buf.getChannelData(0).set(d);
-  cache.set(id, buf);
+  cache.set(ck, buf);
   return buf;
 }
 
@@ -2389,7 +2514,7 @@ class Slot {
 
 /** Identifica a estrutura do rack: se mudar, o rack é remontado; o resto só ajusta parâmetros. */
 export const rigKey = (r: AmpRig, hasIr: boolean, hasIrB = false) =>
-  `${r.amp}|${r.cab}|${r.cab === 'user' ? `${r.irId}:${hasIr}` : ''}|${r.cabB ?? 'none'}|${r.cabB === 'user' ? `${r.irB}:${hasIrB}` : ''}`;
+  `${r.amp}|${r.cab}|${r.cab === 'user' ? `${r.irId}:${hasIr}` : micTag(micOf(r, 'a'))}|${r.cabB ?? 'none'}|${r.cabB === 'user' ? `${r.irB}:${hasIrB}` : micTag(micOf(r, 'b'))}`;
 
 /**
  * IR do usuário pronto para usar: na taxa do contexto, sem o silêncio do começo (dois IRs misturados ficam
@@ -2536,9 +2661,10 @@ export class Rig implements RigLike {
     }
 
     // caixa A e (opcional) caixa B, misturadas; depois, os cortes de grave e agudo
-    const irOf = (cab: string | undefined, user?: AudioBuffer) => (cab === 'user' ? (user ? prepIr(ctx, user) : null) : cab ? cabIR(ctx, cab) : null);
-    const irA = irOf(rig.cab, userIr);
-    const irB = irOf(rig.cabB, userIrB);
+    const irOf = (cab: string | undefined, mic: MicChoice, user?: AudioBuffer) =>
+      cab === 'user' ? (user ? prepIr(ctx, user) : null) : cab ? cabIR(ctx, cab, mic) : null;
+    const irA = irOf(rig.cab, micOf(rig, 'a'), userIr);
+    const irB = irOf(rig.cabB, micOf(rig, 'b'), userIrB);
     if (irA || irB) {
       const sum = ctx.createGain();
       const wet = ctx.createGain();
