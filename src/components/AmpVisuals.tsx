@@ -1,4 +1,4 @@
-import { AMPS, CABS, DEFAULT_MIC, MICS, MIC_STEPS, ampsFor, cabsFor, micOf, rigInstrument } from '../audio/amp';
+import { AMPS, CABS, DEFAULT_MIC, MICS, MIC_STEPS, ampsFor, cabsFor, micOf, micsFor, rigInstrument } from '../audio/amp';
 import { AmpRig } from '../types';
 import { AMP_ART, ArtSvg, CAB_ART } from './AmpArt';
 import { RotaryKnob } from './RotaryKnob';
@@ -84,7 +84,7 @@ function MicControls({ rig, set, which }: { rig: AmpRig; set: (p: Partial<AmpRig
   const spec = MICS.find((m) => m.id === mic.mic)!;
   const label = which === 'a' ? t.rack.micA : t.rack.micB;
   const choose = (dir: 1 | -1) => {
-    const id = cycle(MICS.map((m) => m.id), mic.mic, dir);
+    const id = cycle(micsFor(which === 'a' ? rig.cab : rig.cabB).map((m) => m.id), mic.mic, dir);
     set(which === 'a' ? { micA: id } : { micB: id }, true);
   };
   const pos = (which === 'a' ? rig.micPosA : rig.micPosB) ?? DEFAULT_MIC.pos;

@@ -284,13 +284,24 @@ interface MicSpec {
   peaks: [number, number, number][]; // [Hz, dB, Q]
   /** força do efeito de proximidade (grave a mais quando o mic encosta na caixa); a fita, bidirecional, tem mais */
   prox: number;
+  /** só nas caixas desse instrumento (ausente = nas duas) */
+  only?: RigInstrument;
 }
 
 export const MICS: MicSpec[] = tlAll([
-  { id: 'dyn', name: 'Dinâmico', desc: 'Médios na frente e presença: o som clássico de guitarra gravada', lpMul: 1, peaks: [], prox: 1 },
-  { id: 'cond', name: 'Condensador', desc: 'Aberto e detalhado: mais agudo, mais grave e menos médio anasalado', lpMul: 1.45, peaks: [[110, 1.5, 0.8], [2500, -1.5, 1.2], [7000, 3, 0.9]], prox: 0.7 },
+  { id: 'dyn', name: 'Dinâmico', desc: 'Médios na frente e presença: o som clássico de caixa microfonada', lpMul: 1, peaks: [], prox: 1 },
+  { id: 'cond', name: 'Condensador', desc: 'Aberto e detalhado: mais agudo, mais grave e menos médio anasalado', lpMul: 1.45, peaks: [[110, 1.5, 0.8], [2500, -1.5, 1.2], [7000, 3, 0.9]], prox: 0.7, only: 'guitar' },
+  // de baixo: o dinâmico de grave (de bumbo) e o condensador de diafragma grande
+  { id: 'bassdyn', name: 'Dinâmico de Grave', desc: 'Grave gordo e ataque estalado, médios cavados: o clássico de bumbo e caixa de baixo', lpMul: 1.15, peaks: [[65, 4, 0.9], [400, -3.5, 1], [3500, 3, 1.3]], prox: 1.2, only: 'bass' },
+  { id: 'ldc', name: 'Condensador Grande', desc: 'Diafragma grande: grave cheio e natural, médio aberto e o clique das cordas aparecendo', lpMul: 1.35, peaks: [[50, 2, 0.8], [250, -1.5, 0.9], [5000, 2.5, 0.8]], prox: 0.8, only: 'bass' },
   { id: 'ribbon', name: 'Fita', desc: 'Escuro e macio: o agudo cai cedo e o grave fica encorpado; doma o drive', lpMul: 0.78, peaks: [[160, 3, 0.8], [3200, -2.5, 1]], prox: 1.5 },
 ], (x) => `mic.${x.id}`, ['name', 'desc']);
+
+/** mics que servem numa caixa (as de baixo têm os seus) */
+export const micsFor = (cab: string | undefined) => {
+  const inst: RigInstrument = isBassCab(cab) ? 'bass' : 'guitar';
+  return MICS.filter((m) => !m.only || m.only === inst);
+};
 
 /**
  * Posição (0 = centro do cone, 1 = borda) e distância (0 = encostado, 1 = longe, com a sala) do mic, em
@@ -305,7 +316,8 @@ export const micOf = (r: AmpRig, which: 'a' | 'b'): MicChoice => {
   const a = which === 'a';
   const mic = a ? r.micA : r.micB;
   return {
-    mic: MICS.some((m) => m.id === mic) ? mic! : 'dyn',
+    // mic que não serve na caixa (trocou de guitarra para baixo, por exemplo): volta ao dinâmico
+    mic: micsFor(a ? r.cab : r.cabB).some((m) => m.id === mic) ? mic! : 'dyn',
     pos: micStep(a ? r.micPosA : r.micPosB, DEFAULT_MIC.pos),
     dist: micStep(a ? r.micDistA : r.micDistB, DEFAULT_MIC.dist),
   };
