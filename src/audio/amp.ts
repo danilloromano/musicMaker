@@ -324,6 +324,59 @@ export const micOf = (r: AmpRig, which: 'a' | 'b'): MicChoice => {
 };
 export const micTag = (m: MicChoice) => `${m.mic}@${m.pos}~${m.dist}`;
 
+/** [mic, posição, distância] de um mic numa combinação pronta */
+type MicAt = [string, number, number];
+/**
+ * Combinação pronta de mics na caixa: o mic A e, quando tem `b`, um segundo mic na mesma caixa (a caixa B vira
+ * a mesma da A), misturados por `blend`. Não troca a caixa, o amp nem os pedais.
+ */
+export interface MicSetup {
+  name: string;
+  desc: string;
+  only: RigInstrument;
+  a: MicAt;
+  b?: MicAt;
+  blend?: number;
+}
+
+export const MIC_SETUPS: MicSetup[] = tlAll([
+  { name: 'Dinâmico no Cone', desc: 'Um dinâmico perto do centro: direto e presente, o padrão de estúdio', only: 'guitar', a: ['dyn', 0.25, 0.25] },
+  { name: 'Dinâmico + Fita', desc: 'O par clássico: o ataque do dinâmico com o corpo macio da fita', only: 'guitar', a: ['dyn', 0.25, 0.25], b: ['ribbon', 0.5, 0.25], blend: 0.4 },
+  { name: 'Dinâmico + Condensador', desc: 'A presença do dinâmico e o brilho aberto do condensador um pouco afastado', only: 'guitar', a: ['dyn', 0.5, 0.25], b: ['cond', 0.25, 0.5], blend: 0.35 },
+  { name: 'Centro + Borda', desc: 'Dois dinâmicos: um brilhante no centro do cone, outro escuro na borda', only: 'guitar', a: ['dyn', 0, 0.25], b: ['dyn', 1, 0.25], blend: 0.5 },
+  { name: 'Perto + Sala', desc: 'Dinâmico colado na caixa e um condensador longe pegando a sala', only: 'guitar', a: ['dyn', 0.25, 0], b: ['cond', 0.5, 1], blend: 0.3 },
+  { name: 'Fita Macia', desc: 'Só a fita, um pouco afastada: escura e suave, boa para jazz e drive pesado', only: 'guitar', a: ['ribbon', 0.5, 0.5] },
+  { name: 'Grave de Estúdio', desc: 'Dinâmico de grave perto e condensador grande no meio: cheio e definido', only: 'bass', a: ['bassdyn', 0.5, 0.25], b: ['ldc', 0.5, 0.5], blend: 0.4 },
+  { name: 'Grave Colado', desc: 'Dinâmico de grave encostado na caixa: grave enorme pelo efeito de proximidade', only: 'bass', a: ['bassdyn', 0.75, 0] },
+  { name: 'Clique Moderno', desc: 'Condensador grande no centro com um dinâmico: ataque e cordas na frente', only: 'bass', a: ['ldc', 0, 0.25], b: ['dyn', 0.25, 0.25], blend: 0.4 },
+  { name: 'Grave + Sala', desc: 'Dinâmico de grave colado e um condensador grande longe pegando a sala', only: 'bass', a: ['bassdyn', 0.5, 0], b: ['ldc', 0.5, 1], blend: 0.3 },
+  { name: 'Fita Vintage', desc: 'Só a fita, um pouco afastada: grave redondo e agudo macio, som antigo', only: 'bass', a: ['ribbon', 0.5, 0.5] },
+], (x) => `micSetup.${x.name}`, ['name', 'desc']);
+
+/** combinações que servem na caixa A do rack (só nas caixas embutidas) */
+export const micSetupsFor = (r: AmpRig) =>
+  CABS.some((c) => c.id === r.cab) ? MIC_SETUPS.filter((s) => s.only === (isBassCab(r.cab) ? 'bass' : 'guitar')) : [];
+
+/** O que aplicar no rack para usar a combinação. */
+export function applyMicSetup(r: AmpRig, s: MicSetup): Partial<AmpRig> {
+  const [micA, micPosA, micDistA] = s.a;
+  const p: Partial<AmpRig> = { micA, micPosA, micDistA };
+  if (!s.b) return { ...p, cabB: undefined };
+  const [micB, micPosB, micDistB] = s.b;
+  return { ...p, cabB: r.cab, micB, micPosB, micDistB, cabBlend: s.blend ?? 0.5 };
+}
+
+/** A combinação que o rack está usando agora (null = mics ajustados à mão). */
+export function activeMicSetup(r: AmpRig): MicSetup | null {
+  const same = (m: MicChoice, [mic, pos, dist]: MicAt) => m.mic === mic && m.pos === pos && m.dist === dist;
+  return micSetupsFor(r).find((s) =>
+    same(micOf(r, 'a'), s.a) &&
+    (s.b
+      ? r.cabB === r.cab && same(micOf(r, 'b'), s.b) && Math.abs((r.cabBlend ?? 0.5) - (s.blend ?? 0.5)) < 0.01
+      : !r.cabB),
+  ) ?? null;
+}
+
 export function defaultRig(instrument: RigInstrument = 'guitar'): AmpRig {
   const bass = instrument === 'bass';
   return {

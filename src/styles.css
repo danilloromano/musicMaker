@@ -575,6 +575,7 @@ body.resizing-v, body.resizing-v * { cursor: ns-resize !important; user-select: 
 .cab-tools .picker span { max-width: 120px; }
 .cab-tools button { padding: 3px 8px; font-size: 12px; white-space: nowrap; }
 .cab-mix { width: 40px; }
+.cab-setups { font-size: 12px; color: var(--text); max-width: 220px; padding: 3px 6px; }
 .cab-wrap .warn { color: var(--solo); font-size: 11px; }
 .amphead .rknob-label { font-size: 8px; letter-spacing: 0; }
 
