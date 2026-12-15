@@ -4,7 +4,7 @@ import { AmpRig, MusicKey, PedalState, RigInstrument } from '../types';
 import { workletsReady } from './master';
 import { Curve, GateCurve, curveFn, gateCurveFn, sampleCurve } from './rt/curves';
 import {
-  CHORUS_KINDS, chorusKind, COMP_REF, DELAY_KINDS, DelayKind, delayKind, EQ_BANDS, HARMONY_DEF, HARMONY_STEPS, KEY_NAMES, REVERB_TYPES, ROTORS, ReverbType, ENSEMBLE, compSettings, DELAY_DIVS, delayDiv, ensembleSettings, envFilterSettings, delaySeconds,
+  CHORUS_KINDS, chorusKind, PHASER_KINDS, phaserKind, COMP_REF, DELAY_KINDS, DelayKind, delayKind, EQ_BANDS, HARMONY_DEF, HARMONY_STEPS, KEY_NAMES, REVERB_TYPES, ROTORS, ReverbType, ENSEMBLE, compSettings, DELAY_DIVS, delayDiv, ensembleSettings, envFilterSettings, delaySeconds,
   BASS_OD, DIST_ORANGE, FUZZ_BENDER, OD_BLUE, OD_WHITE, TREBLE_BOOST,
   expMap, freeDelay, harmonyKey, harmonyStep, lfoHarmonics, pitchRatio, pitchSemis, reverbStep, reverbType, rotarySpeed, tremCurveFn, wahFreq,
 } from './rt/pedalMath';
@@ -209,11 +209,20 @@ export const PEDALS: PedalDef[] = [
       { labels: ['Mono', 'Estéreo'], titles: ['Mono: vozes no centro', 'Estéreo: uma voz de cada lado e uma no centro'], def: 1 },
       { labels: ['Chorus', 'Ensemble'], titles: ['Chorus: cada voz balança num ritmo só', 'Ensemble: cada voz balança num ritmo lento e num rápido ao mesmo tempo (som largo e "coral")'], def: 0 },
     ] },
-  { id: 'phaser', name: 'Phaser', color: '#b98cff', post: true,
-    desc: '4 estágios: o "whoosh" suave clássico · 8 estágios: mais vales, mais intenso · Realim.: ressonância, o som fica "falado"',
+  { id: 'phaser', name: 'Phaser', color: '#b98cff', post: true, dropdowns: true,
+    desc: '4 estágios: o "whoosh" suave clássico · 8 estágios: mais vales, mais intenso · 2 estágios: um vale só, sutil · 6 estágios: quente, varre mais de baixo · 12 estágios: muitos vales, o "jato" · Realim.: ressonância, o som fica "falado"',
     params: [{ label: 'Velocidade', def: 0.25 }, { label: 'Profund.', def: 0.6 }, { label: 'Intens.', def: 0.6 }, { label: 'Realim.', def: 0.3 }],
     toggles: [
-      { labels: ['4', '8'], titles: ['4 estágios: suave e clássico', '8 estágios: mais vales, varredura mais intensa'], def: 0 },
+      {
+        labels: PHASER_KINDS.map((k) => k.name),
+        titles: [
+          '4 estágios: suave e clássico', '8 estágios: mais vales, varredura mais intensa',
+          '2 estágios: um vale só, o phaser sutil dos anos 70 que só dá movimento',
+          '6 estágios: quente e encorpado, varre partindo mais do grave',
+          '12 estágios: muitos vales e varredura larga, o "jato" sem o metálico do flanger',
+        ],
+        def: 0,
+      },
       { labels: ['Mono', 'Estéreo'], titles: ['Mono: os dois lados juntos', 'Estéreo: o lado direito varre defasado do esquerdo'], def: 1 },
     ] },
   { id: 'flanger', name: 'Flanger', color: '#7fd6e8', post: true, desc: 'O "avião a jato": eco curtíssimo que varre, com realimentação para ficar mais metálico',
@@ -1319,7 +1328,11 @@ function phaserPedal(ctx: BaseAudioContext, put: Put): Fx {
       put(param('depth'), depth ?? 0.6);
       const feedback = (fb ?? 0.3) * 0.85;
       put(param('feedback'), feedback);
-      param('stages').value = (stages ?? 0) >= 0.5 ? 8 : 4; // número de estágios não pode passar por valores intermediários
+      const pk = phaserKind(stages);
+      // estágios e faixa mudam de uma vez (o número de estágios não pode passar por valores intermediários)
+      param('stages').value = pk.stages;
+      param('fmin').value = pk.fMin;
+      param('span').value = pk.span;
       param('stereo').value = (side ?? 1) >= 0.5 ? 1 : 0;
       const m = amt ?? 0.6;
       put(wet.gain, m * (1 - feedback * 0.7)); // a ressonância sobe o volume do defasado: compensa

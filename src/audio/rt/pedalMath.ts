@@ -112,6 +112,25 @@ export function envFilterSettings([sens, range, res, mix, mode, dir]: number[]) 
 }
 
 /**
+ * Tipos do Phaser (menu Tipo; o valor guardado é o índice, então 4 estágios = 0 e 8 = 1 como na antiga chave 4/8).
+ * stages: filtros passa-tudo em série; fMin: de onde a varredura parte (Hz); span: oitavas varridas com a
+ * Profund. no máximo (além de meia oitava fixa).
+ */
+export const PHASER_KINDS = [
+  { id: 'p4', name: '4 estágios', stages: 4, fMin: 180, span: 5 },
+  { id: 'p8', name: '8 estágios', stages: 8, fMin: 180, span: 5 },
+  // estilo Phase 45: dois estágios, um vale só, bem sutil
+  { id: 'p2', name: '2 estágios (sutil)', stages: 2, fMin: 250, span: 4 },
+  // estilo Bi-Phase/Phase 100: seis estágios partindo mais de baixo, quente
+  { id: 'p6', name: '6 estágios (vintage)', stages: 6, fMin: 120, span: 4.5 },
+  // doze estágios e varredura larga: muitos vales, o "jato" de um flanger sem o metálico
+  { id: 'p12', name: '12 estágios (jato)', stages: 12, fMin: 150, span: 6 },
+] as const;
+/** Tipo do Phaser a partir do valor guardado (índice; valores fora da faixa vão para o mais perto). */
+export const phaserKind = (v: number | undefined) =>
+  PHASER_KINDS[Math.min(PHASER_KINDS.length - 1, Math.max(0, Math.round(typeof v === 'number' && Number.isFinite(v) ? v : 0)))];
+
+/**
  * Tipos do Chorus (menu Tipo; o valor guardado é o índice, então Analógico = 0 e Digital = 1 como na antiga chave).
  * tri: LFO quase-triangular (senão senoidal); tone: corte das vozes (Hz); depth e rate multiplicam a Profund. e a
  * Velocidade; bases: atraso de base de cada voz (s); dark: o modo Ensemble usa o corte escuro (5 kHz).

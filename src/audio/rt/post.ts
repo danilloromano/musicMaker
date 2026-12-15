@@ -6,7 +6,7 @@ import type { BuildScheduler } from './dsp';
 import { PhaserCore, ReverseCore } from './cores';
 import { RigEnv, clipTable, f32, num, table } from './base';
 import { sampleCurve } from './curves';
-import { chorusKind, DELAY_KINDS, DelayKind, ENSEMBLE, REVERB_TYPES, delayKind, ROTORS, delaySeconds, ensembleSettings, expMap, lfoHarmonics, reverbStep, reverbType, rotarySpeed, tremCurveFn } from './pedalMath';
+import { chorusKind, phaserKind, DELAY_KINDS, DelayKind, ENSEMBLE, REVERB_TYPES, delayKind, ROTORS, delaySeconds, ensembleSettings, expMap, lfoHarmonics, reverbStep, reverbType, rotarySpeed, tremCurveFn } from './pedalMath';
 
 /** Efeito estéreo: processa L e R no lugar; `set` recebe os botões (0..1). */
 export abstract class StereoFx {
@@ -255,12 +255,14 @@ class Phaser extends StereoFx {
   private depth = this.p(0.6);
   private fb = this.p(0);
   private stages = 4;
+  private fMin = 180;
+  private span = 5;
   private stereo = 1;
   private wet = this.p(0.5);
   private out = this.p(1);
   run(L: Float64Array, R: Float64Array, n: number) {
     for (let i = 0; i < n; i++) this.mono[i] = (L[i] + R[i]) / 2;
-    this.core.process(this.mono, [this.wl, this.wr], n, f32(this.rate), f32(this.depth), f32(this.fb), this.stages, this.stereo);
+    this.core.process(this.mono, [this.wl, this.wr], n, f32(this.rate), f32(this.depth), f32(this.fb), this.stages, this.stereo, this.fMin, this.span);
     for (let i = 0; i < n; i++) {
       const w = at(this.wet, i, n), o = at(this.out, i, n);
       L[i] = (L[i] + this.wl[i] * w) * o;
@@ -272,7 +274,10 @@ class Phaser extends StereoFx {
     this.depth.set(num(depth, 0.6), snap);
     const feedback = num(fb, 0.3) * 0.85;
     this.fb.set(feedback, snap);
-    this.stages = num(stages, 0) >= 0.5 ? 8 : 4;
+    const pk = phaserKind(num(stages, 0));
+    this.stages = pk.stages;
+    this.fMin = pk.fMin;
+    this.span = pk.span;
     this.stereo = num(side, 1) >= 0.5 ? 1 : 0;
     const m = num(amt, 0.6);
     this.wet.set(m * (1 - feedback * 0.7), snap);
