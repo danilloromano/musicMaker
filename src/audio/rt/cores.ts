@@ -1,5 +1,5 @@
 // Núcleos de DSP dos pedais que processam amostra a amostra: octaver, harmonizador, delay reverso, phaser,
-import { HARMONY_SCALES, OCTAVE_KINDS, octaveKind } from './pedalMath';
+import { HARMONY_SCALES, OCTAVE_KINDS, octaveKind, UNIVIBE_KINDS, univibeKind } from './pedalMath';
 // univibe e pitch shifter. Sem dependência do navegador: os AudioWorklets do app (dsp/master.worklet.ts) e o
 // motor de baixa latência (rt/rig.ts) usam estas mesmas classes, então soam igual.
 //
@@ -361,15 +361,25 @@ export class PhaserCore {
  */
 export class UnivibeCore {
   /** frequência de cada estágio com a lâmpada apagada (Hz) */
-  private readonly base = [55, 210, 680, 2400];
+  private base: readonly number[] = UNIVIBE_KINDS[0].base;
   private phase = 0;
   private lamp = 0;
-  private readonly up: number;
-  private readonly down: number;
+  private up = 0;
+  private down = 0;
+  private kind = -1;
   private st = new Float64Array(8);
   constructor(private sr: number) {
-    this.up = Math.exp(-1 / (sr * 0.012)); // fotocélula: responde em ~12 ms à luz
-    this.down = Math.exp(-1 / (sr * 0.07)); // e demora ~70 ms para "esquecer"
+    this.setKind(0);
+  }
+  /** Tipo (valor do menu Tipo: UNIVIBE_KINDS em pedalMath.ts): estágios e tempos da fotocélula. */
+  setKind(v: number) {
+    const k = univibeKind(v);
+    const i = UNIVIBE_KINDS.indexOf(k);
+    if (i === this.kind) return;
+    this.kind = i;
+    this.base = k.base;
+    this.up = Math.exp(-1 / (this.sr * k.up)); // fotocélula: quanto demora para responder à luz
+    this.down = Math.exp(-1 / (this.sr * k.down)); // e para "esquecer"
   }
   process(x: Buf, outs: Buf[], n: number, rate: number, depth: number) {
     const sr = this.sr;

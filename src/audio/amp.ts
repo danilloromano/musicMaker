@@ -4,7 +4,7 @@ import { AmpRig, MusicKey, PedalState, RigInstrument } from '../types';
 import { workletsReady } from './master';
 import { Curve, GateCurve, curveFn, gateCurveFn, sampleCurve } from './rt/curves';
 import {
-  CHORUS_KINDS, chorusKind, HARMONY_SCALES, harmonyScale, PITCH_KINDS, pitchVoices, OCTAVE_KINDS, COMP_KINDS, ROTARY_KINDS, rotaryKind, VIBRATO_KINDS, vibratoSettings, TREM_KINDS, TREM_RAMP_HARMONICS, tremKind, FLANGER_KINDS, flangerSettings, PHASER_KINDS, phaserKind, COMP_REF, DELAY_KINDS, DelayKind, delayKind, EQ_BANDS, HARMONY_DEF, HARMONY_STEPS, KEY_NAMES, REVERB_TYPES, ROTORS, ReverbType, ENSEMBLE, compSettings, DELAY_DIVS, delayDiv, ensembleSettings, envFilterSettings, delaySeconds,
+  CHORUS_KINDS, chorusKind, UNIVIBE_KINDS, univibeKind, HARMONY_SCALES, harmonyScale, PITCH_KINDS, pitchVoices, OCTAVE_KINDS, COMP_KINDS, ROTARY_KINDS, rotaryKind, VIBRATO_KINDS, vibratoSettings, TREM_KINDS, TREM_RAMP_HARMONICS, tremKind, FLANGER_KINDS, flangerSettings, PHASER_KINDS, phaserKind, COMP_REF, DELAY_KINDS, DelayKind, delayKind, EQ_BANDS, HARMONY_DEF, HARMONY_STEPS, KEY_NAMES, REVERB_TYPES, ROTORS, ReverbType, ENSEMBLE, compSettings, DELAY_DIVS, delayDiv, ensembleSettings, envFilterSettings, delaySeconds,
   BASS_OD, DIST_ORANGE, FUZZ_BENDER, OD_BLUE, OD_WHITE, TREBLE_BOOST,
   expMap, freeDelay, harmonyKey, harmonyStep, lfoHarmonics, pitchSemis, reverbStep, reverbType, rotarySpeed, tremCurveFn, wahFreq, WAH_KINDS, wahSettings,
 } from './rt/pedalMath';
@@ -239,9 +239,19 @@ export const PEDALS: PedalDef[] = [
     { id: 'fuzzBender', name: 'Rasgado', color: '#8c8f3a', desc: 'Fuzz britânico de três transistores dos anos 60: médio rasgado e agressivo, mais cortante que o Germânio',
       params: [{ label: 'Fuzz', def: 0.6 }, { label: 'Tom', def: 0.5 }, { label: 'Nível', def: 0.5 }] },
   ], 'guitar'),
-  { id: 'univibe', name: 'Univibe', color: '#8a6e4b', post: false, only: 'guitar',
-    desc: 'O pulso "latejante" do fim dos anos 60: quatro fases em frequências diferentes varridas por uma lâmpada, com o redemoinho do chorus e a afinação balançando do vibrato ao mesmo tempo',
-    params: [{ label: 'Velocidade', def: 0.35 }, { label: 'Intens.', def: 0.65 }, { label: 'Volume', def: 0.5 }] },
+  { id: 'univibe', name: 'Univibe', color: '#8a6e4b', post: false, only: 'guitar', dropdowns: true,
+    desc: 'O pulso "latejante" do fim dos anos 60: quatro fases em frequências diferentes varridas por uma lâmpada, com o redemoinho do chorus e a afinação balançando do vibrato ao mesmo tempo · Vibrato: só a afinação balançando, sem o redemoinho · Brilhante: varre mais alto e mais rápido · Lâmpada Lenta: pulso escuro e arrastado',
+    params: [{ label: 'Velocidade', def: 0.35 }, { label: 'Intens.', def: 0.65 }, { label: 'Volume', def: 0.5 }],
+    toggles: [{
+      labels: UNIVIBE_KINDS.map((k) => k.name),
+      titles: [
+        'Chorus: o defasado com um pouco do direto, o redemoinho "latejante" clássico',
+        'Vibrato: só o sinal defasado, a afinação balança sem o redemoinho (a outra posição da chave do original)',
+        'Brilhante: as fases ficam mais altas e a lâmpada responde mais rápido, pulso mais nítido, perto de um phaser',
+        'Lâmpada Lenta: fases mais graves e lâmpada preguiçosa, pulso escuro e arrastado',
+      ],
+      def: 0,
+    }] },
   { id: 'eq', name: 'Equalizador', color: '#e9e9e4', post: false, faders: true,
     desc: 'Equalizador gráfico de 7 bandas (±15 dB) e volume: depois dos drives, molda o timbre antes do amp (ex.: médios para solos, graves cortados para limpar)',
     params: [
@@ -1422,16 +1432,18 @@ function univibePedal(ctx: BaseAudioContext, put: Put): Fx {
   return {
     in: inp,
     out,
-    set: ([rate, depth, vol]) => {
+    set: ([rate, depth, vol, kind]) => {
+      const k = univibeKind(kind);
       if (node) {
         put(node.parameters.get('rate')!, expMap(rate ?? 0.35, 0.4, 12));
         put(node.parameters.get('depth')!, depth ?? 0.65);
+        node.parameters.get('kind')!.value = kind ?? 0;
       }
       // chorus e vibrato juntos: o defasado na frente (a afinação balança) e um pouco do direto somado
       // (vales mais rasos que no chorus puro: o redemoinho fica por baixo); sem worklet: só o direto
-      put(dry.gain, node ? 0.3 : 1);
-      put(wet.gain, 0.7);
-      put(out.gain, (((vol ?? 0.5) * 2) / 1.4) * 1.1);
+      put(dry.gain, node ? k.dry : 1);
+      put(wet.gain, k.wet);
+      put(out.gain, (((vol ?? 0.5) * 2) / 1.4) * 1.1 * k.gain);
     },
   };
 }

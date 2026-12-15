@@ -1,7 +1,7 @@
 // Pedais de antes do amp (mono), como os do rack do app (amp.ts): mesmos filtros, curvas e valores.
 import { Curve } from './curves';
 import { Biquad, Highpass1, Shaper, applyGain, tiny } from './dsp';
-import { BASS_OD, COMP_REF, DIST_ORANGE, EQ_BANDS, FUZZ_BENDER, HARMONY_DEF, HARMONY_STEPS, OD_BLUE, OD_WHITE, TREBLE_BOOST, compSettings, envFilterSettings, expMap, harmonyKey, harmonyScale, harmonyStep, pitchVoices, wahSettings } from './pedalMath';
+import { BASS_OD, COMP_REF, DIST_ORANGE, EQ_BANDS, FUZZ_BENDER, HARMONY_DEF, HARMONY_STEPS, OD_BLUE, OD_WHITE, TREBLE_BOOST, compSettings, envFilterSettings, expMap, harmonyKey, harmonyScale, harmonyStep, pitchVoices, univibeKind, wahSettings } from './pedalMath';
 import { HarmonyCore, OctaveCore, PitchCore, UnivibeCore } from './cores';
 import { Fx, add, copy, f32, gateTable, num, scale } from './base';
 
@@ -814,17 +814,25 @@ class Univibe extends Fx {
   private rate = this.p(2);
   private depth = this.p(0.65);
   private out = this.p();
+  private dry = this.p(0.3);
+  private wet = this.p(0.7);
   run(b: Float64Array, n: number) {
     scale(b, n, 1.4);
     this.sat.run(b, n);
     this.core.process(b, [this.wetBuf], n, f32(this.rate), f32(this.depth));
-    for (let i = 0; i < n; i++) b[i] = b[i] * 0.3 + this.wetBuf[i] * 0.7;
+    applyGain(b, n, this.dry);
+    applyGain(this.wetBuf, n, this.wet);
+    add(b, this.wetBuf, n);
     applyGain(b, n, this.out);
   }
-  set([rate, depth, vol]: number[], snap: boolean) {
+  set([rate, depth, vol, kind]: number[], snap: boolean) {
+    const k = univibeKind(num(kind, 0));
+    this.core.setKind(num(kind, 0));
     this.rate.set(expMap(num(rate, 0.35), 0.4, 12), snap);
     this.depth.set(num(depth, 0.65), snap);
-    this.out.set(((num(vol, 0.5) * 2) / 1.4) * 1.1, snap);
+    this.dry.set(k.dry, snap);
+    this.wet.set(k.wet, snap);
+    this.out.set(((num(vol, 0.5) * 2) / 1.4) * 1.1 * k.gain, snap);
   }
 }
 

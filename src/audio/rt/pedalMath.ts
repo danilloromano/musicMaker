@@ -430,6 +430,22 @@ export const lfoHarmonics = (triangle: boolean) => (triangle ? [1, 0, -1 / 9, 0,
 /** Nível de referência de uma palhetada (dBFS) usado na compensação automática do compressor. */
 export const COMP_REF = -12;
 /**
+ * Tipos do Univibe (menu Tipo; projetos de antes do menu ficam no Chorus, o som de sempre).
+ * base: frequência de cada um dos 4 estágios com a lâmpada apagada (Hz); up/down: quanto a fotocélula demora para
+ * seguir a luz (s); dry/wet: mistura do direto com o defasado (Vibrato = só o defasado, como a chave do original);
+ * gain: iguala o volume ao do Chorus.
+ */
+export const UNIVIBE_KINDS = [
+  { id: 'chorus', name: 'Chorus', base: [55, 210, 680, 2400], up: 0.012, down: 0.07, dry: 0.3, wet: 0.7, gain: 1 },
+  { id: 'vibrato', name: 'Vibrato', base: [55, 210, 680, 2400], up: 0.012, down: 0.07, dry: 0, wet: 1, gain: 0.67 },
+  { id: 'bright', name: 'Brilhante', base: [110, 420, 1300, 4200], up: 0.005, down: 0.03, dry: 0.4, wet: 0.6, gain: 1.21 },
+  { id: 'dark', name: 'Lâmpada Lenta', base: [40, 150, 480, 1600], up: 0.025, down: 0.15, dry: 0.3, wet: 0.7, gain: 0.94 },
+] as const;
+/** Tipo do Univibe a partir do valor guardado (índice; ausente = Chorus). */
+export const univibeKind = (v: number | undefined) =>
+  UNIVIBE_KINDS[Math.min(UNIVIBE_KINDS.length - 1, Math.max(0, Math.round(typeof v === 'number' && Number.isFinite(v) ? v : 0)))];
+
+/**
  * Tipos do Octaver (menu Tipo; projetos de antes do menu ficam no Analógico, o som de sempre).
  * track: corte do filtro de rastreamento (Hz); post: corte que arredonda a quadrada (Hz; baixo = quase senoide);
  * rel: soltura do envelope (s); ring: a oitava é o próprio sinal multiplicado pela quadrada (sujo, como os
