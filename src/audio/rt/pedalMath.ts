@@ -111,13 +111,33 @@ export function envFilterSettings([sens, range, res, mix, mode, dir]: number[]) 
   };
 }
 
+/**
+ * Tipos do Chorus (menu Tipo; o valor guardado é o índice, então Analógico = 0 e Digital = 1 como na antiga chave).
+ * tri: LFO quase-triangular (senão senoidal); tone: corte das vozes (Hz); depth e rate multiplicam a Profund. e a
+ * Velocidade; bases: atraso de base de cada voz (s); dark: o modo Ensemble usa o corte escuro (5 kHz).
+ */
+export const CHORUS_KINDS = [
+  { id: 'analog', name: 'Analógico', tri: true, tone: 5500, depth: 1, rate: 1, bases: [0.0072, 0.0094, 0.0118], dark: true },
+  { id: 'digital', name: 'Digital', tri: false, tone: 16000, depth: 1, rate: 1, bases: [0.0072, 0.0094, 0.0118], dark: false },
+  // estilo Dimension D / DC-2: varredura pequena e lenta, quase sem balanço de afinação, só largura
+  { id: 'dimension', name: 'Dimensão', tri: false, tone: 9000, depth: 0.3, rate: 0.6, bases: [0.0055, 0.0085, 0.0115], dark: false },
+  // chorus "aquático" (estilo Small Clone com a chave de profundidade): varredura funda, escuro
+  { id: 'deep', name: 'Profundo', tri: true, tone: 4200, depth: 1.8, rate: 0.8, bases: [0.008, 0.0105, 0.013], dark: true },
+  // tri-chorus de rack dos anos 80: atrasos maiores, brilhante e bem aberto
+  { id: 'rack', name: 'Rack Anos 80', tri: false, tone: 13000, depth: 1.3, rate: 1, bases: [0.009, 0.0125, 0.016], dark: false },
+] as const;
+export type ChorusKind = (typeof CHORUS_KINDS)[number];
+/** Tipo do Chorus a partir do valor guardado (índice; valores fora da faixa vão para o mais perto). */
+export const chorusKind = (v: number | undefined): ChorusKind =>
+  CHORUS_KINDS[Math.min(CHORUS_KINDS.length - 1, Math.max(0, Math.round(typeof v === 'number' && Number.isFinite(v) ? v : 0)))];
+
 /** Chorus ensemble: atrasos de base das três vozes (s) e o ganho da soma delas. */
 export const ENSEMBLE = { bases: [0.0085, 0.0105, 0.0125], net: 0.45 };
 
 /**
- * Modo Ensemble do Chorus: os botões do Chorus [Velocidade, Profund., Mix, Analógico/Digital, Mono/Estéreo] →
+ * Modo Ensemble do Chorus: os botões do Chorus [Velocidade, Profund., Mix, Tipo, Mono/Estéreo] →
  * as duas velocidades dos LFOs (o rápido anda ~9× o lento, como nos ensembles de cordas), quanto cada um varre
- * do atraso (s), o corte das repetições (Analógico escuro, Digital aberto) e os ganhos de mistura (o mesmo
+ * do atraso (s), o corte das repetições (tipos escuros, como o Analógico, ou abertos) e os ganhos de mistura (o mesmo
  * volume do Chorus).
  */
 export function ensembleSettings([rate, depth, mix, kind, side]: number[]) {
@@ -130,7 +150,7 @@ export function ensembleSettings([rate, depth, mix, kind, side]: number[]) {
     fast: slow * 9,
     slowAmt,
     fastAmt: slowAmt * 0.12,
-    tone: v(kind, 0) < 0.5 ? 5000 : 11000,
+    tone: chorusKind(kind).dark ? 5000 : 11000,
     wet: m,
     out: 1 / (1 + m * 0.6),
     stereo: v(side, 1) >= 0.5,

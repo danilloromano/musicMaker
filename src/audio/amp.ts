@@ -4,7 +4,7 @@ import { AmpRig, MusicKey, PedalState, RigInstrument } from '../types';
 import { workletsReady } from './master';
 import { Curve, GateCurve, curveFn, gateCurveFn, sampleCurve } from './rt/curves';
 import {
-  COMP_REF, DELAY_KINDS, DelayKind, delayKind, EQ_BANDS, HARMONY_DEF, HARMONY_STEPS, KEY_NAMES, REVERB_TYPES, ROTORS, ReverbType, ENSEMBLE, compSettings, DELAY_DIVS, delayDiv, ensembleSettings, envFilterSettings, delaySeconds,
+  CHORUS_KINDS, chorusKind, COMP_REF, DELAY_KINDS, DelayKind, delayKind, EQ_BANDS, HARMONY_DEF, HARMONY_STEPS, KEY_NAMES, REVERB_TYPES, ROTORS, ReverbType, ENSEMBLE, compSettings, DELAY_DIVS, delayDiv, ensembleSettings, envFilterSettings, delaySeconds,
   BASS_OD, DIST_ORANGE, FUZZ_BENDER, OD_BLUE, OD_WHITE, TREBLE_BOOST,
   expMap, freeDelay, harmonyKey, harmonyStep, lfoHarmonics, pitchRatio, pitchSemis, reverbStep, reverbType, rotarySpeed, tremCurveFn, wahFreq,
 } from './rt/pedalMath';
@@ -192,11 +192,20 @@ export const PEDALS: PedalDef[] = [
       ...EQ_BANDS.map((f) => ({ label: `${fmtHz(f)}Hz`, short: fmtHz(f), def: 0.5, fmt: (v: number) => fmtDb((v - 0.5) * 30) })),
       { label: 'Nível', short: 'Nív', def: 0.5, fmt: (v: number) => fmtDb((v - 0.5) * 30) },
     ] },
-  { id: 'chorus', name: 'Chorus', color: '#5fb4ff', post: true,
-    desc: 'Três vozes defasadas, abertas no estéreo · Analógico: quente e escuro como os chips BBD · Digital: brilhante e cristalino · Ensemble: como o dos teclados de cordas e o CE-1, cada voz balança em dois ritmos ao mesmo tempo (lento e rápido) e o som fica largo e "coral"',
+  { id: 'chorus', name: 'Chorus', color: '#5fb4ff', post: true, dropdowns: true,
+    desc: 'Três vozes defasadas, abertas no estéreo · Analógico: quente e escuro como os chips BBD · Digital: brilhante e cristalino · Dimensão: só largura, quase sem balanço · Profundo: varredura funda e escura, "aquática" · Rack Anos 80: brilhante, largo e bem marcado · Ensemble: como o dos teclados de cordas e o CE-1, cada voz balança em dois ritmos ao mesmo tempo (lento e rápido) e o som fica largo e "coral"',
     params: [{ label: 'Velocidade', def: 0.3 }, { label: 'Profund.', def: 0.5 }, { label: 'Mix', def: 0.5 }],
     toggles: [
-      { labels: ['Analógico', 'Digital'], titles: ['Analógico: quente e escuro, como os chips BBD', 'Digital: limpo e brilhante'], def: 0 },
+      {
+        labels: CHORUS_KINDS.map((k) => k.name),
+        titles: [
+          'Analógico: quente e escuro, como os chips BBD', 'Digital: limpo e brilhante',
+          'Dimensão: varredura pequena e lenta, abre o som no estéreo quase sem balançar a afinação',
+          'Profundo: varredura funda e lenta, escuro e "aquático"',
+          'Rack Anos 80: atrasos maiores, brilhante e bem aberto, como os tri-chorus de estúdio',
+        ],
+        def: 0,
+      },
       { labels: ['Mono', 'Estéreo'], titles: ['Mono: vozes no centro', 'Estéreo: uma voz de cada lado e uma no centro'], def: 1 },
       { labels: ['Chorus', 'Ensemble'], titles: ['Chorus: cada voz balança num ritmo só', 'Ensemble: cada voz balança num ritmo lento e num rápido ao mesmo tempo (som largo e "coral")'], def: 0 },
     ] },
@@ -951,8 +960,8 @@ function phasedWave(ctx: BaseAudioContext, phase: number, triangle: boolean) {
  * Chorus de três vozes: cada voz é um atraso curto (base diferente para não se alinharem) varrido por um
  * LFO defasado 120° dos outros, então a soma não "pulsa" junto como num chorus de uma voz. Estéreo:
  * uma voz em cada lado e uma no centro, o som direto no meio (o efeito abre sem perder o centro).
- * Analógico: LFO triangular, vozes escuras (filtro como o dos chips BBD) e um leve arredondamento;
- * Digital: LFO senoidal e vozes com o agudo inteiro.
+ * O Tipo (CHORUS_KINDS em rt/pedalMath.ts) escolhe a forma do LFO, os atrasos, a profundidade e o corte das vozes:
+ * Analógico: LFO triangular e vozes escuras (filtro como o dos chips BBD); Digital: LFO senoidal e o agudo inteiro.
  */
 function chorusPedal(ctx: BaseAudioContext, put: Put): Fx {
   const inp = ctx.createGain(), out = ctx.createGain(), wet = ctx.createGain();
@@ -960,7 +969,7 @@ function chorusPedal(ctx: BaseAudioContext, put: Put): Fx {
   wet.connect(out);
   const bases = [0.0072, 0.0094, 0.0118]; // bases diferentes: as vozes nunca se alinham
   const pans = [-1, 1, 0];
-  // as duas redes (analógica e digital) existem juntas; a chave só troca qual delas soa
+  // as duas redes (LFO triangular e senoidal) existem juntas; o tipo escolhe qual soa e ajusta atrasos e corte
   const nets = [true, false].map((analog) => {
     const g = ctx.createGain();
     g.gain.value = 0;
@@ -976,7 +985,7 @@ function chorusPedal(ctx: BaseAudioContext, put: Put): Fx {
       const tone = filter(ctx, 'lowpass', analog ? 5500 : 16000, 0.6); // analógico: escuro como o BBD
       const pan = ctx.createStereoPanner();
       inp.connect(d).connect(tone).connect(pan).connect(g);
-      return { o, depth, pan };
+      return { o, depth, pan, d, tone };
     });
     return { g, voices };
   });
@@ -985,15 +994,17 @@ function chorusPedal(ctx: BaseAudioContext, put: Put): Fx {
     out,
     oscs: nets.flatMap((n) => n.voices.map((v) => v.o)),
     set: ([rate, depth, mix, kind, side]) => {
-      const analog = (kind ?? 0) < 0.5;
+      const ck = chorusKind(kind);
       const stereo = (side ?? 1) >= 0.5;
-      const f = expMap(rate ?? 0.3, 0.08, 6);
-      const amt = 0.0004 + (depth ?? 0.5) * 0.0035;
+      const f = expMap(rate ?? 0.3, 0.08, 6) * ck.rate;
+      const amt = (0.0004 + (depth ?? 0.5) * 0.0035) * ck.depth;
       nets.forEach((n, i) => {
-        put(n.g.gain, (i === 0) === analog ? 0.5 : 0);
+        put(n.g.gain, (i === 0) === ck.tri ? 0.5 : 0);
         n.voices.forEach((v, k) => {
           put(v.o.frequency, f);
           put(v.depth.gain, amt);
+          put(v.d.delayTime, ck.bases[k]);
+          put(v.tone.frequency, ck.tone);
           put(v.pan.pan, stereo ? pans[k] : 0);
         });
       });

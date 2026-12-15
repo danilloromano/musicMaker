@@ -6,7 +6,7 @@ import type { BuildScheduler } from './dsp';
 import { PhaserCore, ReverseCore } from './cores';
 import { RigEnv, clipTable, f32, num, table } from './base';
 import { sampleCurve } from './curves';
-import { DELAY_KINDS, DelayKind, ENSEMBLE, REVERB_TYPES, delayKind, ROTORS, delaySeconds, ensembleSettings, expMap, lfoHarmonics, reverbStep, reverbType, rotarySpeed, tremCurveFn } from './pedalMath';
+import { chorusKind, DELAY_KINDS, DelayKind, ENSEMBLE, REVERB_TYPES, delayKind, ROTORS, delaySeconds, ensembleSettings, expMap, lfoHarmonics, reverbStep, reverbType, rotarySpeed, tremCurveFn } from './pedalMath';
 
 /** Efeito estéreo: processa L e R no lugar; `set` recebe os botões (0..1). */
 export abstract class StereoFx {
@@ -62,9 +62,11 @@ const lfoAt = (t: Float32Array, ph: number) => {
 
 // ---------- Chorus ----------
 
-/** Chorus de três vozes defasadas 120°, abertas no estéreo; Analógico (triangular, escuro) ou Digital. */
+/** Chorus de três vozes defasadas 120°, abertas no estéreo; o Tipo (CHORUS_KINDS) dá o LFO, os atrasos e o corte. */
 class Chorus extends StereoFx {
-  private bases = [0.0072, 0.0094, 0.0118];
+  /** atraso de base de cada voz (suavizado: trocar de tipo não estala, como o put do app) */
+  private bases = [0.0072, 0.0094, 0.0118].map((b) => this.p(b));
+  private tone = 5500;
   private pans = [-1, 1, 0];
   // os dois lados passam pelas vozes (diferem quando a caixa usa um IR estéreo)
   private lines = [new DelayLine(this.sr * 0.05), new DelayLine(this.sr * 0.05)];
@@ -89,7 +91,7 @@ class Chorus extends StereoFx {
       const amt = at(this.amt, i, n), g = at(this.netG, i, n) * at(this.wet, i, n);
       let wl = 0, wr = 0;
       for (let k = 0; k < 3; k++) {
-        const d = (this.bases[k] + amt * lfoAt(waves[k], this.phase)) * sr;
+        const d = (at(this.bases[k], i, n) + amt * lfoAt(waves[k], this.phase)) * sr;
         const vl = this.tones[k][0].tick(this.lines[0].read(d));
         const vr = this.tones[k][1].tick(this.lines[1].read(d));
         const [ll, lr, rl, rr] = this.panG[k];
@@ -105,14 +107,16 @@ class Chorus extends StereoFx {
     }
   }
   set([rate, depth, mix, kind, side]: number[], snap: boolean) {
-    const analog = num(kind, 0) < 0.5;
-    if (analog !== this.analog) {
-      this.analog = analog;
-      for (const t of this.tones) for (const f of t) f.set('lowpass', analog ? 5500 : 16000, 0.6);
+    const ck = chorusKind(num(kind, 0));
+    this.analog = ck.tri;
+    if (ck.tone !== this.tone) {
+      this.tone = ck.tone;
+      for (const t of this.tones) for (const f of t) f.set('lowpass', ck.tone, 0.6);
     }
+    this.bases.forEach((b, k) => b.set(ck.bases[k], snap));
     this.stereo = num(side, 1) >= 0.5;
-    this.rate.set(expMap(num(rate, 0.3), 0.08, 6), snap);
-    this.amt.set(0.0004 + num(depth, 0.5) * 0.0035, snap);
+    this.rate.set(expMap(num(rate, 0.3), 0.08, 6) * ck.rate, snap);
+    this.amt.set((0.0004 + num(depth, 0.5) * 0.0035) * ck.depth, snap);
     const m = num(mix, 0.5);
     this.wet.set(m, snap);
     this.out.set(1 / (1 + m * 0.6), snap);
