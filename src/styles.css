@@ -557,6 +557,12 @@ body.resizing-v, body.resizing-v * { cursor: ns-resize !important; user-select: 
 .amphead.m-rectifier { --panel-ink: #d9dce0; --k-cap: #111; --k-skirt: #050505; --k-pointer: #e8e8e8; --k-track: rgba(255,255,255,.12); --k-fill: rgba(224,75,42,.85); }
 .amphead.m-classA { --panel-ink: #1b2a44; --k-cap: #1b2a44; --k-skirt: #0d1626; --k-pointer: #f2f4f7; --k-track: rgba(0,0,0,.18); --k-fill: rgba(27,42,68,.85); }
 .amphead.m-metal { --panel-ink: #f0f0f0; --k-cap: #111; --k-skirt: #050505; --k-pointer: #f0f0f0; --k-track: rgba(255,255,255,.14); --k-fill: rgba(208,34,26,.85); }
+.amphead.m-plexiMod { --panel-ink: #d49a68; --k-cap: #1a1a1a; --k-skirt: #050505; --k-pointer: #d49a68; --k-track: rgba(255,255,255,.12); --k-fill: rgba(201,138,90,.85); }
+.amphead.m-stage { --panel-ink: #1a1b1d; --k-cap: #121314; --k-skirt: #050505; --k-pointer: #f2f2f2; --k-track: rgba(0,0,0,.2); --k-fill: rgba(26,27,29,.85); }
+.amphead.m-mark { --panel-ink: #e05a4a; --k-cap: #161616; --k-skirt: #050505; --k-pointer: #f0e6d8; --k-track: rgba(255,255,255,.12); --k-fill: rgba(224,90,74,.85); }
+.amphead.m-german { --panel-ink: #d6c4ff; --k-cap: #1d1e21; --k-skirt: #080809; --k-pointer: #b48cff; --k-track: rgba(255,255,255,.12); --k-fill: rgba(155,92,255,.85); }
+.amphead.m-b15 { --panel-ink: #2a2018; --k-cap: #1d1d1d; --k-skirt: #0c0c0c; --k-pointer: #f2ead8; --k-track: rgba(0,0,0,.2); --k-fill: rgba(107,74,42,.85); }
+.amphead.m-hifi { --panel-ink: #1d2126; --k-cap: #eef1f4; --k-skirt: #2b3036; --k-pointer: #14181d; --k-track: rgba(0,0,0,.18); --k-fill: rgba(47,224,200,.9); }
 .amphead.m-bass { --panel-ink: #e3e9f0; --k-cap: #d9dde2; --k-skirt: #14181d; --k-pointer: #14181d; --k-track: rgba(255,255,255,.15); --k-fill: #5fa0ff; }
 .amphead.m-svt { --panel-ink: #1c1d20; --k-cap: #111; --k-skirt: #050505; --k-pointer: #f0f0f0; --k-track: rgba(0,0,0,.2); --k-fill: rgba(28,29,32,.85); }
 .amphead.m-gk { --panel-ink: #14161a; --k-cap: #1a1b1e; --k-skirt: #050506; --k-pointer: #ffb02e; --k-track: rgba(0,0,0,.2); --k-fill: rgba(255,176,46,.9); }

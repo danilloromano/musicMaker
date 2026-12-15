@@ -520,6 +520,20 @@ export const RIG_PRESETS: { name: string; make: () => AmpRig }[] = tlAll([
   { name: 'Britpop', make: () => preset('classA', { gain: 0.45, bass: 0.45, mid: 0.5, treble: 0.6 }, '2x12', { reverb: [0.3, 0.45, 0.2, 0] }) },
   // thrash: metal americano com overdrive na frente apertando o grave, gate firme
   { name: 'Thrash', make: () => preset('metal', { gain: 0.55, bass: 0.55, mid: 0.6, treble: 0.6 }, '4x12', { gate: [0.55, 0.15], overdrive: { model: 'odGreen', p: [0, 0.6, 0.9] } }) },
+  // britânico envenenado: crunch quente que vira lead, caixa vintage
+  { name: 'Britânico Envenenado', make: () => preset('plexiMod', { gain: 0.6, bass: 0.5, mid: 0.6, treble: 0.55, master: 0.6 }, '4x12v', { gate: [0.4, 0.25] }) },
+  // rock de estádio: muita folga, acordes abertos com delay e sala
+  { name: 'Rock de Estádio', make: () => preset('stage', { gain: 0.55, bass: 0.5, mid: 0.6, treble: 0.55, master: 0.7 }, '4x12', {
+    delay: [0.4, 0.25, 0.2, 0, 0, 0, 0, 0],
+    reverb: [0.4, 0.55, 0.25, 0],
+  }) },
+  // lead californiano: médios gordos, caixa fechada pequena e delay curto
+  { name: 'Lead Californiano', make: () => preset('mark', { gain: 0.6, bass: 0.45, mid: 0.6, treble: 0.55 }, '1x12c', {
+    gate: [0.4, 0.25],
+    delay: [0.4, 0.25, 0.2, 0, 0, 0, 0, 0],
+  }) },
+  // metal moderno: alto ganho alemão apertado e gate firme
+  { name: 'Metal Moderno', make: () => preset('german', { gain: 0.6, bass: 0.55, mid: 0.55, treble: 0.6 }, '4x12', { gate: [0.55, 0.15] }) },
   { name: 'Fuzz Anos 60', make: () => preset('clean', { gain: 0.3 }, '2x12', { fuzzbox: { model: 'fuzz', p: [0.7, 0.45, 0.5] } }) },
   // Psicodélico anos 70: fuzz de germânio, phaser lento, delay de fita na colcheia pontuada e mola
   { name: 'Psicodélico 70', make: () => preset('crunch', { gain: 0.45, bass: 0.5, mid: 0.6, treble: 0.55 }, '2x12', {
@@ -548,6 +562,10 @@ export const RIG_PRESETS: { name: string; make: () => AmpRig }[] = tlAll([
   { name: 'Baixo Rock Clássico', make: () => preset('svt', { gain: 0.5, bass: 0.6, mid: 0.4, treble: 0.5, master: 0.6 }, '8x10b', { comp: [0.5, 0.5] }) },
   // slap: transistorizado com agudos abertos, compressor firme e caixa 4x10 com tweeter
   { name: 'Baixo Slap', make: () => preset('gk', { gain: 0.3, bass: 0.6, mid: 0.35, treble: 0.7, presence: 0.6 }, '4x10t', { comp: [0.65, 0.5] }) },
+  // baixo de soul anos 60: combo valvulado pequeno, agudo fechado e caixa de 15"
+  { name: 'Baixo Soul Anos 60', make: () => preset('b15', { gain: 0.35, bass: 0.6, mid: 0.55, treble: 0.35 }, '1x15b') },
+  // baixo hi-fi: limpo e definido, caixa com tweeter e compressor leve
+  { name: 'Baixo Hi-Fi', make: () => preset('hifi', { gain: 0.3, bass: 0.55, mid: 0.5, treble: 0.55 }, '4x10t', { comp: [0.45, 0.5] }) },
   { name: 'Baixo Funk', make: () => preset('bass', { gain: 0.2, bass: 0.5, treble: 0.6 }, '4x10b', {
     comp: [0.6, 0.5],
     envfilter: [0.55, 0.3, 0.65, 0.85, 0, 0],

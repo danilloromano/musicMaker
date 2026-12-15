@@ -340,6 +340,105 @@ export const AMP_ART: Record<string, Art> = {
       </>
     ),
   },
+  // Britânico Modificado: tolex preto, grade de tecido escuro no alto com friso cobre e painel preto embaixo
+  plexiMod: {
+    w: 470, h: 165, panel: { x: 18, y: 92, w: 434, h: 62 },
+    draw: (p, lit) => (
+      <>
+        {defs(p)}
+        {handle(235, 14, 120, '#0c0c0c')}
+        <rect x="0" y="12" width="470" height="153" rx="6" fill={`url(#${p}tolex)`} />
+        <rect x="12" y="22" width="446" height="62" rx="2" fill={`url(#${p}cloth)`} stroke={`url(#${p}copper)`} strokeWidth="2" />
+        <rect x="183" y="42" width="104" height="22" rx="3" fill="#0c0c0c" stroke={`url(#${p}copper)`} strokeWidth="1.2" />
+        <text x="235" y="57" textAnchor="middle" fontFamily="Georgia, serif" fontWeight="700" fontSize="11" letterSpacing="2" fill="#d49a68">ALIEN STUDIO</text>
+        <rect x="12" y="88" width="446" height="70" rx="3" fill="#121212" stroke="#c98a5a" strokeWidth="1" />
+        {lit && <rect x="440" y="96" width="10" height="10" rx="5" fill="#ff7a3a" />}
+        <g transform="translate(0 12)">{corners(470, 153, 14)}</g>
+      </>
+    ),
+  },
+  // Britânico de Palco: cabeçote largo cinza-grafite, painel de aço claro em cima e grade preta com faixa branca
+  stage: {
+    w: 490, h: 155, panel: { x: 20, y: 22, w: 450, h: 66 },
+    draw: (p) => (
+      <>
+        {defs(p)}
+        {[80, 410].map((cx) => <g key={cx}>{handle(cx, 14, 70, '#1a1a1a')}</g>)}
+        <rect x="0" y="12" width="490" height="143" rx="4" fill="#2c2e31" />
+        <rect x="0" y="12" width="490" height="143" rx="4" fill={`url(#${p}tolex)`} opacity="0.4" />
+        <rect x="10" y="20" width="470" height="72" rx="2" fill={`url(#${p}alu)`} stroke="#3a3d42" strokeWidth="1.4" />
+        <rect x="10" y="98" width="470" height="48" rx="2" fill="#111" />
+        <rect x="10" y="118" width="470" height="3" fill="#e8e8e8" />
+        <rect x="190" y="110" width="110" height="20" rx="2" fill="#111" stroke="#e8e8e8" strokeWidth="1" />
+        <text x="245" y="124" textAnchor="middle" fontFamily="Trebuchet MS, sans-serif" fontWeight="800" fontSize="10" letterSpacing="3" fill="#f2f2f2">ALIEN STUDIO</text>
+      </>
+    ),
+  },
+  // Californiano de Lead: cabeçote compacto em madeira escura, painel preto com friso vermelho e grade de palha
+  mark: {
+    w: 440, h: 150, panel: { x: 16, y: 20, w: 408, h: 66 },
+    draw: (p, lit) => (
+      <>
+        {defs(p)}
+        {handle(220, 14, 96, '#1a0f08')}
+        <rect x="0" y="12" width="440" height="138" rx="8" fill={`url(#${p}wood)`} />
+        <rect x="0" y="12" width="440" height="138" rx="8" fill="#1a0f08" opacity="0.45" />
+        <rect x="10" y="18" width="420" height="72" rx="3" fill="#0e0e0f" stroke="#8a1c1c" strokeWidth="1.5" />
+        <rect x="10" y="96" width="420" height="46" rx="3" fill={`url(#${p}wheat)`} stroke="#1a0f08" strokeWidth="1.5" />
+        <rect x="160" y="108" width="120" height="22" rx="3" fill="#0e0e0f" stroke="#8a1c1c" strokeWidth="1.2" />
+        {lit && <rect x="163" y="111" width="114" height="16" rx="2" fill="#ff3a2a" opacity="0.1" />}
+        <text x="220" y="123" textAnchor="middle" fontFamily="Georgia, serif" fontStyle="italic" fontWeight="700" fontSize="12" fill="#e05a4a">Alien Studio</text>
+      </>
+    ),
+  },
+  // Alemão de Alto Ganho: chassi de metal cinza fosco, fendas de ventilação nas laterais e faixa roxa que acende
+  german: {
+    w: 490, h: 160, panel: { x: 46, y: 22, w: 398, h: 66 },
+    draw: (p, lit) => (
+      <>
+        {defs(p)}
+        {handle(245, 14, 120, '#0a0a0a')}
+        <rect x="0" y="12" width="490" height="148" rx="3" fill="#2a2c2f" stroke="#111" strokeWidth="2" />
+        {[8, 452].map((x) => Array.from({ length: 10 }, (_, i) => <rect key={`${x}${i}`} x={x} y={22 + i * 13} width="30" height="5" rx="2.5" fill="#0c0c0d" />))}
+        <rect x="44" y="20" width="402" height="72" rx="2" fill="#18191b" stroke="#4a4d52" strokeWidth="1.2" />
+        <rect x="44" y="98" width="402" height="8" rx="2" fill={lit ? '#9b5cff' : '#2b1a44'} />
+        {lit && <ellipse cx="245" cy="102" rx="190" ry="10" fill="#9b5cff" opacity="0.18" />}
+        <rect x="44" y="112" width="402" height="40" rx="2" fill={`url(#${p}perf)`} stroke="#0c0c0d" />
+        <rect x="185" y="122" width="120" height="20" rx="2" fill="#18191b" stroke="#9b5cff" strokeWidth="1" />
+        <text x="245" y="136" textAnchor="middle" fontFamily="Consolas, monospace" fontWeight="800" fontSize="10" letterSpacing="3" fill="#d6c4ff">ALIEN STUDIO</text>
+      </>
+    ),
+  },
+  // Baixo Vintage de Estúdio: caixa de cantos bem arredondados em tolex creme com friso marrom, painel cromado
+  b15: {
+    w: 430, h: 150, panel: { x: 16, y: 22, w: 398, h: 64 },
+    draw: (p) => (
+      <>
+        {defs(p)}
+        {handle(215, 14, 90, '#4a3220')}
+        <rect x="0" y="12" width="430" height="138" rx="18" fill={`url(#${p}cream)`} stroke="#6b4a2a" strokeWidth="2" />
+        <rect x="10" y="20" width="410" height="68" rx="8" fill="url(#chrome)" stroke="#555" strokeWidth="1.2" />
+        <rect x="10" y="94" width="410" height="48" rx="12" fill={`url(#${p}cloth)`} stroke="#6b4a2a" strokeWidth="1.5" />
+        <circle cx="215" cy="118" r="16" fill="#efe6d0" stroke="#6b4a2a" strokeWidth="1.5" />
+        <text x="215" y="122" textAnchor="middle" fontFamily="Georgia, serif" fontWeight="700" fontSize="10" fill="#4a3220">AS</text>
+        <text x="300" y="122" textAnchor="middle" fontFamily="Georgia, serif" fontStyle="italic" fontWeight="700" fontSize="10" fill="#d8ccb0">Alien Studio Bass</text>
+      </>
+    ),
+  },
+  // Baixo Moderno Hi-Fi: caixinha fina de alumínio claro, faixa de LED verde-água e laterais pretas
+  hifi: {
+    w: 440, h: 120, panel: { x: 30, y: 30, w: 380, h: 62 },
+    draw: (p, lit) => (
+      <>
+        {defs(p)}
+        <rect x="0" y="8" width="440" height="112" rx="10" fill="#101113" />
+        <rect x="18" y="14" width="404" height="100" rx="6" fill={`url(#${p}alu)`} stroke="#8a9098" />
+        <rect x="18" y="14" width="404" height="10" rx="3" fill={lit ? '#2fe0c8' : '#1d3a36'} />
+        {lit && <rect x="18" y="14" width="404" height="22" fill="#2fe0c8" opacity="0.1" />}
+        <text x="220" y="108" textAnchor="middle" fontFamily="Trebuchet MS, sans-serif" fontWeight="700" fontSize="8" letterSpacing="5" fill="#3a3f46">ALIEN STUDIO · HI-FI BASS</text>
+      </>
+    ),
+  },
   // Baixo Valvulado: frente de alumínio com orelhas de rack e alças laterais, faixa azul e grade de ventilação
   bass: {
     w: 480, h: 160, panel: { x: 46, y: 72, w: 388, h: 64 },
