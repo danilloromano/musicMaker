@@ -561,6 +561,12 @@ export function midBoostSettings([gain, mids, freq]: number[]) {
   const v = (x: number | undefined, d: number) => (typeof x === 'number' && Number.isFinite(x) ? x : d);
   return { gain: 1 + v(gain, 0.4) * 7, db: v(mids, 0.5) * 12, freq: expMap(v(freq, 0.4), 400, 2000), q: 0.9, out: 0.84 };
 }
+/** overdrive transparente e plano (estilo Timmy): pouca compressão, sem realçar médios, grave controlável no amp */
+export const OD_PURPLE: FeedbackArgs = { min: 4, range: 90, curve: 'soft', bassCut: 0, hump: [1000, 0], toneA: 2500, toneB: 14000, out: 0.37 };
+/** overdrive de germânio quente e "mole": médios graves gordos, quebra arredondado como um amp tweed */
+export const OD_RED: FeedbackArgs = { min: 8, range: 140, curve: 'germ', bassCut: 3, hump: [600, 3], toneA: 1200, toneB: 7000, out: 0.34 };
+/** amp britânico num pedal de overdrive (estilo "plexi in a box"): clipagem para o terra, crocante e com médios-agudos */
+export const OD_BROWN: DriveArgs = [90, 60, 'asym', 1800, 10000, 0.19];
 /** overdrive aberto sem calombo de médios (estilo Blues Driver) */
 export const OD_BLUE: FeedbackArgs = { min: 6, range: 150, curve: 'hard', bassCut: 1, hump: [1000, 0.5], toneA: 2000, toneB: 11000, out: 0.394 };
 /** overdrive de MOSFET com muito ganho (estilo OCD) */

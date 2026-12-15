@@ -1,7 +1,7 @@
 // Pedais de antes do amp (mono), como os do rack do app (amp.ts): mesmos filtros, curvas e valores.
 import { Curve } from './curves';
 import { Biquad, Highpass1, Shaper, applyGain, tiny } from './dsp';
-import { BASS_OD, BOOST_SILICON, BOOST_TAPE, midBoostSettings, COMP_REF, DIST_ORANGE, EQ_BANDS, eqDb, eqKind, FUZZ_BENDER, HARMONY_DEF, HARMONY_STEPS, OD_BLUE, OD_WHITE, TREBLE_BOOST, compSettings, envFilterSettings, expMap, harmonyKey, harmonyScale, harmonyStep, gateSettings, pitchVoices, univibeKind, wahSettings } from './pedalMath';
+import { BASS_OD, OD_BROWN, OD_PURPLE, OD_RED, BOOST_SILICON, BOOST_TAPE, midBoostSettings, COMP_REF, DIST_ORANGE, EQ_BANDS, eqDb, eqKind, FUZZ_BENDER, HARMONY_DEF, HARMONY_STEPS, OD_BLUE, OD_WHITE, TREBLE_BOOST, compSettings, envFilterSettings, expMap, harmonyKey, harmonyScale, harmonyStep, gateSettings, pitchVoices, univibeKind, wahSettings } from './pedalMath';
 import { HarmonyCore, OctaveCore, PitchCore, UnivibeCore } from './cores';
 import { Fx, add, copy, f32, gateTable, num, scale } from './base';
 
@@ -584,6 +584,9 @@ export function makeFx(id: string, sr: number, B: number): Fx | null {
     case 'boostMid': return new BoostMid(sr, B);
     case 'odBlue': return new FeedbackDrive(sr, B, OD_BLUE);
     case 'odWhite': return new FeedbackDrive(sr, B, OD_WHITE);
+    case 'odPurple': return new FeedbackDrive(sr, B, OD_PURPLE);
+    case 'odRed': return new FeedbackDrive(sr, B, OD_RED);
+    case 'odBrown': return new Drive(sr, B, ...OD_BROWN);
     case 'distOrange': return new Drive(sr, B, ...DIST_ORANGE);
     case 'fuzzBender': return new Drive(sr, B, ...FUZZ_BENDER);
     case 'bdOd': return new FeedbackDrive(sr, B, BASS_OD);
@@ -605,7 +608,7 @@ export function makeFx(id: string, sr: number, B: number): Fx | null {
 export const RT_PEDALS = new Set([
   'gate', 'eq', 'boostClean', 'boostFet', 'odGreen', 'odYellow', 'odGold',
   'dist', 'distBlack', 'distBrit', 'distMetal', 'fuzz', 'fuzzMuff', 'fuzzGerm',
-  'boostTreble', 'boostTape', 'boostSilicon', 'boostMid', 'odBlue', 'odWhite', 'distOrange', 'fuzzBender', 'bdOd',
+  'boostTreble', 'boostTape', 'boostSilicon', 'boostMid', 'odPurple', 'odRed', 'odBrown', 'odBlue', 'odWhite', 'distOrange', 'fuzzBender', 'bdOd',
   'comp', 'octave', 'pitch', 'harmony', 'univibe', 'wah', 'bdDi', 'bdModern', 'bdFuzz', 'envfilter',
 ]);
 

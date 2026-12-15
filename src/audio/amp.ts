@@ -5,7 +5,7 @@ import { workletsReady } from './master';
 import { Curve, GateCurve, curveFn, gateCurveFn, sampleCurve } from './rt/curves';
 import {
   CHORUS_KINDS, chorusKind, GATE_KINDS, gateSettings, EQ_KINDS, eqKind, eqDb, UNIVIBE_KINDS, univibeKind, HARMONY_SCALES, harmonyScale, PITCH_KINDS, pitchVoices, OCTAVE_KINDS, COMP_KINDS, ROTARY_KINDS, rotaryKind, VIBRATO_KINDS, vibratoSettings, TREM_KINDS, TREM_RAMP_HARMONICS, tremKind, FLANGER_KINDS, flangerSettings, PHASER_KINDS, phaserKind, COMP_REF, DELAY_KINDS, DelayKind, delayKind, EQ_BANDS, HARMONY_DEF, HARMONY_STEPS, KEY_NAMES, REVERB_TYPES, ROTORS, ReverbType, ENSEMBLE, compSettings, DELAY_DIVS, delayDiv, ensembleSettings, envFilterSettings, delaySeconds,
-  BASS_OD, BOOST_SILICON, BOOST_TAPE, DIST_ORANGE, FUZZ_BENDER, OD_BLUE, OD_WHITE, TREBLE_BOOST, midBoostSettings,
+  BASS_OD, OD_BROWN, OD_PURPLE, OD_RED, BOOST_SILICON, BOOST_TAPE, DIST_ORANGE, FUZZ_BENDER, OD_BLUE, OD_WHITE, TREBLE_BOOST, midBoostSettings,
   expMap, freeDelay, harmonyKey, harmonyStep, lfoHarmonics, pitchSemis, reverbStep, reverbType, rotarySpeed, tremCurveFn, wahFreq, WAH_KINDS, wahSettings,
 } from './rt/pedalMath';
 export { pitchSemis };
@@ -240,6 +240,12 @@ export const PEDALS: PedalDef[] = [
       params: [{ label: 'Ganho', def: 0.4 }, { label: 'Tom', def: 0.5 }, { label: 'Nível', def: 0.5 }] },
     { id: 'odWhite', name: 'Branco', color: '#e8e6df', desc: 'Clipagem de MOSFET: mais ganho, ataque firme e médios abertos; vai do crunch ao quase-distorção',
       params: [{ label: 'Drive', def: 0.45 }, { label: 'Tom', def: 0.5 }, { label: 'Nível', def: 0.5 }] },
+    { id: 'odPurple', name: 'Roxo', color: '#8a5ac2', desc: 'Transparente e plano: sem calombo de médios e pouca compressão, o som do amp continua o mesmo, só mais quente',
+      params: [{ label: 'Ganho', def: 0.35 }, { label: 'Agudos', def: 0.55 }, { label: 'Nível', def: 0.5 }] },
+    { id: 'odRed', name: 'Vermelho', color: '#c2453a', desc: 'Germânio quente e macio: médios graves gordos e quebra arredondada, como um amp pequeno dos anos 50 no talo',
+      params: [{ label: 'Drive', def: 0.45 }, { label: 'Tom', def: 0.5 }, { label: 'Nível', def: 0.5 }] },
+    { id: 'odBrown', name: 'Marrom', color: '#8a5a3a', desc: 'Um amp britânico de cabeçote num pedal: crocante, médios-agudos na frente, o crunch do rock clássico',
+      params: [{ label: 'Ganho', def: 0.4 }, { label: 'Tom', def: 0.5 }, { label: 'Nível', def: 0.5 }] },
   ], 'guitar'),
   group('distortion', 'Distorção', [
     { id: 'dist', name: 'Clássica', color: '#ff9a3c', desc: 'Distorção dura e direta, de rock',
@@ -2755,6 +2761,9 @@ function makePedal(ctx: BaseAudioContext, id: string, put: Put): Fx {
     }
     case 'odBlue': return feedbackDrive(ctx, put, OD_BLUE);
     case 'odWhite': return feedbackDrive(ctx, put, OD_WHITE);
+    case 'odPurple': return feedbackDrive(ctx, put, OD_PURPLE);
+    case 'odRed': return feedbackDrive(ctx, put, OD_RED);
+    case 'odBrown': return drivePedal(ctx, put, ...OD_BROWN);
     case 'distOrange': return drivePedal(ctx, put, ...DIST_ORANGE);
     case 'fuzzBender': return drivePedal(ctx, put, ...FUZZ_BENDER);
     case 'bdOd': return feedbackDrive(ctx, put, BASS_OD);
