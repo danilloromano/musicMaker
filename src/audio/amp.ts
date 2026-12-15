@@ -268,6 +268,21 @@ export const CABS: CabSpec[] = tlAll([
   { id: '2x12', name: '2x12 Combo', hp: 75, lp: 5000, lpOrder: 3, peaks: [[100, 4, 1.1], [1800, 3, 1.2], [3200, 2, 2]], taps: [[0.5, 0.3], [1.2, -0.2], [2.3, 0.1]] },
   { id: '4x12', name: '4x12 Fechada', hp: 70, lp: 4500, lpOrder: 4, peaks: [[90, 6, 1.2], [400, -3, 1], [3000, 5, 1.5]], taps: [[0.4, 0.35], [1.1, -0.25], [2.6, 0.15]] },
   { id: '1x8', name: '1x8 Pequena', hp: 220, lp: 3500, lpOrder: 3, peaks: [[1200, 6, 1], [2600, 3, 2]], taps: [[0.3, 0.3], [0.8, -0.2]] },
+  // 1x10 tweed: combinho antigo, pouco grave e médio na cara; quebra cedo e soa "de quarto"
+  { id: '1x10', name: '1x10 Tweed', hp: 140, lp: 4500, lpOrder: 3, peaks: [[900, 4, 1], [2400, 3, 1.5]], taps: [[0.4, 0.28], [1, -0.18]] },
+  // 1x12 fechada: o mesmo falante da aberta, mas com grave firme e mais focado (sem o vazamento de trás)
+  { id: '1x12c', name: '1x12 Fechada', hp: 80, lp: 5000, lpOrder: 3, peaks: [[110, 4, 1.2], [600, -1.5, 1], [2200, 3, 1.4]], taps: [[0.5, 0.3], [1.3, -0.2]] },
+  // 2x10 combo: aberta e brilhante, falantes de 10" com ataque rápido (country, funk, surf)
+  { id: '2x10', name: '2x10 Combo', hp: 95, lp: 6000, lpOrder: 2, peaks: [[130, 2, 1], [1000, -1, 1], [3000, 4, 1.5]], taps: [[0.6, 0.25], [1.4, -0.15]] },
+  // 4x10 combo: o clássico de blues americano, aberto, grave solto e agudo cintilante
+  { id: '4x10', name: '4x10 Combo', hp: 80, lp: 5500, lpOrder: 2, peaks: [[120, 3, 1], [700, -1.5, 1], [2800, 4, 1.3]], taps: [[0.6, 0.28], [1.5, -0.18], [2.4, 0.08]] },
+  // 4x12 vintage: falantes de pouca potência; médio gordo, agudo mais macio que a 4x12 moderna (rock dos anos 70)
+  { id: '4x12v', name: '4x12 Vintage', hp: 75, lp: 4000, lpOrder: 3, peaks: [[100, 4, 1.1], [1500, 4, 1], [3500, -2, 1.5]], taps: [[0.4, 0.35], [1.1, -0.25], [2.6, 0.15]] },
+  // baixo
+  { id: '1x15b', name: '1x15 Baixo', hp: 35, lp: 2500, lpOrder: 3, peaks: [[60, 5, 0.9], [350, 1.5, 1], [1500, -2, 1]], taps: [[0.7, 0.25], [1.7, -0.15]], bass: true },
+  { id: '2x10b', name: '2x10 Baixo', hp: 55, lp: 4500, lpOrder: 2, peaks: [[90, 3, 1], [1000, 2, 1.2], [3000, 2.5, 1.5]], taps: [[0.5, 0.25], [1.2, -0.15]], bass: true },
+  // 4x10 com tweeter: o agudo da corneta deixa o estalo do slap e o clique das cordas aparecendo
+  { id: '4x10t', name: '4x10 Baixo com Tweeter', hp: 40, lp: 9000, lpOrder: 2, peaks: [[70, 4, 1], [800, 1, 1], [2500, -1.5, 1.2], [6000, 4, 0.8]], taps: [[0.6, 0.25], [1.5, -0.15]], bass: true },
   { id: '4x10b', name: '4x10 Baixo', hp: 40, lp: 4000, lpOrder: 2, peaks: [[65, 4, 1], [800, 2, 1], [2500, 2, 1.5]], taps: [[0.6, 0.25], [1.5, -0.15]], bass: true },
   { id: '8x10b', name: '8x10 Baixo', hp: 35, lp: 3000, lpOrder: 3, peaks: [[80, 5, 1], [500, -2, 1]], taps: [[0.5, 0.3], [1.3, -0.2], [2.2, 0.12]], bass: true },
 ], (x) => `cab.${x.id}`, ['name']);
@@ -460,8 +475,8 @@ export const RIG_PRESETS: { name: string; make: () => AmpRig }[] = tlAll([
   // rockabilly: tweed quebrando de leve e eco curto de uma repetição (slapback)
   { name: 'Rockabilly', make: () => preset('tweed', { gain: 0.35, bass: 0.45, mid: 0.55, treble: 0.6 }, '2x12', { delay: [0.05, 0.1, 0.3, 0, 0, 0, 0, 0], reverb: [0.25, 0.4, 0.2, 0] }) },
   { name: 'Blues', make: () => preset('crunch', { gain: 0.35, mid: 0.6 }, '2x12', { overdrive: { model: 'odGreen', p: [0.3, 0.45, 0.6] }, reverb: [0.3, 0.45, 0.2, 0] }) },
-  // blues texano: combo americano no limite da quebra, overdrive verde de leve e mola
-  { name: 'Blues Texano', make: () => preset('deluxe', { gain: 0.5, bass: 0.45, mid: 0.6, treble: 0.55, master: 0.65 }, '1x12', { overdrive: { model: 'odGreen', p: [0.25, 0.5, 0.7] }, reverb: [0.35, 0.5, 0.25, 0] }) },
+  // blues texano: combo americano no limite da quebra, caixa 4x10 aberta, overdrive verde de leve e mola
+  { name: 'Blues Texano', make: () => preset('deluxe', { gain: 0.5, bass: 0.45, mid: 0.6, treble: 0.55, master: 0.65 }, '4x10', { overdrive: { model: 'odGreen', p: [0.25, 0.5, 0.7] }, reverb: [0.35, 0.5, 0.25, 0] }) },
   { name: 'Rock Clássico', make: () => preset('crunch', { gain: 0.6, mid: 0.55, treble: 0.55 }, '4x12') },
   { name: 'Hard Rock', make: () => preset('crunch', { gain: 0.8, bass: 0.55, mid: 0.6 }, '4x12', { gate: [0.45, 0.25], boost: [0.5, 0.2] }) },
   { name: 'Hardcore / Metal', make: () => preset('high', { gain: 0.7, bass: 0.6, mid: 0.4, treble: 0.6 }, '4x12', { gate: [0.55, 0.2], overdrive: { model: 'odGreen', p: [0, 0.6, 0.9] } }) },
@@ -484,7 +499,7 @@ export const RIG_PRESETS: { name: string; make: () => AmpRig }[] = tlAll([
     reverb: [0.35, 0.5, 0.25, 0],
   }) },
   // rock anos 70: britânico vintage com o master alto (sujeira da potência)
-  { name: 'Rock Anos 70', make: () => preset('vintage', { gain: 0.6, bass: 0.5, mid: 0.65, treble: 0.6, master: 0.75 }, '4x12') },
+  { name: 'Rock Anos 70', make: () => preset('vintage', { gain: 0.6, bass: 0.5, mid: 0.65, treble: 0.6, master: 0.75 }, '4x12v') },
   // nu metal: retificador com médios cavados e gate fechando rápido
   { name: 'Nu Metal', make: () => preset('rectifier', { gain: 0.6, bass: 0.7, mid: 0.3, treble: 0.6 }, '4x12', { gate: [0.55, 0.2] }) },
   // britpop: classe A quebrando de leve, um pouco de mola
@@ -517,8 +532,8 @@ export const RIG_PRESETS: { name: string; make: () => AmpRig }[] = tlAll([
   }) },
   // baixo de rock clássico: cabeçote de palco empurrado, caixa 8x10 e compressor segurando
   { name: 'Baixo Rock Clássico', make: () => preset('svt', { gain: 0.5, bass: 0.6, mid: 0.4, treble: 0.5, master: 0.6 }, '8x10b', { comp: [0.5, 0.5] }) },
-  // slap: transistorizado com agudos abertos, compressor firme e caixa 4x10
-  { name: 'Baixo Slap', make: () => preset('gk', { gain: 0.3, bass: 0.6, mid: 0.35, treble: 0.7, presence: 0.6 }, '4x10b', { comp: [0.65, 0.5] }) },
+  // slap: transistorizado com agudos abertos, compressor firme e caixa 4x10 com tweeter
+  { name: 'Baixo Slap', make: () => preset('gk', { gain: 0.3, bass: 0.6, mid: 0.35, treble: 0.7, presence: 0.6 }, '4x10t', { comp: [0.65, 0.5] }) },
   { name: 'Baixo Funk', make: () => preset('bass', { gain: 0.2, bass: 0.5, treble: 0.6 }, '4x10b', {
     comp: [0.6, 0.5],
     envfilter: [0.55, 0.3, 0.65, 0.85, 0, 0],

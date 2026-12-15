@@ -523,6 +523,116 @@ export const CAB_ART: Record<string, { w: number; h: number; draw: (p: string) =
       </>
     ),
   },
+  // 1x10 tweed: combinho antigo de tela clara, painel no alto
+  '1x10': {
+    w: 120, h: 126,
+    draw: (p) => (
+      <>
+        {defs(p)}
+        <rect width="120" height="126" rx="8" fill={`url(#${p}wheat)`} stroke="#8a6a3a" strokeWidth="2" />
+        <rect x="8" y="8" width="104" height="12" rx="2" fill="#2a1d10" />
+        <rect x="8" y="26" width="104" height="92" rx="4" fill={`url(#${p}cloth)`} stroke="#c9b48a" strokeWidth="2" />
+        {speaker(60, 72, 38, 0.4)}
+      </>
+    ),
+  },
+  // 1x12 fechada: cubo preto, tela escura, sem fresta
+  '1x12c': {
+    w: 150, h: 150,
+    draw: (p) => (
+      <>
+        {defs(p)}
+        <rect width="150" height="150" rx="8" fill={`url(#${p}tolex)`} />
+        <rect x="10" y="10" width="130" height="130" rx="4" fill={`url(#${p}cloth)`} stroke="#0c0c0c" strokeWidth="1.5" />
+        {speaker(75, 75, 52, 0.4)}
+        {corners(150, 150, 14)}
+      </>
+    ),
+  },
+  // 2x10 combo: larga e baixa, tela clara, painel em cima
+  '2x10': {
+    w: 190, h: 126,
+    draw: (p) => (
+      <>
+        {defs(p)}
+        <rect width="190" height="126" rx="6" fill={`url(#${p}tolex)`} />
+        <rect x="8" y="8" width="174" height="14" rx="2" fill="#0a0a0a" />
+        <rect x="8" y="28" width="174" height="90" rx="4" fill={`url(#${p}wheat)`} />
+        {grid(8, 28, 174, 90, 2, 1, 0.35)}
+        {corners(190, 126, 12)}
+      </>
+    ),
+  },
+  // 4x10 combo: alto, tela clara, painel em cima (o clássico de blues)
+  '4x10': {
+    w: 168, h: 182,
+    draw: (p) => (
+      <>
+        {defs(p)}
+        <rect width="168" height="182" rx="8" fill={`url(#${p}wheat)`} stroke="#8a6a3a" strokeWidth="2" />
+        <rect x="8" y="8" width="152" height="14" rx="2" fill="#2a1d10" />
+        <rect x="8" y="28" width="152" height="146" rx="4" fill={`url(#${p}cloth)`} stroke="#c9b48a" strokeWidth="2" />
+        {grid(8, 28, 152, 146, 2, 2, 0.38)}
+      </>
+    ),
+  },
+  // 4x12 vintage: frente reta, tela clara e alças
+  '4x12v': {
+    w: 180, h: 168,
+    draw: (p) => (
+      <>
+        {defs(p)}
+        <rect width="180" height="168" rx="5" fill={`url(#${p}tolex)`} />
+        <rect x="8" y="8" width="164" height="152" rx="3" fill={`url(#${p}wheat)`} stroke="#0c0c0c" strokeWidth="1.5" />
+        {grid(8, 8, 164, 152, 2, 2, 0.35)}
+        <rect x="-4" y="68" width="6" height="30" rx="3" fill="#222" /><rect x="178" y="68" width="6" height="30" rx="3" fill="#222" />
+        {corners(180, 168, 14)}
+      </>
+    ),
+  },
+  // 1x15 de baixo: alta, um falante grande, rodinhas
+  '1x15b': {
+    w: 140, h: 172,
+    draw: (p) => (
+      <>
+        {defs(p)}
+        <rect width="140" height="164" rx="6" fill={`url(#${p}tolex)`} />
+        <rect x="8" y="8" width="124" height="148" rx="4" fill={`url(#${p}perf)`} stroke="#0a0a0a" strokeWidth="1.5" />
+        {speaker(70, 82, 58, 0.35)}
+        {corners(140, 164, 12)}
+        {casters(140, 172)}
+      </>
+    ),
+  },
+  // 2x10 de baixo: caixinha em pé, dois falantes empilhados
+  '2x10b': {
+    w: 116, h: 160,
+    draw: (p) => (
+      <>
+        {defs(p)}
+        <rect width="116" height="160" rx="6" fill={`url(#${p}tolex)`} />
+        <rect x="7" y="7" width="102" height="146" rx="3" fill={`url(#${p}perf)`} stroke="#0a0a0a" strokeWidth="1.5" />
+        {grid(7, 7, 102, 146, 1, 2, 0.35)}
+        {corners(116, 160, 12)}
+      </>
+    ),
+  },
+  // 4x10 de baixo com tweeter: corneta no meio dos quatro falantes, rodinhas
+  '4x10t': {
+    w: 168, h: 166,
+    draw: (p) => (
+      <>
+        {defs(p)}
+        <rect width="168" height="158" rx="6" fill={`url(#${p}tolex)`} />
+        <rect x="8" y="8" width="152" height="142" rx="4" fill={`url(#${p}perf)`} stroke="#0a0a0a" strokeWidth="1.5" />
+        {grid(8, 8, 152, 142, 2, 2, 0.35)}
+        <rect x="70" y="65" width="28" height="28" rx="4" fill="#161616" stroke="#555" />
+        <rect x="76" y="75" width="16" height="8" rx="2" fill="#3a3a3a" />
+        {corners(168, 158, 14)}
+        {casters(168, 166)}
+      </>
+    ),
+  },
   // IR do usuário: caixa genérica com etiqueta
   user: {
     w: 190, h: 140,
