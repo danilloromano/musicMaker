@@ -100,6 +100,12 @@ export const catalogEn: CatalogTexts = {
     // ---- pedais ----
     "Noise Gate": "Noise Gate",
     "Limiar": "Threshold",
+    "Corta o chiado quando você para de tocar · Limiar: a partir de que volume o som passa · Release: quanto demora para fechar · Expansor: abaixa o ruído em vez de cortar · Metal: cortes secos entre os acordes · Graves: não \"treme\" no fim das notas graves (baixo, afinações baixas)": "Cuts the hiss when you stop playing · Threshold: the volume above which the sound passes · Release: how long it takes to close · Expander: lowers the noise instead of cutting it · Metal: tight cuts between chords · Lows: doesn't \"chatter\" at the end of low notes (bass, low tunings)",
+    "Expansor": "Expander",
+    "Clássico: fecha de vez quando a nota cai abaixo do limiar": "Classic: closes completely when the note falls below the threshold",
+    "Expansor: com o gate fechado o som só abaixa (uns 18 dB), as notas terminam naturais": "Expander: with the gate closed the sound just drops (about 18 dB), notes end naturally",
+    "Metal: detector rápido e fechamento curto, para os cortes secos entre os acordes": "Metal: fast detector and short close, for tight cuts between chords",
+    "Graves: detector mais lento, o gate não \"treme\" no fim das notas graves do baixo e das afinações baixas": "Lows: slower detector, the gate doesn't \"chatter\" at the end of low notes on bass and low tunings",
     "Release": "Release",
     "Compressor": "Compressor",
     "Ataque: devagar deixa passar a palhetada antes de comprimir · Blend: mistura o som limpo (compressão paralela) · Pedal: o \"squash\" clássico, mais escuro · Estúdio: transparente · Óptico: suave e lento, \"respira\" com a nota · FET: rápido, pega cada palhetada · Country: amassa tudo, a nota quase não cai · Limitador: só segura os picos": "Attack: slow lets the pick attack through before compressing · Blend: mixes in the clean sound (parallel compression) · Pedal: the classic, darker \"squash\" · Studio: transparent · Optical: smooth and slow, \"breathes\" with the note · FET: fast, grabs every pick attack · Country: squashes everything, the note barely decays · Limiter: only holds the peaks",

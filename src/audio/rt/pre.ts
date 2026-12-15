@@ -1,7 +1,7 @@
 // Pedais de antes do amp (mono), como os do rack do app (amp.ts): mesmos filtros, curvas e valores.
 import { Curve } from './curves';
 import { Biquad, Highpass1, Shaper, applyGain, tiny } from './dsp';
-import { BASS_OD, COMP_REF, DIST_ORANGE, EQ_BANDS, eqDb, eqKind, FUZZ_BENDER, HARMONY_DEF, HARMONY_STEPS, OD_BLUE, OD_WHITE, TREBLE_BOOST, compSettings, envFilterSettings, expMap, harmonyKey, harmonyScale, harmonyStep, pitchVoices, univibeKind, wahSettings } from './pedalMath';
+import { BASS_OD, COMP_REF, DIST_ORANGE, EQ_BANDS, eqDb, eqKind, FUZZ_BENDER, HARMONY_DEF, HARMONY_STEPS, OD_BLUE, OD_WHITE, TREBLE_BOOST, compSettings, envFilterSettings, expMap, harmonyKey, harmonyScale, harmonyStep, gateSettings, pitchVoices, univibeKind, wahSettings } from './pedalMath';
 import { HarmonyCore, OctaveCore, PitchCore, UnivibeCore } from './cores';
 import { Fx, add, copy, f32, gateTable, num, scale } from './base';
 
@@ -13,23 +13,30 @@ class Gate extends Fx {
   private rect = new Shaper(gateTable('rect'), this.sr);
   private open = new Shaper(gateTable('open'), this.sr);
   private clamp = new Shaper(gateTable('clamp'), this.sr);
-  private envLp = this.bq('lowpass', 150);
+  private envLp = this.vb('lowpass', 150);
   private fast = this.bq('lowpass', 1 / (2 * Math.PI * 0.001));
   private rel = this.vb('lowpass', 5);
+  private floor = this.p(0);
   run(b: Float64Array, n: number) {
-    const rel = this.rel;
+    const rel = this.rel, envLp = this.envLp;
     rel.update();
+    envLp.update();
     const g0 = this.pre.prev, dg = (this.pre.value - g0) / n;
+    const f0 = this.floor.prev, df = (this.floor.value - f0) / n;
     for (let i = 0; i < n; i++) {
-      const e = this.envLp.tick(this.rect.tick(b[i] * (g0 + dg * (i + 1))));
+      const e = envLp.bq.tick(this.rect.tick(b[i] * (g0 + dg * (i + 1))));
       const o = this.open.tick(e);
-      b[i] *= this.clamp.tick(this.fast.tick(o) + rel.bq.tick(o));
+      const fl = f0 + df * (i + 1);
+      b[i] *= fl + (1 - fl) * this.clamp.tick(this.fast.tick(o) + rel.bq.tick(o));
     }
   }
-  set([thr, release]: number[], snap: boolean) {
-    const db = -80 + num(thr, 0.4) * 50;
-    this.pre.set(0.4 / 10 ** (db / 20), snap);
-    this.rel.f.set(1 / (2 * Math.PI * (0.02 + num(release, 0.3) * 0.38)), snap);
+  set(p: number[], snap: boolean) {
+    // números de cada tipo em gateSettings (rt/pedalMath.ts)
+    const s = gateSettings(p);
+    this.pre.set(s.pre, snap);
+    this.rel.f.set(1 / (2 * Math.PI * s.release), snap);
+    this.envLp.f.set(s.env, snap);
+    this.floor.set(s.floor, snap);
   }
 }
 

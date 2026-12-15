@@ -138,6 +138,34 @@ export const delaySeconds = (time: number, sync: boolean, reverse: boolean, bpm:
 /** Bandas do equalizador gráfico (uma oitava entre elas, como nos pedais de EQ de 7 bandas). */
 export const EQ_BANDS = [100, 200, 400, 800, 1600, 3200, 6400];
 /**
+ * Tipos do Noise Gate (menu Tipo; projetos de antes do menu ficam no Clássico, o gate de sempre).
+ * thr: limiar com o botão no zero e quanto o botão sobe (dB); rel: release com o botão no zero e quanto ele soma (s);
+ * env: corte do detector (Hz; mais alto = reage mais rápido às notas curtas); floor: quanto do som passa com o
+ * gate fechado (0 = corta tudo; o Expansor só abaixa o ruído).
+ */
+export const GATE_KINDS = [
+  { id: 'classic', name: 'Clássico', thr: [-80, 50], rel: [0.02, 0.38], env: 150, floor: 0 },
+  // abaixa o ruído uns 18 dB em vez de cortar: as notas terminam naturais
+  { id: 'expander', name: 'Expansor', thr: [-80, 50], rel: [0.04, 0.5], env: 150, floor: 0.12 },
+  // detector rápido e release curto: os cortes secos entre os acordes do metal
+  { id: 'tight', name: 'Metal', thr: [-75, 50], rel: [0.005, 0.115], env: 400, floor: 0 },
+  // detector lento: notas graves (baixo, afinações baixas) não fazem o gate "tremer" no fim da nota
+  { id: 'bass', name: 'Graves', thr: [-80, 50], rel: [0.04, 0.5], env: 45, floor: 0 },
+] as const;
+/** Ajustes do Noise Gate a partir de [Limiar, Release, Tipo]: ganho do detector, release (s), detector (Hz) e piso. */
+export function gateSettings([thr, release, kind]: number[]) {
+  const v = (x: number | undefined, d: number) => (typeof x === 'number' && Number.isFinite(x) ? x : d);
+  const k = GATE_KINDS[Math.min(GATE_KINDS.length - 1, Math.max(0, Math.round(v(kind, 0))))];
+  const db = k.thr[0] + v(thr, 0.4) * k.thr[1];
+  return {
+    pre: 0.4 / 10 ** (db / 20),
+    release: k.rel[0] + v(release, 0.3) * k.rel[1],
+    env: k.env,
+    floor: k.floor,
+  };
+}
+
+/**
  * Tipos do Equalizador (menu Tipo, guardado depois do Nível; projetos de antes do menu ficam no Guitarra).
  * bands: frequência de cada fader (Hz); q: largura das bandas (maior = mais estreita); range: ± dB de cada fader.
  */

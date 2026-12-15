@@ -95,6 +95,12 @@ export const catalogEs: CatalogTexts = {
     // ---- pedales ----
     "Noise Gate": "Noise Gate",
     "Limiar": "Umbral",
+    "Corta o chiado quando você para de tocar · Limiar: a partir de que volume o som passa · Release: quanto demora para fechar · Expansor: abaixa o ruído em vez de cortar · Metal: cortes secos entre os acordes · Graves: não \"treme\" no fim das notas graves (baixo, afinações baixas)": "Corta el siseo cuando dejas de tocar · Umbral: a partir de qué volumen pasa el sonido · Release: cuánto tarda en cerrar · Expansor: baja el ruido en vez de cortarlo · Metal: cortes secos entre los acordes · Graves: no \"tiembla\" al final de las notas graves (bajo, afinaciones bajas)",
+    "Expansor": "Expansor",
+    "Clássico: fecha de vez quando a nota cai abaixo do limiar": "Clásico: cierra del todo cuando la nota cae por debajo del umbral",
+    "Expansor: com o gate fechado o som só abaixa (uns 18 dB), as notas terminam naturais": "Expansor: con el gate cerrado el sonido solo baja (unos 18 dB), las notas terminan naturales",
+    "Metal: detector rápido e fechamento curto, para os cortes secos entre os acordes": "Metal: detector rápido y cierre corto, para los cortes secos entre los acordes",
+    "Graves: detector mais lento, o gate não \"treme\" no fim das notas graves do baixo e das afinações baixas": "Graves: detector más lento, el gate no \"tiembla\" al final de las notas graves del bajo y de las afinaciones bajas",
     "Release": "Liberación",
     "Compressor": "Compresor",
     "Ataque: devagar deixa passar a palhetada antes de comprimir · Blend: mistura o som limpo (compressão paralela) · Pedal: o \"squash\" clássico, mais escuro · Estúdio: transparente · Óptico: suave e lento, \"respira\" com a nota · FET: rápido, pega cada palhetada · Country: amassa tudo, a nota quase não cai · Limitador: só segura os picos": "Ataque: lento deja pasar la púa antes de comprimir · Blend: mezcla el sonido limpio (compresión paralela) · Pedal: el \"squash\" clásico, más oscuro · Estudio: transparente · Óptico: suave y lento, \"respira\" con la nota · FET: rápido, atrapa cada púa · Country: aplasta todo, la nota casi no cae · Limitador: solo sujeta los picos",

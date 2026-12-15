@@ -4,7 +4,7 @@ import { AmpRig, MusicKey, PedalState, RigInstrument } from '../types';
 import { workletsReady } from './master';
 import { Curve, GateCurve, curveFn, gateCurveFn, sampleCurve } from './rt/curves';
 import {
-  CHORUS_KINDS, chorusKind, EQ_KINDS, eqKind, eqDb, UNIVIBE_KINDS, univibeKind, HARMONY_SCALES, harmonyScale, PITCH_KINDS, pitchVoices, OCTAVE_KINDS, COMP_KINDS, ROTARY_KINDS, rotaryKind, VIBRATO_KINDS, vibratoSettings, TREM_KINDS, TREM_RAMP_HARMONICS, tremKind, FLANGER_KINDS, flangerSettings, PHASER_KINDS, phaserKind, COMP_REF, DELAY_KINDS, DelayKind, delayKind, EQ_BANDS, HARMONY_DEF, HARMONY_STEPS, KEY_NAMES, REVERB_TYPES, ROTORS, ReverbType, ENSEMBLE, compSettings, DELAY_DIVS, delayDiv, ensembleSettings, envFilterSettings, delaySeconds,
+  CHORUS_KINDS, chorusKind, GATE_KINDS, gateSettings, EQ_KINDS, eqKind, eqDb, UNIVIBE_KINDS, univibeKind, HARMONY_SCALES, harmonyScale, PITCH_KINDS, pitchVoices, OCTAVE_KINDS, COMP_KINDS, ROTARY_KINDS, rotaryKind, VIBRATO_KINDS, vibratoSettings, TREM_KINDS, TREM_RAMP_HARMONICS, tremKind, FLANGER_KINDS, flangerSettings, PHASER_KINDS, phaserKind, COMP_REF, DELAY_KINDS, DelayKind, delayKind, EQ_BANDS, HARMONY_DEF, HARMONY_STEPS, KEY_NAMES, REVERB_TYPES, ROTORS, ReverbType, ENSEMBLE, compSettings, DELAY_DIVS, delayDiv, ensembleSettings, envFilterSettings, delaySeconds,
   BASS_OD, DIST_ORANGE, FUZZ_BENDER, OD_BLUE, OD_WHITE, TREBLE_BOOST,
   expMap, freeDelay, harmonyKey, harmonyStep, lfoHarmonics, pitchSemis, reverbStep, reverbType, rotarySpeed, tremCurveFn, wahFreq, WAH_KINDS, wahSettings,
 } from './rt/pedalMath';
@@ -81,7 +81,19 @@ export const paramsOf = (d: PedalDef, model?: string) => modelOf(d, model)?.para
 export const pedalDefaults = (d: PedalDef, model?: string) => [...paramsOf(d, model).map((x) => x.def), ...(d.toggles ?? []).map((t) => t.def)];
 
 export const PEDALS: PedalDef[] = [
-  { id: 'gate', name: 'Noise Gate', color: '#c8c8bd', post: false, params: [{ label: 'Limiar', def: 0.4 }, { label: 'Release', def: 0.3 }] },
+  { id: 'gate', name: 'Noise Gate', color: '#c8c8bd', post: false, dropdowns: true,
+    desc: 'Corta o chiado quando você para de tocar · Limiar: a partir de que volume o som passa · Release: quanto demora para fechar · Expansor: abaixa o ruído em vez de cortar · Metal: cortes secos entre os acordes · Graves: não "treme" no fim das notas graves (baixo, afinações baixas)',
+    params: [{ label: 'Limiar', def: 0.4 }, { label: 'Release', def: 0.3 }],
+    toggles: [{
+      labels: GATE_KINDS.map((k) => k.name),
+      titles: [
+        'Clássico: fecha de vez quando a nota cai abaixo do limiar',
+        'Expansor: com o gate fechado o som só abaixa (uns 18 dB), as notas terminam naturais',
+        'Metal: detector rápido e fechamento curto, para os cortes secos entre os acordes',
+        'Graves: detector mais lento, o gate não "treme" no fim das notas graves do baixo e das afinações baixas',
+      ],
+      def: 0,
+    }] },
   { id: 'comp', name: 'Compressor', color: '#38d9c0', post: false, dropdowns: true,
     desc: 'Ataque: devagar deixa passar a palhetada antes de comprimir · Blend: mistura o som limpo (compressão paralela) · Pedal: o "squash" clássico, mais escuro · Estúdio: transparente · Óptico: suave e lento, "respira" com a nota · FET: rápido, pega cada palhetada · Country: amassa tudo, a nota quase não cai · Limitador: só segura os picos',
     params: [{ label: 'Sustain', def: 0.5 }, { label: 'Nível', def: 0.5 }, { label: 'Ataque', def: 0.35 }, { label: 'Blend', def: 0.85 }],
@@ -931,18 +943,29 @@ function noiseGate(ctx: BaseAudioContext, put: Put): Fx {
   const sum = ctx.createGain();
   const clamp = ctx.createWaveShaper();
   clamp.curve = gateCurve('clamp');
+  // piso (Expansor): ganho = piso + (1 - piso) × abertura
+  const span = ctx.createGain();
+  const floor = ctx.createConstantSource();
+  floor.offset.value = 0;
+  floor.start(0);
   inp.connect(vca);
   inp.connect(pre).connect(rect).connect(env).connect(open);
   open.connect(fast).connect(sum);
   open.connect(rel).connect(sum);
-  sum.connect(clamp).connect(vca.gain);
+  sum.connect(clamp).connect(span).connect(vca.gain);
+  floor.connect(vca.gain);
   return {
     in: inp,
     out: vca,
-    set: ([thr, release]) => {
-      const db = -80 + thr * 50; // -80 dB a -30 dB
-      put(pre.gain, 0.4 / 10 ** (db / 20));
-      put(rel.frequency, 1 / (2 * Math.PI * (0.02 + release * 0.38))); // release de 20 ms a 400 ms
+    oscs: [floor],
+    set: (p) => {
+      // números de cada tipo em gateSettings (rt/pedalMath.ts); no Clássico: limiar de -80 a -30 dB, release de 20 a 400 ms
+      const s = gateSettings(p);
+      put(pre.gain, s.pre);
+      put(rel.frequency, 1 / (2 * Math.PI * s.release));
+      put(env.frequency, s.env);
+      put(span.gain, 1 - s.floor);
+      put(floor.offset, s.floor);
     },
   };
 }
