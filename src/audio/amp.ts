@@ -4,7 +4,7 @@ import { AmpRig, MusicKey, PedalState, RigInstrument } from '../types';
 import { workletsReady } from './master';
 import { Curve, GateCurve, curveFn, gateCurveFn, sampleCurve } from './rt/curves';
 import {
-  CHORUS_KINDS, chorusKind, COMP_KINDS, ROTARY_KINDS, rotaryKind, VIBRATO_KINDS, vibratoSettings, TREM_KINDS, TREM_RAMP_HARMONICS, tremKind, FLANGER_KINDS, flangerSettings, PHASER_KINDS, phaserKind, COMP_REF, DELAY_KINDS, DelayKind, delayKind, EQ_BANDS, HARMONY_DEF, HARMONY_STEPS, KEY_NAMES, REVERB_TYPES, ROTORS, ReverbType, ENSEMBLE, compSettings, DELAY_DIVS, delayDiv, ensembleSettings, envFilterSettings, delaySeconds,
+  CHORUS_KINDS, chorusKind, OCTAVE_KINDS, COMP_KINDS, ROTARY_KINDS, rotaryKind, VIBRATO_KINDS, vibratoSettings, TREM_KINDS, TREM_RAMP_HARMONICS, tremKind, FLANGER_KINDS, flangerSettings, PHASER_KINDS, phaserKind, COMP_REF, DELAY_KINDS, DelayKind, delayKind, EQ_BANDS, HARMONY_DEF, HARMONY_STEPS, KEY_NAMES, REVERB_TYPES, ROTORS, ReverbType, ENSEMBLE, compSettings, DELAY_DIVS, delayDiv, ensembleSettings, envFilterSettings, delaySeconds,
   BASS_OD, DIST_ORANGE, FUZZ_BENDER, OD_BLUE, OD_WHITE, TREBLE_BOOST,
   expMap, freeDelay, harmonyKey, harmonyStep, lfoHarmonics, pitchRatio, pitchSemis, reverbStep, reverbType, rotarySpeed, tremCurveFn, wahFreq, WAH_KINDS, wahSettings,
 } from './rt/pedalMath';
@@ -94,9 +94,19 @@ export const PEDALS: PedalDef[] = [
       ],
       def: 0,
     }] },
-  { id: 'octave', name: 'Octaver', color: '#6a5acd', post: false,
-    desc: 'Oitava e duas oitavas abaixo, como os octavers analógicos: grave gordo, toque uma nota por vez',
-    params: [{ label: 'Direto', def: 0.7 }, { label: '-1 Oit.', def: 0.6 }, { label: '-2 Oit.', def: 0 }] },
+  { id: 'octave', name: 'Octaver', color: '#6a5acd', post: false, dropdowns: true,
+    desc: 'Oitava e duas oitavas abaixo, como os octavers analógicos: grave gordo, toque uma nota por vez · Sub Redondo: grave quase liso, de sintetizador de baixo · Synth: quadrada aberta e seca · Fuzz: a oitava vem suja e rasgada',
+    params: [{ label: 'Direto', def: 0.7 }, { label: '-1 Oit.', def: 0.6 }, { label: '-2 Oit.', def: 0 }],
+    toggles: [{
+      labels: OCTAVE_KINDS.map((k) => k.name),
+      titles: [
+        'Analógico: o octaver de sempre, grave gordo e redondo',
+        'Sub Redondo: grave quase liso, sem aspereza, como um sintetizador de baixo por baixo da nota',
+        'Synth: onda quadrada aberta e brilhante que corta rápido quando a nota para',
+        'Fuzz: a oitava sai do próprio sinal, suja e rasgada, como os fuzz com oitava',
+      ],
+      def: 0,
+    }] },
   { id: 'pitch', name: 'Pitch', color: '#d2457a', post: false,
     desc: 'Muda a afinação: oitava acima/abaixo, quinta, terça… Mix no máximo = só o som transposto; no meio = harmonia',
     params: [
@@ -2421,11 +2431,12 @@ function octavePedal(ctx: BaseAudioContext, put: Put): Fx {
   return {
     in: inp,
     out,
-    set: ([direct, sub1, sub2]) => {
+    set: ([direct, sub1, sub2, kind]) => {
       put(dry.gain, (direct ?? 0.7) * 1.4);
       if (!node) return;
       put(node.parameters.get('sub1')!, (sub1 ?? 0.6) * 3);
       put(node.parameters.get('sub2')!, (sub2 ?? 0) * 3);
+      node.parameters.get('kind')!.value = kind ?? 0;
     },
   };
 }

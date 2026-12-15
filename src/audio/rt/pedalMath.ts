@@ -372,6 +372,22 @@ export const lfoHarmonics = (triangle: boolean) => (triangle ? [1, 0, -1 / 9, 0,
 /** Nível de referência de uma palhetada (dBFS) usado na compensação automática do compressor. */
 export const COMP_REF = -12;
 /**
+ * Tipos do Octaver (menu Tipo; projetos de antes do menu ficam no Analógico, o som de sempre).
+ * track: corte do filtro de rastreamento (Hz); post: corte que arredonda a quadrada (Hz; baixo = quase senoide);
+ * rel: soltura do envelope (s); ring: a oitava é o próprio sinal multiplicado pela quadrada (sujo, como os
+ * fuzz-oitavadores) em vez da quadrada seguindo o volume; gain: iguala o volume ao do Analógico.
+ */
+export const OCTAVE_KINDS = [
+  { id: 'analog', name: 'Analógico', track: 650, post: 700, rel: 0.06, ring: false, gain: 1 },
+  { id: 'round', name: 'Sub Redondo', track: 450, post: 160, rel: 0.09, ring: false, gain: 1.4 },
+  { id: 'synth', name: 'Synth', track: 650, post: 4000, rel: 0.025, ring: false, gain: 1.05 },
+  { id: 'ring', name: 'Fuzz', track: 650, post: 2500, rel: 0.06, ring: true, gain: 1.3 },
+] as const;
+/** Tipo do Octaver a partir do valor guardado (índice; ausente = Analógico). */
+export const octaveKind = (v: number | undefined) =>
+  OCTAVE_KINDS[Math.min(OCTAVE_KINDS.length - 1, Math.max(0, Math.round(typeof v === 'number' && Number.isFinite(v) ? v : 0)))];
+
+/**
  * Tipos do compressor (menu Tipo; guarda o índice, então Pedal = 0 e Estúdio = 1 como na antiga chave).
  * O Sustain vai de thr a thr - thrRange dB e a razão de ratio a ratio + ratioRange (o compressor do Web Audio
  * aceita até 20); o Ataque vai de attLo a attHi segundos; release (s), knee (dB) e tone: corte de agudo (Hz).

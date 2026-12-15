@@ -732,7 +732,8 @@ class Octave extends Fx {
     applyGain(b, n, this.dry);
     add(b, this.sub, n);
   }
-  set([direct, sub1, sub2]: number[], snap: boolean) {
+  set([direct, sub1, sub2, kind]: number[], snap: boolean) {
+    this.core.setKind(num(kind, 0));
     this.dry.set(num(direct, 0.7) * 1.4, snap);
     this.g1.set(num(sub1, 0.6) * 3, snap);
     this.g2.set(num(sub2, 0) * 3, snap);

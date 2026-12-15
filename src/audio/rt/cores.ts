@@ -1,4 +1,5 @@
 // Núcleos de DSP dos pedais que processam amostra a amostra: octaver, harmonizador, delay reverso, phaser,
+import { OCTAVE_KINDS, octaveKind } from './pedalMath';
 // univibe e pitch shifter. Sem dependência do navegador: os AudioWorklets do app (dsp/master.worklet.ts) e o
 // motor de baixa latência (rt/rig.ts) usam estas mesmas classes, então soam igual.
 //
@@ -19,10 +20,14 @@ const tiny = (v: number) => (v < 1e-30 && v > -1e-30 ? 0 : v);
  */
 export class OctaveCore {
   private hpA: number;
-  private lpA: number;
-  private postA: number;
+  private lpA = 0;
+  private postA = 0;
   private att: number;
-  private rel: number;
+  private rel = 0;
+  private ring = false;
+  private gain = 1;
+  /** tipo em uso (OCTAVE_KINDS; -1 = ainda não ajustado) */
+  private kind = -1;
   private hpX = 0;
   private hpY = 0;
   private lp1 = 0;
@@ -33,15 +38,26 @@ export class OctaveCore {
   private ff2 = 1;
   private o1 = 0;
   private o2 = 0;
-  constructor(sr: number) {
-    const a = (f: number) => Math.exp((-2 * Math.PI * f) / sr);
-    this.hpA = a(45); // tira grave inaudível/DC antes de detectar
-    this.lpA = a(650); // rastreamento: deixa a fundamental dominar (notas de baixo e guitarra)
-    this.postA = a(700); // arredonda as quinas da quadrada (grave redondo, sem zumbido)
+  constructor(private sr: number) {
+    this.hpA = Math.exp((-2 * Math.PI * 45) / sr); // tira grave inaudível/DC antes de detectar
     this.att = Math.exp(-1 / (sr * 0.001));
-    this.rel = Math.exp(-1 / (sr * 0.06));
+    this.setKind(0);
   }
-  process(x: Buf, outs: Buf[], n: number, g1: number, g2: number) {
+  /** Tipo do som (valor do menu Tipo: OCTAVE_KINDS em pedalMath.ts). */
+  setKind(v: number) {
+    const k = octaveKind(v);
+    const i = OCTAVE_KINDS.indexOf(k);
+    if (i === this.kind) return;
+    this.kind = i;
+    const a = (f: number) => Math.exp((-2 * Math.PI * f) / this.sr);
+    this.lpA = a(k.track); // rastreamento: deixa a fundamental dominar (notas de baixo e guitarra)
+    this.postA = a(k.post); // arredonda as quinas da quadrada (grave redondo, sem zumbido)
+    this.rel = Math.exp(-1 / (this.sr * k.rel));
+    this.ring = k.ring;
+    this.gain = k.gain;
+  }
+  process(x: Buf, outs: Buf[], n: number, g1In: number, g2In: number) {
+    const g1 = g1In * this.gain, g2 = g2In * this.gain;
     for (let i = 0; i < n; i++) {
       // passa-altas de 1ª ordem
       const hp = this.hpA * (this.hpY + x[i] - this.hpX);
@@ -62,7 +78,8 @@ export class OctaveCore {
       } else if (this.high && t < -h) this.high = false;
       // abaixo de ~-66 dB não há nota: cala as oitavas (sem "ronco" do flip-flop no silêncio)
       const gate = this.env > 5e-4 ? 1 : 0;
-      const a = this.env * gate;
+      // Fuzz: o sinal (sem o grave inaudível) vezes a quadrada, o "anel" sujo; senão a quadrada segue o volume
+      const a = this.ring ? hp * gate : this.env * gate;
       this.o1 = a * this.ff1 + (this.o1 - a * this.ff1) * this.postA;
       this.o2 = a * this.ff2 + (this.o2 - a * this.ff2) * this.postA;
       const y = g1 * this.o1 + g2 * this.o2;
