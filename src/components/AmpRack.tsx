@@ -139,12 +139,14 @@ export function AmpRack({ track: t }: { track: Track }) {
               const idx = params.length + ti;
               const side = (ps.p[idx] ?? tg.def) >= 0.5 ? 1 : 0;
               if (d.dropdowns) {
+                // menu: guarda o índice da opção (0/1 nas chaves de dois lados)
+                const sel = Math.min(tg.labels.length - 1, Math.max(0, Math.round(ps.p[idx] ?? tg.def)));
                 return (
                   <select
                     key={tg.labels.join()}
                     className="stomp-model stomp-option"
-                    value={side}
-                    title={tg.titles[side]}
+                    value={sel}
+                    title={tg.titles[sel]}
                     aria-label={`${d.name}: ${tg.labels.join(T.rack.or)}`}
                     onChange={(e) => {
                       setPedal(d, { p: withValue(idx, +e.target.value) }, true);

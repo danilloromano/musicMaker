@@ -6,7 +6,7 @@ import type { BuildScheduler } from './dsp';
 import { PhaserCore, ReverseCore } from './cores';
 import { RigEnv, clipTable, f32, num, table } from './base';
 import { sampleCurve } from './curves';
-import { ENSEMBLE, REVERB_TYPES, ROTORS, delaySeconds, ensembleSettings, expMap, lfoHarmonics, reverbStep, reverbType, rotarySpeed, tremCurveFn } from './pedalMath';
+import { DELAY_KINDS, DelayKind, ENSEMBLE, REVERB_TYPES, delayKind, ROTORS, delaySeconds, ensembleSettings, expMap, lfoHarmonics, reverbStep, reverbType, rotarySpeed, tremCurveFn } from './pedalMath';
 
 /** Efeito estéreo: processa L e R no lugar; `set` recebe os botões (0..1). */
 export abstract class StereoFx {
@@ -529,11 +529,11 @@ class DelayLineFx {
     this.back.write(y);
     return f;
   }
-  constructor(sr: number, tape: boolean) {
+  constructor(sr: number, kind: DelayKind) {
     this.line = new DelayLine(sr * 2.6 + OS4_LATENCY);
-    this.hp = new Biquad(sr, 'highpass', tape ? 140 : 20);
-    this.lp = new Biquad(sr, 'lowpass', tape ? 2600 : 12000);
-    this.tape = tape ? new Shaper(clipTable('tape'), sr, true) : null;
+    this.hp = new Biquad(sr, 'highpass', kind.hp);
+    this.lp = new Biquad(sr, 'lowpass', kind.lp);
+    this.tape = kind.sat ? new Shaper(clipTable('tape'), sr, true) : null;
   }
   /** saída do eco de `d` amostras atrás (chamada antes de gravar a entrada desta amostra) */
   tickOut(d: number) {
@@ -551,7 +551,7 @@ class DelayLineFx {
 }
 
 class Delay extends StereoFx {
-  private nets: { key: string; lines: DelayLineFx[]; tape: boolean; stereo: boolean; reverse: boolean; rev?: ReverseCore[]; revTone?: Biquad[]; revTape?: Shaper[]; revDelay?: DelayLine } | null = null;
+  private nets: { key: string; lines: DelayLineFx[]; tape: boolean; wow: number; stereo: boolean; reverse: boolean; rev?: ReverseCore[]; revTone?: Biquad[]; revTape?: Shaper[]; revDelay?: DelayLine } | null = null;
   private mix = this.p(0.3);
   private time = this.p(0.4);
   private fb = this.p(0.3);
@@ -567,8 +567,8 @@ class Delay extends StereoFx {
     if (net.reverse) return this.runReverse(L, R, n);
     for (let i = 0; i < n; i++) {
       const mod = at(this.mod, i, n) * 0.0025 * Math.sin(2 * Math.PI * this.ph[0]);
-      const tapeMod = net.tape
-        ? at(this.wow, i, n) * Math.sin(2 * Math.PI * this.ph[1]) + 0.00015 * Math.sin(2 * Math.PI * this.ph[2])
+      const tapeMod = net.wow
+        ? (at(this.wow, i, n) * Math.sin(2 * Math.PI * this.ph[1]) + 0.00015 * Math.sin(2 * Math.PI * this.ph[2])) * net.wow
         : 0;
       this.ph[0] = (this.ph[0] + 0.7 / sr) % 1;
       this.ph[1] = (this.ph[1] + 0.5 / sr) % 1;
@@ -620,26 +620,28 @@ class Delay extends StereoFx {
     }
   }
   set([time, rep, mix, mod, kind, side, dir, sync]: number[], snap: boolean) {
-    const tape = num(kind, 0) < 0.5;
+    const dk = delayKind(num(kind, 0));
+    const tape = dk.sat;
     const stereo = num(side, 0) >= 0.5;
     const reverse = num(dir, 0) >= 0.5;
-    const key = `${tape}|${stereo}|${reverse}`;
+    // no reverso, os tipos que saturam usam a cor da fita
+    const key = `${reverse ? tape : dk.id}|${stereo}|${reverse}`;
     if (key !== this.nets?.key) {
       this.nets = reverse
         ? {
-            key, tape, stereo, reverse, lines: [],
+            key, tape, wow: 0, stereo, reverse, lines: [],
             rev: [new ReverseCore(this.sr)],
             revTone: [this.bq('lowpass', 3200)],
             revTape: [new Shaper(clipTable('tape'), this.sr, true)],
             revDelay: new DelayLine(this.sr * 0.05),
           }
-        : { key, tape, stereo, reverse, lines: [new DelayLineFx(this.sr, tape), new DelayLineFx(this.sr, tape)] };
+        : { key, tape, wow: dk.wow, stereo, reverse, lines: [new DelayLineFx(this.sr, dk), new DelayLineFx(this.sr, dk)] };
     }
     const r = num(rep, 0.35);
     const seconds = delaySeconds(num(time, 0.35), num(sync, 0) >= 0.5, reverse, this.env.bpm);
     this.mix.set(num(mix, 0.3), snap);
     this.time.set(seconds, snap);
-    this.fb.set(reverse ? r * 0.85 : r * (tape ? 0.95 : 0.85), snap);
+    this.fb.set(reverse ? r * 0.85 : r * dk.fb, snap);
     this.mod.set(num(mod, 0), snap);
     this.wow.set(0.0012 + seconds * 0.002, snap);
   }

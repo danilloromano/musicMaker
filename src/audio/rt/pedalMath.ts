@@ -40,6 +40,24 @@ export const reverbType = (v: number) => Math.min(REVERB_TYPES.length - 1, Math.
 /** Tempo do reverb quantizado (0..15): cada passo é uma IR (não recalcula a cada movimento do botão). */
 export const reverbStep = (v: number) => Math.round(v * 15);
 
+/**
+ * Tipos do delay (menu Tipo; o valor guardado é o índice, então Fita = 0 e Digital = 1 como na antiga chave
+ * Fita/Digital). hp/lp: filtros de cada repetição; sat: satura e comprime as repetições (curva 'tape', ganho 1 nos
+ * sinais baixos); wow: quanto o tempo oscila (1 = a fita; 0 = parado); fb: realimentação no máximo do Ecos.
+ */
+export const DELAY_KINDS = [
+  { id: 'tape', name: 'Fita', hp: 140, lp: 2600, sat: true, wow: 1, fb: 0.95 },
+  { id: 'digital', name: 'Digital', hp: 20, lp: 12000, sat: false, wow: 0, fb: 0.85 },
+  { id: 'analog', name: 'Analógico', hp: 60, lp: 3200, sat: true, wow: 0, fb: 0.9 },
+  { id: 'lofi', name: 'Lo-fi', hp: 450, lp: 1800, sat: true, wow: 3, fb: 0.9 },
+  // dub: no máximo do Ecos o laço passa de 1 e entra em auto-oscilação; a saturação segura o volume
+  { id: 'dub', name: 'Dub', hp: 250, lp: 1600, sat: true, wow: 1, fb: 1.02 },
+] as const;
+export type DelayKind = (typeof DELAY_KINDS)[number];
+/** Tipo do delay a partir do valor guardado (índice; valores fora da faixa vão para o mais perto). */
+export const delayKind = (v: number | undefined): DelayKind =>
+  DELAY_KINDS[Math.min(DELAY_KINDS.length - 1, Math.max(0, Math.round(typeof v === 'number' && Number.isFinite(v) ? v : 0)))];
+
 /** Figuras do delay sincronizado (em tempos de semínima). */
 export const DELAY_DIVS = [
   { name: '1/16', beats: 0.25 },

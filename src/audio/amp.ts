@@ -4,7 +4,7 @@ import { AmpRig, MusicKey, PedalState, RigInstrument } from '../types';
 import { workletsReady } from './master';
 import { Curve, GateCurve, curveFn, gateCurveFn, sampleCurve } from './rt/curves';
 import {
-  COMP_REF, EQ_BANDS, HARMONY_DEF, HARMONY_STEPS, KEY_NAMES, REVERB_TYPES, ROTORS, ReverbType, ENSEMBLE, compSettings, DELAY_DIVS, delayDiv, ensembleSettings, envFilterSettings, delaySeconds,
+  COMP_REF, DELAY_KINDS, DelayKind, delayKind, EQ_BANDS, HARMONY_DEF, HARMONY_STEPS, KEY_NAMES, REVERB_TYPES, ROTORS, ReverbType, ENSEMBLE, compSettings, DELAY_DIVS, delayDiv, ensembleSettings, envFilterSettings, delaySeconds,
   BASS_OD, DIST_ORANGE, FUZZ_BENDER, OD_BLUE, OD_WHITE, TREBLE_BOOST,
   expMap, freeDelay, harmonyKey, harmonyStep, lfoHarmonics, pitchRatio, pitchSemis, reverbStep, reverbType, rotarySpeed, tremCurveFn, wahFreq,
 } from './rt/pedalMath';
@@ -32,8 +32,11 @@ export interface PedalDef {
     /** botão de escolha (ex.: tipo do reverb): vira um menu com estas opções; a opção i vale i / (n - 1) */
     options?: () => string[];
   }[];
-  /** chave de dois lados (como as mini-chaves de pedal): guardada como 0/1 logo depois dos botões */
-  toggles?: { labels: [string, string]; titles: [string, string]; def: 0 | 1 }[];
+  /**
+   * chave de dois lados (como as mini-chaves de pedal): guardada como 0/1 logo depois dos botões. Nos pedais com
+   * `dropdowns` uma chave pode ter mais de duas opções: guarda o índice (0, 1, 2…)
+   */
+  toggles?: { labels: string[]; titles: string[]; def: 0 | 1 }[];
   /** pedal com vários circuitos: cada modelo tem nome, cor, descrição e botões próprios (`params` acima = os do 1º) */
   models?: PedalModel[];
   /** desenha os botões como faders verticais (equalizador gráfico), com `short` embaixo de cada um */
@@ -224,7 +227,7 @@ export const PEDALS: PedalDef[] = [
       { labels: ['Clássico', 'Harmônico'], titles: ['Clássico: o volume todo sobe e desce', 'Harmônico: graves e agudos se alternam (som mais "líquido", quase um phaser)'], def: 0 },
       { labels: ['Mono', 'Estéreo'], titles: ['Mono: os dois lados juntos', 'Estéreo: os lados se alternam (auto-pan)'], def: 0 },
     ] },
-  { id: 'delay', name: 'Delay', color: '#a3b1c2', post: true, dropdowns: true, desc: 'Fita: repetições quentes que oscilam e escurecem · Digital: limpas e exatas · Estéreo: ping-pong · Reverso: cada trecho volta de trás para frente',
+  { id: 'delay', name: 'Delay', color: '#a3b1c2', post: true, dropdowns: true, desc: 'Fita: repetições quentes que oscilam e escurecem · Digital: limpas e exatas · Analógico: escuras e macias, sem oscilar · Lo-fi: finas, sujas e tortas · Dub: graves cortados e escuras; com Ecos no máximo entra em auto-oscilação · Estéreo: ping-pong · Reverso: cada trecho volta de trás para frente',
     params: [
       { label: 'Tempo', def: 0.35, fmt: (v, all) => delayTimeLabel(v, all) },
       { label: 'Ecos', def: 0.35 },
@@ -232,7 +235,16 @@ export const PEDALS: PedalDef[] = [
       { label: 'Mod.', def: 0.15 },
     ],
     toggles: [
-      { labels: ['Fita', 'Digital'], titles: ['Delay de fita', 'Delay digital'], def: 0 },
+      {
+        labels: DELAY_KINDS.map((k) => k.name),
+        titles: [
+          'Delay de fita', 'Delay digital',
+          'Delay analógico (chip BBD): repetições escuras e macias',
+          'Lo-fi: fita gasta, repetições finas, sujas e oscilando muito',
+          'Dub: repetições escuras e sem grave; com Ecos no máximo entra em auto-oscilação',
+        ],
+        def: 0,
+      },
       { labels: ['Mono', 'Estéreo'], titles: ['Mono: repetições no centro', 'Estéreo: repetições alternando entre esquerda e direita'], def: 0 },
       { labels: ['Normal', 'Reverso'], titles: ['Repetições normais', 'Reverso: o som volta de trás para frente, com tempo = tamanho de cada trecho invertido'], def: 0 },
       { labels: ['Livre', 'BPM'], titles: ['Livre: o Tempo vai em milissegundos', 'BPM: o Tempo escolhe a figura (colcheia, pontuada, tercina…) no andamento da música'], def: 0 },
@@ -1844,16 +1856,17 @@ interface DelayNet {
  * variação de velocidade (wow lento + flutter rápido). Digital: repetições limpas e iguais.
  * Estéreo: ping-pong, a 1ª repetição na esquerda, a seguinte na direita e assim por diante.
  */
-function delayNet(ctx: BaseAudioContext, tape: boolean, stereo: boolean): DelayNet {
+function delayNet(ctx: BaseAudioContext, kind: DelayKind, stereo: boolean): DelayNet {
+  const tape = kind.sat, wow = kind.wow;
   const input = ctx.createGain(), output = ctx.createGain();
   const oscs: OscillatorNode[] = [];
   const line = () => {
     const d = ctx.createDelay(2.5);
-    const hp = filter(ctx, 'highpass', tape ? 140 : 20);
-    const lp = filter(ctx, 'lowpass', tape ? 2600 : 12000);
+    const hp = filter(ctx, 'highpass', kind.hp);
+    const lp = filter(ctx, 'lowpass', kind.lp);
     const fb = ctx.createGain();
     let node: AudioNode = d.connect(hp).connect(lp);
-    if (tape) node = node.connect(shaper(ctx, 'tape')); // a fita satura e comprime as repetições
+    if (tape) node = node.connect(shaper(ctx, 'tape')); // a fita (e o BBD) satura e comprime as repetições
     return { d, out: node, fb };
   };
   const lines = stereo ? [line(), line()] : [line()];
@@ -1889,7 +1902,7 @@ function delayNet(ctx: BaseAudioContext, tape: boolean, stereo: boolean): DelayN
   oscs.push(modOsc);
   // fita: wow (0,5 Hz) e flutter (6 Hz) mexem no tempo do delay → leve oscilação de afinação
   const wowDepth = ctx.createGain(), flutDepth = ctx.createGain();
-  if (tape) {
+  if (wow) {
     for (const [f, g] of [[0.5, wowDepth], [6.2, flutDepth]] as const) {
       const o = ctx.createOscillator();
       o.frequency.value = f;
@@ -1905,11 +1918,11 @@ function delayNet(ctx: BaseAudioContext, tape: boolean, stereo: boolean): DelayN
       put(modDepth.gain, mod * 0.0025); // até ±2,5 ms
       for (const l of lines) {
         put(l.d.delayTime, t);
-        put(l.fb.gain, rep * (tape ? 0.95 : 0.85)); // a saturação da fita segura o laço, então dá para ir mais longe
+        put(l.fb.gain, rep * kind.fb); // a saturação segura o laço, então dá para ir mais longe
       }
-      if (tape) {
-        put(wowDepth.gain, 0.0012 + t * 0.002);
-        put(flutDepth.gain, 0.00015);
+      if (wow) {
+        put(wowDepth.gain, (0.0012 + t * 0.002) * wow);
+        put(flutDepth.gain, 0.00015 * wow);
       }
     },
   };
@@ -1921,7 +1934,7 @@ function delayNet(ctx: BaseAudioContext, tape: boolean, stereo: boolean): DelayN
  * cai para o delay comum.
  */
 function reverseNet(ctx: BaseAudioContext, tape: boolean, stereo: boolean): DelayNet {
-  if (!workletsReady(ctx)) return delayNet(ctx, tape, stereo);
+  if (!workletsReady(ctx)) return delayNet(ctx, DELAY_KINDS[tape ? 0 : 1], stereo);
   const input = ctx.createGain(), output = ctx.createGain();
   const node = new AudioWorkletNode(ctx, 'mm-reverse', { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [1] });
   let tail: AudioNode = input.connect(node);
@@ -1962,13 +1975,14 @@ function delayPedal(ctx: BaseAudioContext, put: Put): Fx {
     },
     set: ([time, rep, mix, mod, kind, side, dir, sync]) => {
       put(wet.gain, mix);
-      const tape = (kind ?? 0) < 0.5;
+      const dk = delayKind(kind);
       const stereo = (side ?? 0) >= 0.5;
       const reverse = (dir ?? 0) >= 0.5;
-      const k = `${tape}|${stereo}|${reverse}`;
+      // no reverso, os tipos que saturam usam a cor da fita
+      const k = `${reverse ? dk.sat : dk.id}|${stereo}|${reverse}`;
       if (k !== key) {
         key = k;
-        const net = reverse ? reverseNet(ctx, tape, stereo) : delayNet(ctx, tape, stereo);
+        const net = reverse ? reverseNet(ctx, dk.sat, stereo) : delayNet(ctx, dk, stereo);
         const g = ctx.createGain();
         inp.connect(net.input);
         net.output.connect(g).connect(wet);
