@@ -1,7 +1,7 @@
 // Pedais de antes do amp (mono), como os do rack do app (amp.ts): mesmos filtros, curvas e valores.
 import { Curve } from './curves';
 import { Biquad, Highpass1, Shaper, applyGain, tiny } from './dsp';
-import { BASS_OD, COMP_REF, DIST_ORANGE, EQ_BANDS, eqDb, eqKind, FUZZ_BENDER, HARMONY_DEF, HARMONY_STEPS, OD_BLUE, OD_WHITE, TREBLE_BOOST, compSettings, envFilterSettings, expMap, harmonyKey, harmonyScale, harmonyStep, gateSettings, pitchVoices, univibeKind, wahSettings } from './pedalMath';
+import { BASS_OD, BOOST_SILICON, BOOST_TAPE, midBoostSettings, COMP_REF, DIST_ORANGE, EQ_BANDS, eqDb, eqKind, FUZZ_BENDER, HARMONY_DEF, HARMONY_STEPS, OD_BLUE, OD_WHITE, TREBLE_BOOST, compSettings, envFilterSettings, expMap, harmonyKey, harmonyScale, harmonyStep, gateSettings, pitchVoices, univibeKind, wahSettings } from './pedalMath';
 import { HarmonyCore, OctaveCore, PitchCore, UnivibeCore } from './cores';
 import { Fx, add, copy, f32, gateTable, num, scale } from './base';
 
@@ -342,6 +342,22 @@ class BoostClean extends Fx {
   }
 }
 
+/** Booster de médios (o case 'boostMid' de makePedal em amp.ts). */
+class BoostMid extends Fx {
+  private g = this.p();
+  private pk = this.vb('peaking', 800, 0.9);
+  run(b: Float64Array, n: number) {
+    applyGain(b, n, this.g);
+    this.pk.run(b, n);
+  }
+  set(p: number[], snap: boolean) {
+    const s = midBoostSettings(p);
+    this.g.set(s.gain * s.out, snap);
+    this.pk.f.set(s.freq, snap);
+    this.pk.db.set(s.db, snap);
+  }
+}
+
 /** Booster FET: satura de leve, presença e tom. */
 class BoostFet extends Fx {
   private hp = new Highpass1(this.sr, 70);
@@ -563,6 +579,9 @@ export function makeFx(id: string, sr: number, B: number): Fx | null {
     case 'fuzzMuff': return new MuffFuzz(sr, B);
     case 'fuzzGerm': return new GermFuzz(sr, B);
     case 'boostTreble': return new Drive(sr, B, ...TREBLE_BOOST);
+    case 'boostTape': return new Drive(sr, B, ...BOOST_TAPE);
+    case 'boostSilicon': return new Drive(sr, B, ...BOOST_SILICON);
+    case 'boostMid': return new BoostMid(sr, B);
     case 'odBlue': return new FeedbackDrive(sr, B, OD_BLUE);
     case 'odWhite': return new FeedbackDrive(sr, B, OD_WHITE);
     case 'distOrange': return new Drive(sr, B, ...DIST_ORANGE);
@@ -586,7 +605,7 @@ export function makeFx(id: string, sr: number, B: number): Fx | null {
 export const RT_PEDALS = new Set([
   'gate', 'eq', 'boostClean', 'boostFet', 'odGreen', 'odYellow', 'odGold',
   'dist', 'distBlack', 'distBrit', 'distMetal', 'fuzz', 'fuzzMuff', 'fuzzGerm',
-  'boostTreble', 'odBlue', 'odWhite', 'distOrange', 'fuzzBender', 'bdOd',
+  'boostTreble', 'boostTape', 'boostSilicon', 'boostMid', 'odBlue', 'odWhite', 'distOrange', 'fuzzBender', 'bdOd',
   'comp', 'octave', 'pitch', 'harmony', 'univibe', 'wah', 'bdDi', 'bdModern', 'bdFuzz', 'envfilter',
 ]);
 

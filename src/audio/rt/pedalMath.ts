@@ -552,6 +552,15 @@ interface FeedbackArgs { min: number; range: number; curve: Curve; bassCut: numb
 
 /** treble booster de germânio (estilo Rangemaster): corta o grave antes e satura de leve */
 export const TREBLE_BOOST: DriveArgs = [700, 18, 'germAsym', 3000, 14000, 0.55];
+/** pré de fita (estilo EP Booster, o pré do eco de fita Echoplex): quase limpo, encorpa e abre um pouco o agudo */
+export const BOOST_TAPE: DriveArgs = [30, 5, 'tape', 5000, 18000, 1.36];
+/** booster de um transistor de silício (estilo LPB-1): muito ganho disponível, fica sujo e brilhante no máximo */
+export const BOOST_SILICON: DriveArgs = [90, 10, 'asym', 3500, 16000, 0.7];
+/** Booster de médios: ganho limpo (como o Clean) e um pico de médios na frequência escolhida. */
+export function midBoostSettings([gain, mids, freq]: number[]) {
+  const v = (x: number | undefined, d: number) => (typeof x === 'number' && Number.isFinite(x) ? x : d);
+  return { gain: 1 + v(gain, 0.4) * 7, db: v(mids, 0.5) * 12, freq: expMap(v(freq, 0.4), 400, 2000), q: 0.9, out: 0.84 };
+}
 /** overdrive aberto sem calombo de médios (estilo Blues Driver) */
 export const OD_BLUE: FeedbackArgs = { min: 6, range: 150, curve: 'hard', bassCut: 1, hump: [1000, 0.5], toneA: 2000, toneB: 11000, out: 0.394 };
 /** overdrive de MOSFET com muito ganho (estilo OCD) */

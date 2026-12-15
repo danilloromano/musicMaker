@@ -5,7 +5,7 @@ import { workletsReady } from './master';
 import { Curve, GateCurve, curveFn, gateCurveFn, sampleCurve } from './rt/curves';
 import {
   CHORUS_KINDS, chorusKind, GATE_KINDS, gateSettings, EQ_KINDS, eqKind, eqDb, UNIVIBE_KINDS, univibeKind, HARMONY_SCALES, harmonyScale, PITCH_KINDS, pitchVoices, OCTAVE_KINDS, COMP_KINDS, ROTARY_KINDS, rotaryKind, VIBRATO_KINDS, vibratoSettings, TREM_KINDS, TREM_RAMP_HARMONICS, tremKind, FLANGER_KINDS, flangerSettings, PHASER_KINDS, phaserKind, COMP_REF, DELAY_KINDS, DelayKind, delayKind, EQ_BANDS, HARMONY_DEF, HARMONY_STEPS, KEY_NAMES, REVERB_TYPES, ROTORS, ReverbType, ENSEMBLE, compSettings, DELAY_DIVS, delayDiv, ensembleSettings, envFilterSettings, delaySeconds,
-  BASS_OD, DIST_ORANGE, FUZZ_BENDER, OD_BLUE, OD_WHITE, TREBLE_BOOST,
+  BASS_OD, BOOST_SILICON, BOOST_TAPE, DIST_ORANGE, FUZZ_BENDER, OD_BLUE, OD_WHITE, TREBLE_BOOST, midBoostSettings,
   expMap, freeDelay, harmonyKey, harmonyStep, lfoHarmonics, pitchSemis, reverbStep, reverbType, rotarySpeed, tremCurveFn, wahFreq, WAH_KINDS, wahSettings,
 } from './rt/pedalMath';
 export { pitchSemis };
@@ -201,6 +201,16 @@ export const PEDALS: PedalDef[] = [
       ] },
     { id: 'boostTreble', name: 'Agudos', color: '#d8c8a0', desc: 'Treble booster de germânio dos anos 60: tira o grave e empurra os médios-agudos, o amp britânico quebra cantando',
       params: [{ label: 'Ganho', def: 0.5 }, { label: 'Tom', def: 0.5 }, { label: 'Nível', def: 0.5 }] },
+    { id: 'boostMid', name: 'Médios', color: '#b8a070', desc: 'Aumento limpo com um pico de médios: a guitarra "salta" na mixagem e o solo aparece sem ficar mais alto no grave · Freq.: onde fica o pico',
+      params: [
+        { label: 'Ganho', def: 0.4, fmt: (v) => { const m = midBoostSettings([v]); return fmtDb(20 * Math.log10(m.gain * m.out)); } },
+        { label: 'Médios', def: 0.5, fmt: (v) => fmtDb(v * 12) },
+        { label: 'Freq.', def: 0.4, fmt: (v) => `${fmtHz(Math.round(midBoostSettings([0, 0, v]).freq / 10) * 10)} Hz` },
+      ] },
+    { id: 'boostTape', name: 'Fita', color: '#9c7a5a', desc: 'O pré de um eco de fita dos anos 70 usado só como booster: quase limpo, encorpa e abre um pouco o agudo, o som fica "mais caro"',
+      params: [{ label: 'Ganho', def: 0.5 }, { label: 'Tom', def: 0.6 }, { label: 'Nível', def: 0.5 }] },
+    { id: 'boostSilicon', name: 'Silício', color: '#a8b0b8', desc: 'Booster de um transistor de silício: muito ganho disponível, brilhante; no máximo ele mesmo começa a sujar',
+      params: [{ label: 'Ganho', def: 0.25 }, { label: 'Tom', def: 0.55 }, { label: 'Nível', def: 0.5 }] },
   ]),
   // Drives de baixo: todos misturam o limpo (Blend) para o grave não perder corpo. Pré DI ≈ SansAmp Bass
   // Driver, Moderno ≈ Darkglass B7K.
@@ -2725,6 +2735,24 @@ function makePedal(ctx: BaseAudioContext, id: string, put: Put): Fx {
     case 'fuzz': return drivePedal(ctx, put, 60, 600, 'asym', 700, 6000, 0.25);
     // os modelos abaixo reaproveitam circuitos (os mesmos números em rt/pre.ts)
     case 'boostTreble': return drivePedal(ctx, put, ...TREBLE_BOOST);
+    case 'boostTape': return drivePedal(ctx, put, ...BOOST_TAPE);
+    case 'boostSilicon': return drivePedal(ctx, put, ...BOOST_SILICON);
+    case 'boostMid': {
+      // ganho limpo e um pico de médios (números em midBoostSettings, rt/pedalMath.ts)
+      const g = ctx.createGain();
+      const pk = filter(ctx, 'peaking', 800, 0.9);
+      g.connect(pk);
+      return {
+        in: g,
+        out: pk,
+        set: (p) => {
+          const s = midBoostSettings(p);
+          put(g.gain, s.gain * s.out);
+          put(pk.frequency, s.freq);
+          put(pk.gain, s.db);
+        },
+      };
+    }
     case 'odBlue': return feedbackDrive(ctx, put, OD_BLUE);
     case 'odWhite': return feedbackDrive(ctx, put, OD_WHITE);
     case 'distOrange': return drivePedal(ctx, put, ...DIST_ORANGE);
