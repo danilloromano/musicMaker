@@ -4,7 +4,7 @@ import { AmpRig, MusicKey, PedalState, RigInstrument } from '../types';
 import { workletsReady } from './master';
 import { Curve, GateCurve, curveFn, gateCurveFn, sampleCurve } from './rt/curves';
 import {
-  CHORUS_KINDS, chorusKind, ROTARY_KINDS, rotaryKind, VIBRATO_KINDS, vibratoSettings, TREM_KINDS, TREM_RAMP_HARMONICS, tremKind, FLANGER_KINDS, flangerSettings, PHASER_KINDS, phaserKind, COMP_REF, DELAY_KINDS, DelayKind, delayKind, EQ_BANDS, HARMONY_DEF, HARMONY_STEPS, KEY_NAMES, REVERB_TYPES, ROTORS, ReverbType, ENSEMBLE, compSettings, DELAY_DIVS, delayDiv, ensembleSettings, envFilterSettings, delaySeconds,
+  CHORUS_KINDS, chorusKind, COMP_KINDS, ROTARY_KINDS, rotaryKind, VIBRATO_KINDS, vibratoSettings, TREM_KINDS, TREM_RAMP_HARMONICS, tremKind, FLANGER_KINDS, flangerSettings, PHASER_KINDS, phaserKind, COMP_REF, DELAY_KINDS, DelayKind, delayKind, EQ_BANDS, HARMONY_DEF, HARMONY_STEPS, KEY_NAMES, REVERB_TYPES, ROTORS, ReverbType, ENSEMBLE, compSettings, DELAY_DIVS, delayDiv, ensembleSettings, envFilterSettings, delaySeconds,
   BASS_OD, DIST_ORANGE, FUZZ_BENDER, OD_BLUE, OD_WHITE, TREBLE_BOOST,
   expMap, freeDelay, harmonyKey, harmonyStep, lfoHarmonics, pitchRatio, pitchSemis, reverbStep, reverbType, rotarySpeed, tremCurveFn, wahFreq, WAH_KINDS, wahSettings,
 } from './rt/pedalMath';
@@ -80,10 +80,20 @@ export const pedalDefaults = (d: PedalDef, model?: string) => [...paramsOf(d, mo
 
 export const PEDALS: PedalDef[] = [
   { id: 'gate', name: 'Noise Gate', color: '#c8c8bd', post: false, params: [{ label: 'Limiar', def: 0.4 }, { label: 'Release', def: 0.3 }] },
-  { id: 'comp', name: 'Compressor', color: '#38d9c0', post: false,
-    desc: 'Ataque: devagar deixa passar a palhetada antes de comprimir · Blend: mistura o som limpo (compressão paralela) · Pedal: o "squash" clássico, mais escuro · Estúdio: transparente',
+  { id: 'comp', name: 'Compressor', color: '#38d9c0', post: false, dropdowns: true,
+    desc: 'Ataque: devagar deixa passar a palhetada antes de comprimir · Blend: mistura o som limpo (compressão paralela) · Pedal: o "squash" clássico, mais escuro · Estúdio: transparente · Óptico: suave e lento, "respira" com a nota · FET: rápido, pega cada palhetada · Country: amassa tudo, a nota quase não cai · Limitador: só segura os picos',
     params: [{ label: 'Sustain', def: 0.5 }, { label: 'Nível', def: 0.5 }, { label: 'Ataque', def: 0.35 }, { label: 'Blend', def: 0.85 }],
-    toggles: [{ labels: ['Pedal', 'Estúdio'], titles: ['Pedal: compressão forte e rápida, agudo um pouco arredondado (estilo Dyna Comp)', 'Estúdio: compressão suave, joelho largo, som transparente'], def: 0 }] },
+    toggles: [{
+      labels: COMP_KINDS.map((k) => k.name),
+      titles: [
+        'Pedal: compressão forte e rápida, agudo um pouco arredondado (estilo Dyna Comp)', 'Estúdio: compressão suave, joelho largo, som transparente',
+        'Óptico: compressão suave e lenta que "respira" junto com a nota, como os compressores de válvula e fotocélula',
+        'FET: ataque rapidíssimo e soltura curta, pega cada palhetada e deixa o som na cara',
+        'Country: amassa tudo, a nota quase não cai, agudo arredondado (o "chicken picking")',
+        'Limitador: só segura os picos acima do ponto do Sustain, o resto passa igual',
+      ],
+      def: 0,
+    }] },
   { id: 'octave', name: 'Octaver', color: '#6a5acd', post: false,
     desc: 'Oitava e duas oitavas abaixo, como os octavers analógicos: grave gordo, toque uma nota por vez',
     params: [{ label: 'Direto', def: 0.7 }, { label: '-1 Oit.', def: 0.6 }, { label: '-2 Oit.', def: 0 }] },
@@ -1338,8 +1348,7 @@ function compPedal(ctx: BaseAudioContext, put: Put): Fx {
     in: inp,
     out: out,
     set: ([sus, lvl, att, blend, mode]) => {
-      const studio = (mode ?? 0) >= 0.5;
-      const { threshold, ratio, knee, attack, release, tone: toneHz } = compSettings(sus ?? 0.5, att ?? 0.35, studio);
+      const { threshold, ratio, knee, attack, release, tone: toneHz } = compSettings(sus ?? 0.5, att ?? 0.35, mode);
       put(c.threshold, threshold);
       put(c.ratio, ratio);
       put(c.knee, knee);

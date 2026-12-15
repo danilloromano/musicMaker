@@ -694,7 +694,7 @@ class Comp extends Fx {
   private dry = this.p(0);
   private wet = this.p(1);
   private out = this.p(1);
-  private s = compSettings(0.5, 0.35, false);
+  private s = compSettings(0.5, 0.35, 0);
   run(b: Float64Array, n: number) {
     copy(b, this.dryBuf, n);
     applyGain(this.dryBuf, n, this.dry);
@@ -706,8 +706,7 @@ class Comp extends Fx {
     applyGain(b, n, this.out);
   }
   set([sus, lvl, att, blend, mode]: number[], snap: boolean) {
-    const studio = num(mode, 0) >= 0.5;
-    const s = (this.s = compSettings(num(sus, 0.5), num(att, 0.35), studio));
+    const s = (this.s = compSettings(num(sus, 0.5), num(att, 0.35), num(mode, 0)));
     this.tone.f.set(s.tone, snap);
     const slope = 1 - 1 / s.ratio;
     const reduction = Math.max(0, (COMP_REF - s.threshold) * slope);

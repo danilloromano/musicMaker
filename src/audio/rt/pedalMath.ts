@@ -371,17 +371,36 @@ export const lfoHarmonics = (triangle: boolean) => (triangle ? [1, 0, -1 / 9, 0,
 
 /** Nível de referência de uma palhetada (dBFS) usado na compensação automática do compressor. */
 export const COMP_REF = -12;
-/** Ajustes do compressor a partir dos botões (os mesmos no app e na monitoração). */
-export function compSettings(sus: number, att: number, studio: boolean) {
-  const threshold = studio ? -6 - sus * 34 : -10 - sus * 40;
-  const ratio = studio ? 2 + sus * 4 : 6 + sus * 14;
+/**
+ * Tipos do compressor (menu Tipo; guarda o índice, então Pedal = 0 e Estúdio = 1 como na antiga chave).
+ * O Sustain vai de thr a thr - thrRange dB e a razão de ratio a ratio + ratioRange (o compressor do Web Audio
+ * aceita até 20); o Ataque vai de attLo a attHi segundos; release (s), knee (dB) e tone: corte de agudo (Hz).
+ */
+export const COMP_KINDS = [
+  { id: 'pedal', name: 'Pedal', thr: -10, thrRange: 40, ratio: 6, ratioRange: 14, knee: 3, attLo: 0.001, attHi: 0.04, release: 0.1, tone: 6500 },
+  { id: 'studio', name: 'Estúdio', thr: -6, thrRange: 34, ratio: 2, ratioRange: 4, knee: 12, attLo: 0.001, attHi: 0.04, release: 0.3, tone: 20000 },
+  // óptico (estilo LA-2A): joelho bem largo, ataque e soltura lentos, "respira" junto com a nota
+  { id: 'opto', name: 'Óptico', thr: -8, thrRange: 32, ratio: 3, ratioRange: 3, knee: 20, attLo: 0.008, attHi: 0.06, release: 0.6, tone: 14000 },
+  // FET (estilo 1176): ataque rapidíssimo e soltura curta, pega cada palhetada e deixa o som na cara
+  { id: 'fet', name: 'FET', thr: -8, thrRange: 34, ratio: 4, ratioRange: 12, knee: 4, attLo: 0.0002, attHi: 0.01, release: 0.06, tone: 20000 },
+  // o "squash" do country: amassa tudo, a nota quase não cai, agudo arredondado
+  { id: 'squash', name: 'Country', thr: -18, thrRange: 32, ratio: 12, ratioRange: 8, knee: 2, attLo: 0.0005, attHi: 0.008, release: 0.08, tone: 7500 },
+  // limitador: só segura os picos (o Sustain escolhe a partir de onde), o resto passa igual
+  { id: 'limit', name: 'Limitador', thr: -3, thrRange: 27, ratio: 20, ratioRange: 0, knee: 0, attLo: 0.0005, attHi: 0.005, release: 0.15, tone: 20000 },
+] as const;
+/** Tipo do compressor a partir do valor guardado (índice; ausente = Pedal). */
+export const compKind = (v: number | undefined) =>
+  COMP_KINDS[Math.min(COMP_KINDS.length - 1, Math.max(0, Math.round(typeof v === 'number' && Number.isFinite(v) ? v : 0)))];
+/** Ajustes do compressor a partir dos botões (os mesmos no app e na monitoração). `kind`: valor do menu Tipo. */
+export function compSettings(sus: number, att: number, kind: number | undefined) {
+  const k = compKind(kind);
   return {
-    threshold,
-    ratio,
-    knee: studio ? 12 : 3,
-    attack: expMap(att, 0.001, 0.04),
-    release: studio ? 0.3 : 0.1,
-    tone: studio ? 20000 : 6500,
+    threshold: k.thr - sus * k.thrRange,
+    ratio: k.ratio + sus * k.ratioRange,
+    knee: k.knee,
+    attack: expMap(att, k.attLo, k.attHi),
+    release: k.release,
+    tone: k.tone,
   };
 }
 
