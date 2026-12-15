@@ -112,6 +112,45 @@ export function envFilterSettings([sens, range, res, mix, mode, dir]: number[]) 
 }
 
 /**
+ * Tipos do Flanger (menu Tipo; projetos de antes do menu não têm o valor e ficam no Clássico, o som de sempre).
+ * rate e sweep multiplicam a Velocidade e a Profund.; extra: atraso somado (s), longe do "zero" o som fica mais
+ * de chorus; fb multiplica a Realim. (negativo = realimentação invertida: o pente fica oco, os picos vão para
+ * os harmônicos ímpares). |fb| nunca passa de 1: acima de 0,85 de realimentação o laço dispara (medido).
+ */
+export const FLANGER_KINDS = [
+  { id: 'classic', name: 'Clássico', rate: 1, sweep: 1, extra: 0, fb: 1 },
+  { id: 'negative', name: 'Negativo', rate: 1, sweep: 1, extra: 0, fb: -1 },
+  // varredura lenta e funda com bastante realimentação: o avião passando
+  { id: 'jet', name: 'Jato', rate: 0.4, sweep: 1.4, extra: 0, fb: 1 },
+  // quase parado e ressonante: um pente fixo, som de robô/sino (parado, o pente ressoa mais: realimentação
+  // menor para não disparar)
+  { id: 'metal', name: 'Metálico', rate: 0.2, sweep: 0.15, extra: 0, fb: 0.8 },
+  // atraso maior e pouca realimentação: entre o flanger e o chorus
+  { id: 'soft', name: 'Suave', rate: 1, sweep: 1.2, extra: 0.004, fb: 0.4 },
+] as const;
+/** Tipo do Flanger a partir do valor guardado (índice; ausente = Clássico). */
+export const flangerKind = (v: number | undefined) =>
+  FLANGER_KINDS[Math.min(FLANGER_KINDS.length - 1, Math.max(0, Math.round(typeof v === 'number' && Number.isFinite(v) ? v : 0)))];
+/**
+ * Flanger: botões [Velocidade, Profund., Realim., Tipo] → velocidade do LFO (Hz), atraso no meio da varredura e
+ * meia excursão (s), realimentação e ganho de saída (segura o volume quando a realimentação sobe). Os dois motores
+ * usam estes números (o atraso varre de base - sweep a base + sweep, sempre acima de 3 ms).
+ */
+export function flangerSettings([rate, depth, regen, kind]: number[]) {
+  const v = (x: number | undefined, d: number) => (typeof x === 'number' && Number.isFinite(x) ? x : d);
+  const k = flangerKind(kind);
+  const sweep = (0.0005 + v(depth, 0.6) * 0.0035) * k.sweep;
+  const r = v(regen, 0.5);
+  return {
+    rate: (0.05 + v(rate, 0.25) * 2) * k.rate,
+    base: 0.003 + k.extra + sweep,
+    sweep,
+    fb: r * 0.85 * k.fb,
+    out: 0.75 * (1 - r * 0.3 * Math.abs(k.fb)),
+  };
+}
+
+/**
  * Tipos do Phaser (menu Tipo; o valor guardado é o índice, então 4 estágios = 0 e 8 = 1 como na antiga chave 4/8).
  * stages: filtros passa-tudo em série; fMin: de onde a varredura parte (Hz); span: oitavas varridas com a
  * Profund. no máximo (além de meia oitava fixa).

@@ -6,7 +6,7 @@ import type { BuildScheduler } from './dsp';
 import { PhaserCore, ReverseCore } from './cores';
 import { RigEnv, clipTable, f32, num, table } from './base';
 import { sampleCurve } from './curves';
-import { chorusKind, phaserKind, DELAY_KINDS, DelayKind, ENSEMBLE, REVERB_TYPES, delayKind, ROTORS, delaySeconds, ensembleSettings, expMap, lfoHarmonics, reverbStep, reverbType, rotarySpeed, tremCurveFn } from './pedalMath';
+import { chorusKind, flangerSettings, phaserKind, DELAY_KINDS, DelayKind, ENSEMBLE, REVERB_TYPES, delayKind, ROTORS, delaySeconds, ensembleSettings, expMap, lfoHarmonics, reverbStep, reverbType, rotarySpeed, tremCurveFn } from './pedalMath';
 
 /** Efeito estéreo: processa L e R no lugar; `set` recebe os botões (0..1). */
 export abstract class StereoFx {
@@ -318,13 +318,13 @@ class Flanger extends StereoFx {
       }
     }
   }
-  set([rate, depth, regen]: number[], snap: boolean) {
-    const sweep = 0.0005 + num(depth, 0.6) * 0.0035;
-    this.rate.set(0.05 + num(rate, 0.25) * 2, snap);
-    this.base.set(0.003 + sweep, snap);
-    this.depth.set(sweep, snap);
-    this.fb.set(num(regen, 0.5) * 0.85, snap);
-    this.out.set(0.75 * (1 - num(regen, 0.5) * 0.3), snap);
+  set(p: number[], snap: boolean) {
+    const s = flangerSettings(p);
+    this.rate.set(s.rate, snap);
+    this.base.set(s.base, snap);
+    this.depth.set(s.sweep, snap);
+    this.fb.set(s.fb, snap);
+    this.out.set(s.out, snap);
   }
 }
 

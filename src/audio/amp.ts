@@ -4,7 +4,7 @@ import { AmpRig, MusicKey, PedalState, RigInstrument } from '../types';
 import { workletsReady } from './master';
 import { Curve, GateCurve, curveFn, gateCurveFn, sampleCurve } from './rt/curves';
 import {
-  CHORUS_KINDS, chorusKind, PHASER_KINDS, phaserKind, COMP_REF, DELAY_KINDS, DelayKind, delayKind, EQ_BANDS, HARMONY_DEF, HARMONY_STEPS, KEY_NAMES, REVERB_TYPES, ROTORS, ReverbType, ENSEMBLE, compSettings, DELAY_DIVS, delayDiv, ensembleSettings, envFilterSettings, delaySeconds,
+  CHORUS_KINDS, chorusKind, FLANGER_KINDS, flangerSettings, PHASER_KINDS, phaserKind, COMP_REF, DELAY_KINDS, DelayKind, delayKind, EQ_BANDS, HARMONY_DEF, HARMONY_STEPS, KEY_NAMES, REVERB_TYPES, ROTORS, ReverbType, ENSEMBLE, compSettings, DELAY_DIVS, delayDiv, ensembleSettings, envFilterSettings, delaySeconds,
   BASS_OD, DIST_ORANGE, FUZZ_BENDER, OD_BLUE, OD_WHITE, TREBLE_BOOST,
   expMap, freeDelay, harmonyKey, harmonyStep, lfoHarmonics, pitchRatio, pitchSemis, reverbStep, reverbType, rotarySpeed, tremCurveFn, wahFreq,
 } from './rt/pedalMath';
@@ -225,8 +225,20 @@ export const PEDALS: PedalDef[] = [
       },
       { labels: ['Mono', 'Estéreo'], titles: ['Mono: os dois lados juntos', 'Estéreo: o lado direito varre defasado do esquerdo'], def: 1 },
     ] },
-  { id: 'flanger', name: 'Flanger', color: '#7fd6e8', post: true, desc: 'O "avião a jato": eco curtíssimo que varre, com realimentação para ficar mais metálico',
-    params: [{ label: 'Velocidade', def: 0.25 }, { label: 'Profund.', def: 0.6 }, { label: 'Realim.', def: 0.5 }] },
+  { id: 'flanger', name: 'Flanger', color: '#7fd6e8', post: true, dropdowns: true,
+    desc: 'O "avião a jato": eco curtíssimo que varre, com realimentação para ficar mais metálico · Negativo: oco e anasalado · Jato: lento, fundo e ressonante · Metálico: quase parado, som de robô · Suave: entre o flanger e o chorus',
+    params: [{ label: 'Velocidade', def: 0.25 }, { label: 'Profund.', def: 0.6 }, { label: 'Realim.', def: 0.5 }],
+    toggles: [{
+      labels: FLANGER_KINDS.map((k) => k.name),
+      titles: [
+        'Clássico: o flanger de sempre',
+        'Negativo: realimentação invertida, som oco e anasalado',
+        'Jato: varredura lenta e funda com muita ressonância, o avião passando',
+        'Metálico: quase parado e ressonante, som de robô ou de sino',
+        'Suave: atraso maior e pouca realimentação, entre o flanger e o chorus',
+      ],
+      def: 0,
+    }] },
   { id: 'vibrato', name: 'Vibrato', color: '#e8a33c', post: true, only: 'guitar', desc: 'Ondula a afinação (não o volume, como o tremolo): só o sinal modulado, sem o direto',
     params: [{ label: 'Velocidade', def: 0.35 }, { label: 'Profund.', def: 0.35 }] },
   { id: 'rotary', name: 'Rotary', color: '#a0522d', post: true, only: 'guitar',
@@ -2544,6 +2556,7 @@ function makePedal(ctx: BaseAudioContext, id: string, put: Put): Fx {
       const inp = ctx.createGain(), out = ctx.createGain(), wet = ctx.createGain(), fb = ctx.createGain();
       const d = ctx.createDelay(0.02);
       const dc = filter(ctx, 'highpass', 30); // o laço de realimentação não acumula grave/DC
+      // (o Tipo só muda números: ver FLANGER_KINDS e flangerSettings em rt/pedalMath.ts)
       const l = lfo(ctx);
       l.depth.connect(d.delayTime);
       inp.connect(out);
@@ -2552,14 +2565,14 @@ function makePedal(ctx: BaseAudioContext, id: string, put: Put): Fx {
       d.connect(dc).connect(fb).connect(d);
       return {
         in: inp, out, oscs: [l.o],
-        set: ([rate, depth, regen]) => {
-          const sweep = 0.0005 + depth * 0.0035; // meia excursão do atraso
-          put(l.o.frequency, 0.05 + rate * 2);
-          put(d.delayTime, 0.003 + sweep);
-          put(l.depth.gain, sweep);
-          put(fb.gain, regen * 0.85);
+        set: (p) => {
+          const s = flangerSettings(p);
+          put(l.o.frequency, s.rate);
+          put(d.delayTime, s.base);
+          put(l.depth.gain, s.sweep); // meia excursão do atraso
+          put(fb.gain, s.fb);
           put(wet.gain, 0.8);
-          put(out.gain, 0.75 * (1 - regen * 0.3)); // segura o volume quando a realimentação sobe
+          put(out.gain, s.out); // segura o volume quando a realimentação sobe
         },
       };
     }
