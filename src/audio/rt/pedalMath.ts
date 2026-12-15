@@ -617,3 +617,54 @@ export const DIST_ORANGE: DriveArgs = [110, 320, 'diode', 1500, 11000, 0.272];
 export const FUZZ_BENDER: DriveArgs = [220, 500, 'germAsym', 1000, 8000, 0.292];
 /** overdrive de baixo: o clipado sem grave somado ao limpo inteiro */
 export const BASS_OD: FeedbackArgs = { min: 5, range: 80, curve: 'soft', bassCut: 0, hump: [800, 2], toneA: 1500, toneB: 8000, out: 0.151 };
+
+// ---------- Synth de Baixo ----------
+
+const okNum = (x: number | undefined, d: number) => (typeof x === 'number' && Number.isFinite(x) ? x : d);
+const pick = (v: number | undefined, len: number) => Math.min(len - 1, Math.max(0, Math.round(okNum(v, 0))));
+
+/** Onda do Synth de Baixo: Serra (rica, de sintetizador), Quadrada (oca) e Sub-oitava (quadrada uma oitava abaixo). */
+export const SYNTH_WAVES = [
+  { name: 'Serra', gain: 1 },
+  { name: 'Quadrada', gain: 0.56 },
+  { name: 'Sub-oitava', gain: 0.56 },
+] as const;
+export const synthWave = (v: number | undefined) => pick(v, SYNTH_WAVES.length);
+/** [Filtro, Resson., Varredura, Synth, Direto, Onda] → o que o SynthCore (rt/cores.ts) recebe. */
+export function bassSynthSettings([filt, res, sweep, synth, direct, wave]: number[]) {
+  const w = synthWave(wave);
+  return {
+    wave: w,
+    cutoff: expMap(okNum(filt, 0.3), 80, 2000),
+    /** amortecimento do filtro de estado (2 = sem pico, 0,2 = pico forte) */
+    damp: 2 - okNum(res, 0.5) * 1.8,
+    /** quantas oitavas a nota abre o filtro */
+    sweep: okNum(sweep, 0.5) * 5,
+    gain: okNum(synth, 0.7) * SYNTH_OUT * SYNTH_WAVES[w].gain,
+    dry: okNum(direct, 0.3) * 1.4,
+  };
+}
+const SYNTH_OUT = 2;
+
+// ---------- Pré de Baixo ----------
+
+/** Curva fixa do Pré de Baixo, somada ao EQ: Plana, Contorno (médios cavados) e Vintage (agudo macio). */
+export const BASS_PRE_CURVES = [
+  { name: 'Plana', f: 500, db: 0, q: 0.7 },
+  { name: 'Contorno', f: 500, db: -6, q: 0.8 },
+  { name: 'Vintage', f: 5000, db: -8, q: 0.6 },
+] as const;
+/** [Graves, Médios, Freq. Médios, Agudos, Nível, Curva] → ganhos (dB) e frequências do Pré de Baixo. */
+export function bassPreSettings([bass, mid, midF, treble, level, curve]: number[]) {
+  const c = BASS_PRE_CURVES[pick(curve, BASS_PRE_CURVES.length)];
+  return {
+    low: (okNum(bass, 0.5) - 0.5) * 30,
+    mid: (okNum(mid, 0.5) - 0.5) * 30,
+    midF: expMap(okNum(midF, 0.5), 200, 2000),
+    high: (okNum(treble, 0.5) - 0.5) * 30,
+    out: okNum(level, 0.5) * 2,
+    curve: c,
+  };
+}
+/** frequências fixas dos graves e agudos do Pré de Baixo, e a largura dos médios */
+export const BASS_PRE_LOW = 80, BASS_PRE_HIGH = 4000, BASS_PRE_MID_Q = 0.9;

@@ -4,7 +4,7 @@ import { AmpRig, MusicKey, PedalState, RigInstrument } from '../types';
 import { workletsReady } from './master';
 import { Curve, GateCurve, curveFn, gateCurveFn, sampleCurve } from './rt/curves';
 import {
-  CHORUS_KINDS, chorusKind, ENV_FILTER_MODES, ENV_FILTER_SPEEDS, GATE_KINDS, gateSettings, EQ_KINDS, eqKind, eqDb, UNIVIBE_KINDS, univibeKind, HARMONY_SCALES, harmonyScale, PITCH_KINDS, pitchVoices, OCTAVE_KINDS, COMP_KINDS, ROTARY_KINDS, rotaryKind, VIBRATO_KINDS, vibratoSettings, TREM_KINDS, TREM_RAMP_HARMONICS, tremKind, FLANGER_KINDS, flangerSettings, PHASER_KINDS, phaserKind, COMP_REF, DELAY_KINDS, DelayKind, delayKind, EQ_BANDS, HARMONY_DEF, HARMONY_STEPS, KEY_NAMES, REVERB_TYPES, ROTORS, ReverbType, ENSEMBLE, compSettings, DELAY_DIVS, delayDiv, ensembleSettings, envFilterSettings, delaySeconds,
+  CHORUS_KINDS, chorusKind, SYNTH_WAVES, bassSynthSettings, BASS_PRE_CURVES, bassPreSettings, BASS_PRE_LOW, BASS_PRE_HIGH, BASS_PRE_MID_Q, ENV_FILTER_MODES, ENV_FILTER_SPEEDS, GATE_KINDS, gateSettings, EQ_KINDS, eqKind, eqDb, UNIVIBE_KINDS, univibeKind, HARMONY_SCALES, harmonyScale, PITCH_KINDS, pitchVoices, OCTAVE_KINDS, COMP_KINDS, ROTARY_KINDS, rotaryKind, VIBRATO_KINDS, vibratoSettings, TREM_KINDS, TREM_RAMP_HARMONICS, tremKind, FLANGER_KINDS, flangerSettings, PHASER_KINDS, phaserKind, COMP_REF, DELAY_KINDS, DelayKind, delayKind, EQ_BANDS, HARMONY_DEF, HARMONY_STEPS, KEY_NAMES, REVERB_TYPES, ROTORS, ReverbType, ENSEMBLE, compSettings, DELAY_DIVS, delayDiv, ensembleSettings, envFilterSettings, delaySeconds,
   BASS_OD, BASS_DIODE, BASS_FUZZ, BASS_OCTAVE, BASS_TUBE, BassDriveArgs, FUZZ_GATED, FUZZ_OCTAVE, FUZZ_SQUARE, DIST_INDUSTRIAL, DIST_LEAD, DIST_VINTAGE, OD_BROWN, OD_PURPLE, OD_RED, BOOST_SILICON, BOOST_TAPE, DIST_ORANGE, FUZZ_BENDER, OD_BLUE, OD_WHITE, TREBLE_BOOST, midBoostSettings,
   expMap, freeDelay, harmonyKey, harmonyStep, lfoHarmonics, pitchSemis, reverbStep, reverbType, rotarySpeed, tremCurveFn, wahFreq, WAH_KINDS, wahSettings,
 } from './rt/pedalMath';
@@ -197,6 +197,17 @@ export const PEDALS: PedalDef[] = [
         menu: true,
       },
     ] },
+  { id: 'bassSynth', name: 'Synth de Baixo', color: '#3fb6d9', post: false, only: 'bass',
+    desc: 'Transforma o baixo num sintetizador: segue cada nota (uma por vez) e toca uma onda de synth com filtro ressonante · Filtro: de onde ele parte · Varredura: o quanto a força da nota abre o filtro · Synth e Direto: o volume do synth e do baixo limpo',
+    params: [{ label: 'Filtro', def: 0.3 }, { label: 'Resson.', def: 0.5 }, { label: 'Varredura', def: 0.5 }, { label: 'Synth', def: 0.7 }, { label: 'Direto', def: 0.3 }],
+    toggles: [
+      {
+        labels: SYNTH_WAVES.map((w) => w.name),
+        titles: ['Dente de serra: rico e brilhante, o synth de baixo clássico', 'Quadrada: oca e redonda, som de videogame', 'Sub-oitava: quadrada uma oitava abaixo, grave enorme'],
+        def: 0,
+        menu: true,
+      },
+    ] },
   group('boost', 'Booster', [
     { id: 'boostClean', name: 'Clean', color: '#e0b48a', desc: 'Aumento limpo e transparente: empurra o amp ou um drive sem mudar o timbre; Graves e Brilho para ajustar',
       params: [
@@ -241,6 +252,17 @@ export const PEDALS: PedalDef[] = [
     { id: 'bdOctave', name: 'Fuzz Oitavado', color: '#8a3a8a', desc: 'A parte suja sobe uma oitava e o limpo segura o grave: som de sintetizador de baixo',
       params: [{ label: 'Fuzz', def: 0.5 }, { label: 'Blend', def: 0.5 }, { label: 'Tom', def: 0.5 }, { label: 'Nível', def: 0.5 }] },
   ], 'bass'),
+  { id: 'bassPre', name: 'Pré de Baixo', color: '#2e3540', post: false, only: 'bass',
+    desc: 'Pré de palco de baixo: graves e agudos e médios com a frequência ajustável (de 200 Hz a 2 kHz) · Curva: Contorno cava os médios, Vintage amacia o agudo',
+    params: [{ label: 'Graves', def: 0.5 }, { label: 'Médios', def: 0.5 }, { label: 'Freq. Méd.', def: 0.5, fmt: (v: number) => fmtHz(Math.round(bassPreSettings([0.5, 0.5, v]).midF / 10) * 10) }, { label: 'Agudos', def: 0.5 }, { label: 'Nível', def: 0.5 }],
+    toggles: [
+      {
+        labels: BASS_PRE_CURVES.map((c) => c.name),
+        titles: ['Plana: só o EQ dos botões', 'Contorno: médios cavados em 500 Hz, o grave e o agudo na frente (slap, metal)', 'Vintage: agudo macio e sem chiado, som de baixo antigo'],
+        def: 0,
+        menu: true,
+      },
+    ] },
   // Overdrive, distorção e fuzz: um pedal de cada, com vários circuitos clássicos dentro (os nomes na tela
   // são genéricos de propósito). Dourado ≈ Klon Centaur, Verde ≈ Ibanez TS808, Amarelo ≈ Boss SD-1;
   // Preta ≈ ProCo RAT, Britânica ≈ Marshall Guv'nor, Metal ≈ Boss MT-2; Muff ≈ Big Muff Pi, Germânio ≈ Fuzz Face.
@@ -827,6 +849,16 @@ export const RIG_PRESETS: { name: string; make: () => AmpRig }[] = tlAll([
   { name: 'Baixo Synth', make: () => preset('bass', { gain: 0.2, bass: 0.55 }, '8x10b', {
     octave: [0.4, 0.8, 0.3],
     envfilter: [0.6, 0.25, 0.75, 1, 0, 0],
+  }) },
+  // synth anos 80: o pedal de synth em dente de serra com o filtro abrindo na nota, um pouco do baixo limpo por baixo
+  { name: 'Baixo Synth Anos 80', make: () => preset('hifi', { gain: 0.3, bass: 0.55, mid: 0.5, treble: 0.5 }, '4x10t', {
+    comp: [0.5, 0.5],
+    bassSynth: [0.25, 0.6, 0.6, 0.7, 0.25, 0],
+  }) },
+  // baixo de palco moderno: pré com contorno, médios em 800 Hz e compressor
+  { name: 'Baixo Pré Moderno', make: () => preset('gk', { gain: 0.3, bass: 0.55, mid: 0.45, treble: 0.55 }, '4x10t', {
+    comp: [0.55, 0.5],
+    bassPre: [0.6, 0.55, 0.6, 0.6, 0.5, 1],
   }) },
 ], (x) => `rigPreset.${x.name}`, ['name']);
 
@@ -2558,6 +2590,53 @@ function envFilterPedal(ctx: BaseAudioContext, put: Put): Fx {
   };
 }
 
+/** Synth de Baixo: o synth sai do AudioWorklet 'mm-synth' (SynthCore, rt/cores.ts); o direto passa por fora. */
+function bassSynthPedal(ctx: BaseAudioContext, put: Put): Fx {
+  const inp = ctx.createGain(), out = ctx.createGain(), dry = ctx.createGain();
+  inp.connect(dry).connect(out);
+  const node = workletsReady(ctx)
+    ? new AudioWorkletNode(ctx, 'mm-synth', { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [1] })
+    : null;
+  if (node) inp.connect(node).connect(out);
+  return {
+    in: inp,
+    out,
+    set: (p) => {
+      const s = bassSynthSettings(p);
+      put(dry.gain, s.dry);
+      if (!node) return;
+      const P = (k: string) => node.parameters.get(k)!;
+      P('wave').value = s.wave;
+      put(P('cutoff'), s.cutoff);
+      put(P('damp'), s.damp);
+      put(P('sweep'), s.sweep);
+      put(P('gain'), s.gain);
+    },
+  };
+}
+
+/** Pré de Baixo: graves e agudos em prateleira, médios com frequência ajustável e a curva fixa (bassPreSettings). */
+function bassPrePedal(ctx: BaseAudioContext, put: Put): Fx {
+  const low = filter(ctx, 'lowshelf', BASS_PRE_LOW), mid = filter(ctx, 'peaking', 500, BASS_PRE_MID_Q);
+  const high = filter(ctx, 'highshelf', BASS_PRE_HIGH), curve = filter(ctx, 'peaking', 500, 0.7), out = ctx.createGain();
+  low.connect(mid).connect(high).connect(curve).connect(out);
+  return {
+    in: low,
+    out,
+    set: (p) => {
+      const s = bassPreSettings(p);
+      put(low.gain, s.low);
+      put(mid.gain, s.mid);
+      put(mid.frequency, s.midF);
+      put(high.gain, s.high);
+      put(curve.frequency, s.curve.f);
+      put(curve.gain, s.curve.db);
+      curve.Q.value = s.curve.q;
+      put(out.gain, s.out);
+    },
+  };
+}
+
 // ---------- Harmonizer ----------
 
 /** Harmonizador: a voz de harmonia sai do AudioWorklet 'mm-harmony'; o sinal direto passa por fora. */
@@ -2680,6 +2759,8 @@ function makePedal(ctx: BaseAudioContext, id: string, put: Put): Fx {
     case 'comp': return compPedal(ctx, put);
     case 'wah': return wahPedal(ctx, put);
     case 'envfilter': return envFilterPedal(ctx, put);
+    case 'bassSynth': return bassSynthPedal(ctx, put);
+    case 'bassPre': return bassPrePedal(ctx, put);
     case 'bdDi': {
       // válvula simulada e simulação de falante no sujo; graves e agudos depois da mistura com o limpo
       const pre = ctx.createGain(), sh = shaper(ctx, 'asym');

@@ -1,8 +1,8 @@
 // Pedais de antes do amp (mono), como os do rack do app (amp.ts): mesmos filtros, curvas e valores.
 import { Curve } from './curves';
 import { Biquad, Highpass1, Shaper, applyGain, tiny } from './dsp';
-import { BASS_OD, BASS_DIODE, BASS_FUZZ, BASS_OCTAVE, BASS_TUBE, BassDriveArgs, FUZZ_GATED, FUZZ_OCTAVE, FUZZ_SQUARE, DIST_INDUSTRIAL, DIST_LEAD, DIST_VINTAGE, OD_BROWN, OD_PURPLE, OD_RED, BOOST_SILICON, BOOST_TAPE, midBoostSettings, COMP_REF, DIST_ORANGE, EQ_BANDS, eqDb, eqKind, FUZZ_BENDER, HARMONY_DEF, HARMONY_STEPS, OD_BLUE, OD_WHITE, TREBLE_BOOST, compSettings, envFilterSettings, expMap, harmonyKey, harmonyScale, harmonyStep, gateSettings, pitchVoices, univibeKind, wahSettings } from './pedalMath';
-import { HarmonyCore, OctaveCore, PitchCore, UnivibeCore } from './cores';
+import { BASS_OD, BASS_DIODE, BASS_PRE_HIGH, BASS_PRE_LOW, BASS_PRE_MID_Q, bassPreSettings, bassSynthSettings, BASS_FUZZ, BASS_OCTAVE, BASS_TUBE, BassDriveArgs, FUZZ_GATED, FUZZ_OCTAVE, FUZZ_SQUARE, DIST_INDUSTRIAL, DIST_LEAD, DIST_VINTAGE, OD_BROWN, OD_PURPLE, OD_RED, BOOST_SILICON, BOOST_TAPE, midBoostSettings, COMP_REF, DIST_ORANGE, EQ_BANDS, eqDb, eqKind, FUZZ_BENDER, HARMONY_DEF, HARMONY_STEPS, OD_BLUE, OD_WHITE, TREBLE_BOOST, compSettings, envFilterSettings, expMap, harmonyKey, harmonyScale, harmonyStep, gateSettings, pitchVoices, univibeKind, wahSettings } from './pedalMath';
+import { HarmonyCore, OctaveCore, PitchCore, SynthCore, UnivibeCore } from './cores';
 import { Fx, add, copy, f32, gateTable, num, scale } from './base';
 
 // ---------- Pedais ----------
@@ -619,6 +619,8 @@ export function makeFx(id: string, sr: number, B: number): Fx | null {
     case 'bdDiode': return new BassBlendDrive(sr, B, BASS_DIODE);
     case 'bdOctave': return new BassBlendDrive(sr, B, BASS_OCTAVE);
     case 'envfilter': return new EnvFilter(sr, B);
+    case 'bassSynth': return new BassSynth(sr, B);
+    case 'bassPre': return new BassPre(sr, B);
     default: return null;
   }
 }
@@ -628,7 +630,7 @@ export const RT_PEDALS = new Set([
   'gate', 'eq', 'boostClean', 'boostFet', 'odGreen', 'odYellow', 'odGold',
   'dist', 'distBlack', 'distBrit', 'distMetal', 'fuzz', 'fuzzMuff', 'fuzzGerm',
   'boostTreble', 'boostTape', 'boostSilicon', 'boostMid', 'odPurple', 'odRed', 'odBrown', 'odBlue', 'odWhite', 'distOrange', 'distVintage', 'distLead', 'distIndustrial', 'fuzzBender', 'fuzzOctave', 'fuzzGated', 'fuzzSquare', 'bdOd',
-  'comp', 'octave', 'pitch', 'harmony', 'univibe', 'wah', 'bdDi', 'bdModern', 'bdFuzz', 'bdTube', 'bdDiode', 'bdOctave', 'envfilter',
+  'comp', 'octave', 'pitch', 'harmony', 'univibe', 'wah', 'bdDi', 'bdModern', 'bdFuzz', 'bdTube', 'bdDiode', 'bdOctave', 'envfilter', 'bassSynth', 'bassPre',
 ]);
 
 
@@ -791,6 +793,59 @@ class Octave extends Fx {
     this.dry.set(num(direct, 0.7) * 1.4, snap);
     this.g1.set(num(sub1, 0.6) * 3, snap);
     this.g2.set(num(sub2, 0) * 3, snap);
+  }
+}
+
+/** Synth de Baixo (bassSynthPedal): direto + synth. */
+class BassSynth extends Fx {
+  private core = new SynthCore(this.sr);
+  private syn = this.buf();
+  private dry = this.p();
+  private wave = 0;
+  private cutoff = this.p(300);
+  private damp = this.p(1);
+  private sweep = this.p(2.5);
+  private gain = this.p(0);
+  run(b: Float64Array, n: number) {
+    this.core.process(b, [this.syn], n, this.wave, f32(this.cutoff), f32(this.damp), f32(this.sweep), f32(this.gain));
+    applyGain(b, n, this.dry);
+    add(b, this.syn, n);
+  }
+  set(p: number[], snap: boolean) {
+    const s = bassSynthSettings(p);
+    this.wave = s.wave;
+    this.dry.set(s.dry, snap);
+    this.cutoff.set(s.cutoff, snap);
+    this.damp.set(s.damp, snap);
+    this.sweep.set(s.sweep, snap);
+    this.gain.set(s.gain, snap);
+  }
+}
+
+/** Pré de Baixo (bassPrePedal). */
+class BassPre extends Fx {
+  private low = this.vb('lowshelf', BASS_PRE_LOW);
+  private mid = this.vb('peaking', 500, BASS_PRE_MID_Q);
+  private high = this.vb('highshelf', BASS_PRE_HIGH);
+  private curve = this.vb('peaking', 500, 0.7);
+  private out = this.p();
+  run(b: Float64Array, n: number) {
+    for (const f of [this.low, this.mid, this.high, this.curve]) {
+      f.update();
+      for (let i = 0; i < n; i++) b[i] = f.bq.tick(b[i]);
+    }
+    applyGain(b, n, this.out);
+  }
+  set(p: number[], snap: boolean) {
+    const s = bassPreSettings(p);
+    this.low.db.set(s.low, snap);
+    this.mid.db.set(s.mid, snap);
+    this.mid.f.set(s.midF, snap);
+    this.high.db.set(s.high, snap);
+    this.curve.setQ(s.curve.q);
+    this.curve.f.set(s.curve.f, snap);
+    this.curve.db.set(s.curve.db, snap);
+    this.out.set(s.out, snap);
   }
 }
 

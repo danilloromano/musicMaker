@@ -519,3 +519,83 @@ export class PitchCore {
     }
   }
 }
+
+/**
+ * Synth de Baixo (estilo dos pedais de sintetizador de baixo, monofônico). Acha cada ciclo da nota como o
+ * octaver (filtro de rastreamento + detector com histerese) e gera, travada nesses ciclos, uma onda de
+ * sintetizador: dente de serra (a fase recomeça a cada ciclo e sobe na velocidade do último período),
+ * quadrada (o próprio detector) ou quadrada uma oitava abaixo (flip-flop). O volume segue a nota e um
+ * filtro passa-baixas de estado ressonante abre com a força da nota (Varredura). Saída: só o synth.
+ */
+export class SynthCore {
+  private hpA: number;
+  private lpA: number;
+  private att: number;
+  private rel: number;
+  private ampA: number;
+  private fMax: number;
+  private hpX = 0;
+  private hpY = 0;
+  private lp1 = 0;
+  private lp2 = 0;
+  private env = 0;
+  private amp = 0;
+  private high = false;
+  private ff = 1;
+  private count = 0;
+  private inc = 0;
+  private ph = 0;
+  private low = 0;
+  private band = 0;
+  constructor(private sr: number) {
+    const a = (f: number) => Math.exp((-2 * Math.PI * f) / sr);
+    this.hpA = a(30);
+    this.lpA = a(300); // as fundamentais do baixo (41–330 Hz) passam, os harmônicos caem
+    this.att = Math.exp(-1 / (sr * 0.001));
+    this.rel = Math.exp(-1 / (sr * 0.06));
+    this.ampA = Math.exp(-1 / (sr * 0.004)); // suaviza o volume (sem estalo no começo da nota)
+    this.fMax = Math.min(6000, sr / 8); // acima disso o filtro de estado fica instável
+  }
+  /** wave: índice de SYNTH_WAVES; cutoff (Hz), damp, sweep (oitavas) e gain: ver bassSynthSettings. */
+  process(x: Buf, outs: Buf[], n: number, wave: number, cutoff: number, damp: number, sweep: number, gain: number) {
+    const w = Math.round(wave);
+    const maxP = this.sr / 25, minP = this.sr / 1200;
+    const k = (2 * Math.PI) / this.sr;
+    for (let i = 0; i < n; i++) {
+      const hp = this.hpA * (this.hpY + x[i] - this.hpX);
+      this.hpX = x[i];
+      this.hpY = hp;
+      this.lp1 = hp + (this.lp1 - hp) * this.lpA;
+      this.lp2 = this.lp1 + (this.lp2 - this.lp1) * this.lpA;
+      const t = this.lp2;
+      const ax = Math.abs(t);
+      this.env = ax > this.env ? ax + (this.env - ax) * this.att : ax + (this.env - ax) * this.rel;
+      const h = Math.max(2e-4, this.env * 0.2);
+      this.count++;
+      if (!this.high && t > h) {
+        this.high = true;
+        this.ff = -this.ff;
+        // período de um ciclo: só vale dentro da faixa de notas (25 Hz a 1,2 kHz)
+        if (this.count >= minP && this.count <= maxP) this.inc = 1 / this.count;
+        this.count = 0;
+        this.ph = 0;
+      } else if (this.high && t < -h) this.high = false;
+      const gate = this.env > 5e-4 && this.inc > 0 ? 1 : 0;
+      this.amp = this.env * gate + (this.amp - this.env * gate) * this.ampA;
+      let osc: number;
+      if (w === 0) {
+        osc = 1 - 2 * this.ph; // descendo: soma em fase com a nota (subindo cancelava parte do direto)
+        this.ph = Math.min(1, this.ph + this.inc);
+      } else if (w === 1) osc = this.high ? 1 : -1;
+      else osc = this.ff;
+      // filtro de estado (Chamberlin): passa-baixas ressonante que abre com a nota
+      const fc = Math.min(this.fMax, cutoff * 2 ** (sweep * Math.min(1, this.env * 6)));
+      const f = 2 * Math.sin((k * fc) / 2);
+      this.low = tiny(this.low + f * this.band);
+      const hi = osc * this.amp - this.low - damp * this.band;
+      this.band = tiny(this.band + f * hi);
+      const y = this.low * gain;
+      for (const ch of outs) ch[i] = y;
+    }
+  }
+}
