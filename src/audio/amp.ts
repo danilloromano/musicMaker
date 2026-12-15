@@ -4,8 +4,8 @@ import { AmpRig, MusicKey, PedalState, RigInstrument } from '../types';
 import { workletsReady } from './master';
 import { Curve, GateCurve, curveFn, gateCurveFn, sampleCurve } from './rt/curves';
 import {
-  CHORUS_KINDS, chorusKind, GATE_KINDS, gateSettings, EQ_KINDS, eqKind, eqDb, UNIVIBE_KINDS, univibeKind, HARMONY_SCALES, harmonyScale, PITCH_KINDS, pitchVoices, OCTAVE_KINDS, COMP_KINDS, ROTARY_KINDS, rotaryKind, VIBRATO_KINDS, vibratoSettings, TREM_KINDS, TREM_RAMP_HARMONICS, tremKind, FLANGER_KINDS, flangerSettings, PHASER_KINDS, phaserKind, COMP_REF, DELAY_KINDS, DelayKind, delayKind, EQ_BANDS, HARMONY_DEF, HARMONY_STEPS, KEY_NAMES, REVERB_TYPES, ROTORS, ReverbType, ENSEMBLE, compSettings, DELAY_DIVS, delayDiv, ensembleSettings, envFilterSettings, delaySeconds,
-  BASS_OD, DIST_ORANGE, FUZZ_BENDER, OD_BLUE, OD_WHITE, TREBLE_BOOST,
+  CHORUS_KINDS, chorusKind, SYNTH_WAVES, bassSynthSettings, BASS_PRE_CURVES, bassPreSettings, BASS_PRE_LOW, BASS_PRE_HIGH, BASS_PRE_MID_Q, ENV_FILTER_MODES, ENV_FILTER_SPEEDS, GATE_KINDS, gateSettings, EQ_KINDS, eqKind, eqDb, UNIVIBE_KINDS, univibeKind, HARMONY_SCALES, harmonyScale, PITCH_KINDS, pitchVoices, OCTAVE_KINDS, COMP_KINDS, ROTARY_KINDS, rotaryKind, VIBRATO_KINDS, vibratoSettings, TREM_KINDS, TREM_RAMP_HARMONICS, tremKind, FLANGER_KINDS, flangerSettings, PHASER_KINDS, phaserKind, COMP_REF, DELAY_KINDS, DelayKind, delayKind, EQ_BANDS, HARMONY_DEF, HARMONY_STEPS, KEY_NAMES, REVERB_TYPES, ROTORS, ReverbType, ENSEMBLE, compSettings, DELAY_DIVS, delayDiv, ensembleSettings, envFilterSettings, delaySeconds,
+  BASS_OD, BASS_DIODE, BASS_FUZZ, BASS_OCTAVE, BASS_TUBE, BassDriveArgs, FUZZ_GATED, FUZZ_OCTAVE, FUZZ_SQUARE, DIST_INDUSTRIAL, DIST_LEAD, DIST_VINTAGE, OD_BROWN, OD_PURPLE, OD_RED, BOOST_SILICON, BOOST_TAPE, DIST_ORANGE, FUZZ_BENDER, OD_BLUE, OD_WHITE, TREBLE_BOOST, midBoostSettings,
   expMap, freeDelay, harmonyKey, harmonyStep, lfoHarmonics, pitchSemis, reverbStep, reverbType, rotarySpeed, tremCurveFn, wahFreq, WAH_KINDS, wahSettings,
 } from './rt/pedalMath';
 export { pitchSemis };
@@ -180,11 +180,33 @@ export const PEDALS: PedalDef[] = [
       },
     ] },
   { id: 'envfilter', name: 'Envelope Filter', color: '#e85d9a', post: false,
-    desc: 'O filtro "funk" do baixo (estilo Mu-Tron): a força da nota abre o filtro · Faixa: de onde ele parte · P.-baixas: o "uau" gordo; P.-banda: mais fino e falado · Desce: a nota fecha o filtro em vez de abrir',
+    desc: 'O filtro "funk" do baixo (estilo Mu-Tron): a força da nota abre o filtro · Faixa: de onde ele parte · P.-baixas: o "uau" gordo; P.-banda: mais fino e falado; Misto: os dois juntos, quase uma vogal · Desce: a nota fecha o filtro em vez de abrir · Resposta: Rápida dá o "quack" seco, Lenta abre devagar como um swell',
     params: [{ label: 'Sensib.', def: 0.5 }, { label: 'Faixa', def: 0.35 }, { label: 'Resson.', def: 0.6 }, { label: 'Mix', def: 1 }],
     toggles: [
-      { labels: ['P.-baixas', 'P.-banda'], titles: ['Passa-baixas ressonante: grave cheio, o clássico do funk', 'Passa-banda: tira o grave e os agudos, som mais "falado"'], def: 0 },
+      {
+        labels: [...ENV_FILTER_MODES],
+        titles: ['Passa-baixas ressonante: grave cheio, o clássico do funk', 'Passa-banda: tira o grave e os agudos, som mais "falado"', 'Misto: passa-baixas e passa-banda juntos, o grave do primeiro com a vogal do segundo'],
+        def: 0,
+        menu: true,
+      },
       { labels: ['Sobe', 'Desce'], titles: ['Sobe: a nota abre o filtro e ele fecha quando ela cai', 'Desce: a nota fecha o filtro e ele abre quando ela cai'], def: 0 },
+      {
+        labels: ENV_FILTER_SPEEDS.map((s) => s.name),
+        titles: ['Resposta normal: abre com a palhetada e acompanha a nota', 'Resposta rápida: abre e fecha num estalo, o "quack" seco do funk', 'Resposta lenta: abre devagar, como um swell, bom para notas longas'],
+        def: 0,
+        menu: true,
+      },
+    ] },
+  { id: 'bassSynth', name: 'Synth de Baixo', color: '#3fb6d9', post: false, only: 'bass',
+    desc: 'Transforma o baixo num sintetizador: segue cada nota (uma por vez) e toca uma onda de synth com filtro ressonante · Filtro: de onde ele parte · Varredura: o quanto a força da nota abre o filtro · Synth e Direto: o volume do synth e do baixo limpo',
+    params: [{ label: 'Filtro', def: 0.3 }, { label: 'Resson.', def: 0.5 }, { label: 'Varredura', def: 0.5 }, { label: 'Synth', def: 0.7 }, { label: 'Direto', def: 0.3 }],
+    toggles: [
+      {
+        labels: SYNTH_WAVES.map((w) => w.name),
+        titles: ['Dente de serra: rico e brilhante, o synth de baixo clássico', 'Quadrada: oca e redonda, som de videogame', 'Sub-oitava: quadrada uma oitava abaixo, grave enorme'],
+        def: 0,
+        menu: true,
+      },
     ] },
   group('boost', 'Booster', [
     { id: 'boostClean', name: 'Clean', color: '#e0b48a', desc: 'Aumento limpo e transparente: empurra o amp ou um drive sem mudar o timbre; Graves e Brilho para ajustar',
@@ -201,6 +223,16 @@ export const PEDALS: PedalDef[] = [
       ] },
     { id: 'boostTreble', name: 'Agudos', color: '#d8c8a0', desc: 'Treble booster de germânio dos anos 60: tira o grave e empurra os médios-agudos, o amp britânico quebra cantando',
       params: [{ label: 'Ganho', def: 0.5 }, { label: 'Tom', def: 0.5 }, { label: 'Nível', def: 0.5 }] },
+    { id: 'boostMid', name: 'Médios', color: '#b8a070', desc: 'Aumento limpo com um pico de médios: a guitarra "salta" na mixagem e o solo aparece sem ficar mais alto no grave · Freq.: onde fica o pico',
+      params: [
+        { label: 'Ganho', def: 0.4, fmt: (v) => { const m = midBoostSettings([v]); return fmtDb(20 * Math.log10(m.gain * m.out)); } },
+        { label: 'Médios', def: 0.5, fmt: (v) => fmtDb(v * 12) },
+        { label: 'Freq.', def: 0.4, fmt: (v) => `${fmtHz(Math.round(midBoostSettings([0, 0, v]).freq / 10) * 10)} Hz` },
+      ] },
+    { id: 'boostTape', name: 'Fita', color: '#9c7a5a', desc: 'O pré de um eco de fita dos anos 70 usado só como booster: quase limpo, encorpa e abre um pouco o agudo, o som fica "mais caro"',
+      params: [{ label: 'Ganho', def: 0.5 }, { label: 'Tom', def: 0.6 }, { label: 'Nível', def: 0.5 }] },
+    { id: 'boostSilicon', name: 'Silício', color: '#a8b0b8', desc: 'Booster de um transistor de silício: muito ganho disponível, brilhante; no máximo ele mesmo começa a sujar',
+      params: [{ label: 'Ganho', def: 0.25 }, { label: 'Tom', def: 0.55 }, { label: 'Nível', def: 0.5 }] },
   ]),
   // Drives de baixo: todos misturam o limpo (Blend) para o grave não perder corpo. Pré DI ≈ SansAmp Bass
   // Driver, Moderno ≈ Darkglass B7K.
@@ -213,7 +245,24 @@ export const PEDALS: PedalDef[] = [
       params: [{ label: 'Fuzz', def: 0.6 }, { label: 'Blend', def: 0.5 }, { label: 'Tom', def: 0.5 }, { label: 'Nível', def: 0.5 }] },
     { id: 'bdOd', name: 'Overdrive', color: '#c07a2a', desc: 'Overdrive valvulado de baixo: só a parte de cima satura, o grave passa inteiro e limpo',
       params: [{ label: 'Drive', def: 0.4 }, { label: 'Tom', def: 0.5 }, { label: 'Nível', def: 0.5 }] },
+    { id: 'bdTube', name: 'Válvula', color: '#7a5a3a', desc: 'Pré valvulado de amp de baixo num pedal: encorpa e arredonda, saturação macia que nunca fica áspera · Blend mistura o baixo limpo',
+      params: [{ label: 'Drive', def: 0.4 }, { label: 'Blend', def: 0.7 }, { label: 'Tom', def: 0.5 }, { label: 'Nível', def: 0.5 }] },
+    { id: 'bdDiode', name: 'Diodo', color: '#2a2a2e', desc: 'Distorção de diodos no baixo: rasgada e com ataque, o som do rock alternativo e do noise; o Blend segura o grave',
+      params: [{ label: 'Distorção', def: 0.5 }, { label: 'Blend', def: 0.5 }, { label: 'Tom', def: 0.5 }, { label: 'Nível', def: 0.5 }] },
+    { id: 'bdOctave', name: 'Fuzz Oitavado', color: '#8a3a8a', desc: 'A parte suja sobe uma oitava e o limpo segura o grave: som de sintetizador de baixo',
+      params: [{ label: 'Fuzz', def: 0.5 }, { label: 'Blend', def: 0.5 }, { label: 'Tom', def: 0.5 }, { label: 'Nível', def: 0.5 }] },
   ], 'bass'),
+  { id: 'bassPre', name: 'Pré de Baixo', color: '#2e3540', post: false, only: 'bass',
+    desc: 'Pré de palco de baixo: graves e agudos e médios com a frequência ajustável (de 200 Hz a 2 kHz) · Curva: Contorno cava os médios, Vintage amacia o agudo',
+    params: [{ label: 'Graves', def: 0.5 }, { label: 'Médios', def: 0.5 }, { label: 'Freq. Méd.', def: 0.5, fmt: (v: number) => fmtHz(Math.round(bassPreSettings([0.5, 0.5, v]).midF / 10) * 10) }, { label: 'Agudos', def: 0.5 }, { label: 'Nível', def: 0.5 }],
+    toggles: [
+      {
+        labels: BASS_PRE_CURVES.map((c) => c.name),
+        titles: ['Plana: só o EQ dos botões', 'Contorno: médios cavados em 500 Hz, o grave e o agudo na frente (slap, metal)', 'Vintage: agudo macio e sem chiado, som de baixo antigo'],
+        def: 0,
+        menu: true,
+      },
+    ] },
   // Overdrive, distorção e fuzz: um pedal de cada, com vários circuitos clássicos dentro (os nomes na tela
   // são genéricos de propósito). Dourado ≈ Klon Centaur, Verde ≈ Ibanez TS808, Amarelo ≈ Boss SD-1;
   // Preta ≈ ProCo RAT, Britânica ≈ Marshall Guv'nor, Metal ≈ Boss MT-2; Muff ≈ Big Muff Pi, Germânio ≈ Fuzz Face.
@@ -230,6 +279,12 @@ export const PEDALS: PedalDef[] = [
       params: [{ label: 'Ganho', def: 0.4 }, { label: 'Tom', def: 0.5 }, { label: 'Nível', def: 0.5 }] },
     { id: 'odWhite', name: 'Branco', color: '#e8e6df', desc: 'Clipagem de MOSFET: mais ganho, ataque firme e médios abertos; vai do crunch ao quase-distorção',
       params: [{ label: 'Drive', def: 0.45 }, { label: 'Tom', def: 0.5 }, { label: 'Nível', def: 0.5 }] },
+    { id: 'odPurple', name: 'Roxo', color: '#8a5ac2', desc: 'Transparente e plano: sem calombo de médios e pouca compressão, o som do amp continua o mesmo, só mais quente',
+      params: [{ label: 'Ganho', def: 0.35 }, { label: 'Agudos', def: 0.55 }, { label: 'Nível', def: 0.5 }] },
+    { id: 'odRed', name: 'Vermelho', color: '#c2453a', desc: 'Germânio quente e macio: médios graves gordos e quebra arredondada, como um amp pequeno dos anos 50 no talo',
+      params: [{ label: 'Drive', def: 0.45 }, { label: 'Tom', def: 0.5 }, { label: 'Nível', def: 0.5 }] },
+    { id: 'odBrown', name: 'Marrom', color: '#8a5a3a', desc: 'Um amp britânico de cabeçote num pedal: crocante, médios-agudos na frente, o crunch do rock clássico',
+      params: [{ label: 'Ganho', def: 0.4 }, { label: 'Tom', def: 0.5 }, { label: 'Nível', def: 0.5 }] },
   ], 'guitar'),
   group('distortion', 'Distorção', [
     { id: 'dist', name: 'Clássica', color: '#ff9a3c', desc: 'Distorção dura e direta, de rock',
@@ -242,6 +297,12 @@ export const PEDALS: PedalDef[] = [
       params: [{ label: 'Drive', def: 0.6 }, { label: 'Médios', def: 0.3 }, { label: 'Agudos', def: 0.55 }, { label: 'Nível', def: 0.5 }] },
     { id: 'distOrange', name: 'Laranja', color: '#ff7a1a', desc: 'Distorção de diodos brilhante e rasgada: agudo afiado e grave enxuto, o clássico de punk e grunge',
       params: [{ label: 'Distorção', def: 0.5 }, { label: 'Tom', def: 0.5 }, { label: 'Nível', def: 0.5 }] },
+    { id: 'distVintage', name: 'Vintage', color: '#d8a03a', desc: 'Distorção simples do fim dos anos 70, com diodos de germânio: quente, médios gordos e um pé no fuzz',
+      params: [{ label: 'Distorção', def: 0.5 }, { label: 'Tom', def: 0.5 }, { label: 'Nível', def: 0.5 }] },
+    { id: 'distLead', name: 'Californiana', color: '#6a3a8a', desc: 'O lead dos amps californianos dos anos 80 num pedal: muito ganho, macia e com sustain longo para solos',
+      params: [{ label: 'Ganho', def: 0.55 }, { label: 'Tom', def: 0.5 }, { label: 'Nível', def: 0.5 }] },
+    { id: 'distIndustrial', name: 'Industrial', color: '#7a8a8e', desc: 'Clipagem dura com muito agudo: áspera, cortante e agressiva, do industrial ao noise',
+      params: [{ label: 'Distorção', def: 0.55 }, { label: 'Tom', def: 0.45 }, { label: 'Nível', def: 0.5 }] },
   ], 'guitar'),
   group('fuzzbox', 'Fuzz', [
     { id: 'fuzz', name: 'Clássico', color: '#e8564a', desc: 'Fuzz de silício áspero e cheio',
@@ -251,6 +312,12 @@ export const PEDALS: PedalDef[] = [
     { id: 'fuzzGerm', name: 'Germânio', color: '#b0412e', desc: 'Fuzz redondo e quente dos anos 60; limpa quando você toca mais leve',
       params: [{ label: 'Fuzz', def: 0.65 }, { label: 'Volume', def: 0.5 }] },
     { id: 'fuzzBender', name: 'Rasgado', color: '#8c8f3a', desc: 'Fuzz britânico de três transistores dos anos 60: médio rasgado e agressivo, mais cortante que o Germânio',
+      params: [{ label: 'Fuzz', def: 0.6 }, { label: 'Tom', def: 0.5 }, { label: 'Nível', def: 0.5 }] },
+    { id: 'fuzzOctave', name: 'Oitavado', color: '#d24a8a', desc: 'Fuzz com oitava acima: a nota ganha um brilho "metálico" uma oitava acima, melhor nos solos das casas mais altas com o captador do braço',
+      params: [{ label: 'Fuzz', def: 0.5 }, { label: 'Tom', def: 0.5 }, { label: 'Nível', def: 0.5 }] },
+    { id: 'fuzzGated', name: 'Bateria Fraca', color: '#5a5a4a', desc: 'Fuzz de bateria quase acabando: muito ganho e o fim das notas engasga e corta, som "cuspido" e instável',
+      params: [{ label: 'Fuzz', def: 0.6 }, { label: 'Tom', def: 0.45 }, { label: 'Nível', def: 0.5 }] },
+    { id: 'fuzzSquare', name: 'Quadrado', color: '#3a8ad2', desc: 'Fuzz de onda quadrada: grosso, compacto e quase de sintetizador, todo o sustain do mundo',
       params: [{ label: 'Fuzz', def: 0.6 }, { label: 'Tom', def: 0.5 }, { label: 'Nível', def: 0.5 }] },
   ], 'guitar'),
   { id: 'univibe', name: 'Univibe', color: '#8a6e4b', post: false, only: 'guitar', dropdowns: true,
@@ -471,6 +538,14 @@ export const CABS: CabSpec[] = tlAll([
   { id: '4x10t', name: '4x10 Baixo com Tweeter', hp: 40, lp: 9000, lpOrder: 2, peaks: [[70, 4, 1], [800, 1, 1], [2500, -1.5, 1.2], [6000, 4, 0.8]], taps: [[0.6, 0.25], [1.5, -0.15]], bass: true },
   { id: '4x10b', name: '4x10 Baixo', hp: 40, lp: 4000, lpOrder: 2, peaks: [[65, 4, 1], [800, 2, 1], [2500, 2, 1.5]], taps: [[0.6, 0.25], [1.5, -0.15]], bass: true },
   { id: '8x10b', name: '8x10 Baixo', hp: 35, lp: 3000, lpOrder: 3, peaks: [[80, 5, 1], [500, -2, 1]], taps: [[0.5, 0.3], [1.3, -0.2], [2.2, 0.12]], bass: true },
+  // 1x12 compacta: caixinha leve de falante moderno, grave curto mas firme e médio bem definido (ensaio, palco pequeno)
+  { id: '1x12b', name: '1x12 Baixo Compacta', hp: 60, lp: 5000, lpOrder: 2, peaks: [[100, 3, 1.1], [1200, 2.5, 1.2], [3500, 1.5, 1.5]], taps: [[0.4, 0.25], [1, -0.15]], bass: true },
+  // 2x12: meio-termo entre a 15" e a 10": grave encorpado com o ataque ainda na frente
+  { id: '2x12b', name: '2x12 Baixo', hp: 45, lp: 4200, lpOrder: 2, peaks: [[80, 4, 1], [600, 1.5, 1], [2400, 2, 1.4]], taps: [[0.5, 0.28], [1.3, -0.18]], bass: true },
+  // 2x15: muito grave e pouco agudo, o som redondo e gordo do reggae e do dub
+  { id: '2x15b', name: '2x15 Baixo', hp: 30, lp: 2200, lpOrder: 3, peaks: [[55, 6, 0.9], [280, 2, 1], [1200, -3, 1]], taps: [[0.7, 0.3], [1.8, -0.2]], bass: true },
+  // 6x10: "meia geladeira", grave fundo com o soco dos 10" e médios um pouco mais abertos que a 8x10
+  { id: '6x10b', name: '6x10 Baixo', hp: 38, lp: 3500, lpOrder: 3, peaks: [[75, 5, 1], [600, 0.5, 1], [2200, 1.5, 1.4]], taps: [[0.5, 0.3], [1.3, -0.2], [2.2, 0.1]], bass: true },
 ], (x) => `cab.${x.id}`, ['name']);
 
 /**
@@ -507,6 +582,9 @@ export const MICS: MicSpec[] = tlAll([
   // de baixo
   { id: 'bassMod', name: 'Dinâmico de Grave Moderno', desc: 'Grave profundo, médio bem cavado e ataque forte: o baixo de rock e metal moderno', lpMul: 1.2, peaks: [[55, 5, 0.9], [450, -4.5, 1], [4000, 4, 1.2]], prox: 1.3, only: 'bass' },
   { id: 'bassTube', name: 'Condensador Valvulado de Grave', desc: 'Grave cheio e quente com médio-grave gordo: o som clássico de baixo de estúdio', lpMul: 1.25, peaks: [[60, 3, 0.8], [200, 1.5, 0.9], [800, -1, 1], [4000, 1.5, 1]], prox: 0.9, only: 'bass' },
+  { id: 'bassFlat', name: 'Dinâmico de Locução', desc: 'Plano e natural, quase sem efeito de proximidade: o baixo como ele é, mesmo com o mic colado', lpMul: 1.1, peaks: [[100, 1, 0.8], [600, -0.5, 1], [3000, 1, 1]], prox: 0.35, only: 'bass' },
+  { id: 'bassFet', name: 'Condensador FET de Grave', desc: 'Soco no grave e médio firme, ataque rápido: o baixo encorpado de rock e pop', lpMul: 1.3, peaks: [[90, 3, 0.9], [1000, 1.5, 1], [4500, 2, 1]], prox: 0.9, only: 'bass' },
+  { id: 'bassSub', name: 'Subgrave', desc: 'Um falante usado ao contrário como mic: só o fundo do grave, quase sem médio; serve para somar a outro mic', lpMul: 0.6, peaks: [[50, 3, 0.8], [400, -2, 1]], prox: 0.5, only: 'bass' },
 ], (x) => `mic.${x.id}`, ['name', 'desc']);
 
 /** mics que servem numa caixa (as de baixo têm os seus) */
@@ -566,6 +644,9 @@ export const MIC_SETUPS: MicSetup[] = tlAll([
   { name: 'Clique Moderno', desc: 'Condensador grande no centro com um dinâmico: ataque e cordas na frente', only: 'bass', a: ['ldc', 0, 0.25], b: ['dyn', 0.25, 0.25], blend: 0.4 },
   { name: 'Grave + Sala', desc: 'Dinâmico de grave colado e um condensador grande longe pegando a sala', only: 'bass', a: ['bassdyn', 0.5, 0], b: ['ldc', 0.5, 1], blend: 0.3 },
   { name: 'Fita Vintage', desc: 'Só a fita, um pouco afastada: grave redondo e agudo macio, som antigo', only: 'bass', a: ['ribbon', 0.5, 0.5] },
+  { name: 'Grave + Subgrave', desc: 'Dinâmico de grave perto do cone e o subgrave colado: o fundo do grave que se sente no peito', only: 'bass', a: ['bassdyn', 0.5, 0.25], b: ['bassSub', 0.5, 0], blend: 0.3 },
+  { name: 'Baixo Natural', desc: 'Dinâmico de locução no meio do cone: plano e fiel, sem grave inflado', only: 'bass', a: ['bassFlat', 0.5, 0.25] },
+  { name: 'FET Encorpado', desc: 'Condensador FET de grave com um dinâmico no centro: soco no grave e ataque claro', only: 'bass', a: ['bassFet', 0.5, 0.25], b: ['dyn', 0.25, 0.25], blend: 0.35 },
 ], (x) => `micSetup.${x.name}`, ['name', 'desc']);
 
 /** combinações que servem na caixa A do rack (só nas caixas embutidas) */
@@ -752,6 +833,14 @@ export const RIG_PRESETS: { name: string; make: () => AmpRig }[] = tlAll([
   { name: 'Baixo Soul Anos 60', make: () => preset('b15', { gain: 0.35, bass: 0.6, mid: 0.55, treble: 0.35 }, '1x15b') },
   // baixo hi-fi: limpo e definido, caixa com tweeter e compressor leve
   { name: 'Baixo Hi-Fi', make: () => preset('hifi', { gain: 0.3, bass: 0.55, mid: 0.5, treble: 0.55 }, '4x10t', { comp: [0.45, 0.5] }) },
+  // baixo stoner: valvulado britânico sujo, médios gordos e caixa 8x10
+  { name: 'Baixo Stoner', make: () => preset('bassBrit', { gain: 0.6, bass: 0.6, mid: 0.6, treble: 0.45, master: 0.6 }, '8x10b') },
+  // baixo metal: canal de drive moderno, gate firme e caixa 4x10 com tweeter
+  { name: 'Baixo Metal', make: () => preset('bassDrive', { gain: 0.55, bass: 0.6, mid: 0.45, treble: 0.6 }, '4x10t', { gate: [0.5, 0.2] }) },
+  // baixo fusion: transistorizado dos anos 70, médios na frente, compressor leve e um pouco de chorus
+  { name: 'Baixo Fusion', make: () => preset('bass70s', { gain: 0.35, bass: 0.5, mid: 0.65, treble: 0.45 }, '1x15b', { comp: [0.45, 0.5], chorus: [0.25, 0.3, 0.35, 0, 1] }) },
+  // baixo reggae: grave redondo e gordo, agudo fechado e caixa 2x15
+  { name: 'Baixo Reggae', make: () => preset('bass', { gain: 0.25, bass: 0.7, mid: 0.45, treble: 0.3 }, '2x15b', { comp: [0.4, 0.5] }) },
   { name: 'Baixo Funk', make: () => preset('bass', { gain: 0.2, bass: 0.5, treble: 0.6 }, '4x10b', {
     comp: [0.6, 0.5],
     envfilter: [0.55, 0.3, 0.65, 0.85, 0, 0],
@@ -760,6 +849,16 @@ export const RIG_PRESETS: { name: string; make: () => AmpRig }[] = tlAll([
   { name: 'Baixo Synth', make: () => preset('bass', { gain: 0.2, bass: 0.55 }, '8x10b', {
     octave: [0.4, 0.8, 0.3],
     envfilter: [0.6, 0.25, 0.75, 1, 0, 0],
+  }) },
+  // synth anos 80: o pedal de synth em dente de serra com o filtro abrindo na nota, um pouco do baixo limpo por baixo
+  { name: 'Baixo Synth Anos 80', make: () => preset('hifi', { gain: 0.3, bass: 0.55, mid: 0.5, treble: 0.5 }, '4x10t', {
+    comp: [0.5, 0.5],
+    bassSynth: [0.25, 0.6, 0.6, 0.7, 0.25, 0],
+  }) },
+  // baixo de palco moderno: pré com contorno, médios em 800 Hz e compressor
+  { name: 'Baixo Pré Moderno', make: () => preset('gk', { gain: 0.3, bass: 0.55, mid: 0.45, treble: 0.55 }, '4x10t', {
+    comp: [0.55, 0.5],
+    bassPre: [0.6, 0.55, 0.6, 0.6, 0.5, 1],
   }) },
 ], (x) => `rigPreset.${x.name}`, ['name']);
 
@@ -2431,6 +2530,24 @@ function bassBlend(ctx: BaseAudioContext, put: Put, chain: AudioNode[]) {
   };
 }
 
+/** Drive de baixo com Blend (o BassBlendDrive de rt/pre.ts): [Drive, Blend, Tom, Nível]; números em BassDriveArgs. */
+function bassBlendDrive(ctx: BaseAudioContext, put: Put, a: BassDriveArgs): Fx {
+  const pre = ctx.createGain(), tone = filter(ctx, 'lowpass', 3000, 0.6);
+  const b = bassBlend(ctx, put, [highpass1(ctx, a.hp), pre, shaper(ctx, a.curve), filter(ctx, 'highpass', 30), tone]);
+  const out = ctx.createGain();
+  b.sum.connect(out);
+  return {
+    in: b.in,
+    out,
+    set: ([drive, blend, t, level]) => {
+      b.set(blend ?? 0.5, a.scale);
+      put(pre.gain, a.min + (drive ?? 0.6) * a.range);
+      put(tone.frequency, expMap(t ?? 0.5, a.toneA, a.toneB));
+      put(out.gain, (level ?? 0.5) * 2);
+    },
+  };
+}
+
 /**
  * Envelope filter (o EnvFilter de rt/pre.ts com nós): passa-baixas e passa-banda com a mesma frequência,
  * base (fonte constante) + envelope da nota × amount; a chave escolhe qual dos dois soa.
@@ -2468,6 +2585,54 @@ function envFilterPedal(ctx: BaseAudioContext, put: Put): Fx {
       put(lg.gain, s.lp);
       put(bg.gain, s.bp);
       put(dry.gain, s.dry);
+      put(env.frequency, s.env);
+    },
+  };
+}
+
+/** Synth de Baixo: o synth sai do AudioWorklet 'mm-synth' (SynthCore, rt/cores.ts); o direto passa por fora. */
+function bassSynthPedal(ctx: BaseAudioContext, put: Put): Fx {
+  const inp = ctx.createGain(), out = ctx.createGain(), dry = ctx.createGain();
+  inp.connect(dry).connect(out);
+  const node = workletsReady(ctx)
+    ? new AudioWorkletNode(ctx, 'mm-synth', { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [1] })
+    : null;
+  if (node) inp.connect(node).connect(out);
+  return {
+    in: inp,
+    out,
+    set: (p) => {
+      const s = bassSynthSettings(p);
+      put(dry.gain, s.dry);
+      if (!node) return;
+      const P = (k: string) => node.parameters.get(k)!;
+      P('wave').value = s.wave;
+      put(P('cutoff'), s.cutoff);
+      put(P('damp'), s.damp);
+      put(P('sweep'), s.sweep);
+      put(P('gain'), s.gain);
+    },
+  };
+}
+
+/** Pré de Baixo: graves e agudos em prateleira, médios com frequência ajustável e a curva fixa (bassPreSettings). */
+function bassPrePedal(ctx: BaseAudioContext, put: Put): Fx {
+  const low = filter(ctx, 'lowshelf', BASS_PRE_LOW), mid = filter(ctx, 'peaking', 500, BASS_PRE_MID_Q);
+  const high = filter(ctx, 'highshelf', BASS_PRE_HIGH), curve = filter(ctx, 'peaking', 500, 0.7), out = ctx.createGain();
+  low.connect(mid).connect(high).connect(curve).connect(out);
+  return {
+    in: low,
+    out,
+    set: (p) => {
+      const s = bassPreSettings(p);
+      put(low.gain, s.low);
+      put(mid.gain, s.mid);
+      put(mid.frequency, s.midF);
+      put(high.gain, s.high);
+      put(curve.frequency, s.curve.f);
+      put(curve.gain, s.curve.db);
+      curve.Q.value = s.curve.q;
+      put(out.gain, s.out);
     },
   };
 }
@@ -2594,6 +2759,8 @@ function makePedal(ctx: BaseAudioContext, id: string, put: Put): Fx {
     case 'comp': return compPedal(ctx, put);
     case 'wah': return wahPedal(ctx, put);
     case 'envfilter': return envFilterPedal(ctx, put);
+    case 'bassSynth': return bassSynthPedal(ctx, put);
+    case 'bassPre': return bassPrePedal(ctx, put);
     case 'bdDi': {
       // válvula simulada e simulação de falante no sujo; graves e agudos depois da mistura com o limpo
       const pre = ctx.createGain(), sh = shaper(ctx, 'asym');
@@ -2634,22 +2801,10 @@ function makePedal(ctx: BaseAudioContext, id: string, put: Put): Fx {
         },
       };
     }
-    case 'bdFuzz': {
-      const pre = ctx.createGain(), tone = filter(ctx, 'lowpass', 3000, 0.6);
-      const b = bassBlend(ctx, put, [highpass1(ctx, 60), pre, shaper(ctx, 'hard'), filter(ctx, 'highpass', 30), tone]);
-      const out = ctx.createGain();
-      b.sum.connect(out);
-      return {
-        in: b.in,
-        out,
-        set: ([fuzz, blend, t, level]) => {
-          b.set(blend ?? 0.5, 0.15);
-          put(pre.gain, 2 + (fuzz ?? 0.6) * 150);
-          put(tone.frequency, expMap(t ?? 0.5, 800, 8000));
-          put(out.gain, (level ?? 0.5) * 2);
-        },
-      };
-    }
+    case 'bdFuzz': return bassBlendDrive(ctx, put, BASS_FUZZ);
+    case 'bdTube': return bassBlendDrive(ctx, put, BASS_TUBE);
+    case 'bdDiode': return bassBlendDrive(ctx, put, BASS_DIODE);
+    case 'bdOctave': return bassBlendDrive(ctx, put, BASS_OCTAVE);
     case 'eq': {
       // uma banda de pico por fader (largura de ~1 oitava, como os EQs gráficos) e o volume no fim
       const bands = EQ_BANDS.map((f) => filter(ctx, 'peaking', f, 1.4));
@@ -2725,10 +2880,37 @@ function makePedal(ctx: BaseAudioContext, id: string, put: Put): Fx {
     case 'fuzz': return drivePedal(ctx, put, 60, 600, 'asym', 700, 6000, 0.25);
     // os modelos abaixo reaproveitam circuitos (os mesmos números em rt/pre.ts)
     case 'boostTreble': return drivePedal(ctx, put, ...TREBLE_BOOST);
+    case 'boostTape': return drivePedal(ctx, put, ...BOOST_TAPE);
+    case 'boostSilicon': return drivePedal(ctx, put, ...BOOST_SILICON);
+    case 'boostMid': {
+      // ganho limpo e um pico de médios (números em midBoostSettings, rt/pedalMath.ts)
+      const g = ctx.createGain();
+      const pk = filter(ctx, 'peaking', 800, 0.9);
+      g.connect(pk);
+      return {
+        in: g,
+        out: pk,
+        set: (p) => {
+          const s = midBoostSettings(p);
+          put(g.gain, s.gain * s.out);
+          put(pk.frequency, s.freq);
+          put(pk.gain, s.db);
+        },
+      };
+    }
     case 'odBlue': return feedbackDrive(ctx, put, OD_BLUE);
     case 'odWhite': return feedbackDrive(ctx, put, OD_WHITE);
+    case 'odPurple': return feedbackDrive(ctx, put, OD_PURPLE);
+    case 'odRed': return feedbackDrive(ctx, put, OD_RED);
+    case 'odBrown': return drivePedal(ctx, put, ...OD_BROWN);
     case 'distOrange': return drivePedal(ctx, put, ...DIST_ORANGE);
+    case 'distVintage': return drivePedal(ctx, put, ...DIST_VINTAGE);
+    case 'distLead': return drivePedal(ctx, put, ...DIST_LEAD);
+    case 'distIndustrial': return drivePedal(ctx, put, ...DIST_INDUSTRIAL);
     case 'fuzzBender': return drivePedal(ctx, put, ...FUZZ_BENDER);
+    case 'fuzzOctave': return drivePedal(ctx, put, ...FUZZ_OCTAVE);
+    case 'fuzzGated': return drivePedal(ctx, put, ...FUZZ_GATED);
+    case 'fuzzSquare': return drivePedal(ctx, put, ...FUZZ_SQUARE);
     case 'bdOd': return feedbackDrive(ctx, put, BASS_OD);
     case 'chorus': return chorusWithEnsemble(ctx, put);
     case 'rotary': return rotaryPedal(ctx, put);

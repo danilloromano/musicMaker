@@ -562,6 +562,9 @@ body.resizing-v, body.resizing-v * { cursor: ns-resize !important; user-select: 
 .amphead.m-mark { --panel-ink: #e05a4a; --k-cap: #161616; --k-skirt: #050505; --k-pointer: #f0e6d8; --k-track: rgba(255,255,255,.12); --k-fill: rgba(224,90,74,.85); }
 .amphead.m-german { --panel-ink: #d6c4ff; --k-cap: #1d1e21; --k-skirt: #080809; --k-pointer: #b48cff; --k-track: rgba(255,255,255,.12); --k-fill: rgba(155,92,255,.85); }
 .amphead.m-b15 { --panel-ink: #2a2018; --k-cap: #1d1d1d; --k-skirt: #0c0c0c; --k-pointer: #f2ead8; --k-track: rgba(0,0,0,.2); --k-fill: rgba(107,74,42,.85); }
+.amphead.m-bassBrit { --panel-ink: #5a3a1e; --k-cap: #1d1d1b; --k-skirt: #0c0c0a; --k-pointer: #efe4c8; --k-track: rgba(0,0,0,.2); --k-fill: rgba(90,58,30,.85); }
+.amphead.m-bassDrive { --panel-ink: #c8ccd2; --k-cap: #0e0f11; --k-skirt: #050506; --k-pointer: #ffab2e; --k-track: rgba(255,255,255,.12); --k-fill: rgba(255,171,46,.9); }
+.amphead.m-bass70s { --panel-ink: #e8ebef; --k-cap: #111214; --k-skirt: #050506; --k-pointer: #e8ebef; --k-track: rgba(255,255,255,.14); --k-fill: rgba(185,190,198,.85); }
 .amphead.m-hifi { --panel-ink: #1d2126; --k-cap: #eef1f4; --k-skirt: #2b3036; --k-pointer: #14181d; --k-track: rgba(0,0,0,.18); --k-fill: rgba(47,224,200,.9); }
 .amphead.m-bass { --panel-ink: #e3e9f0; --k-cap: #d9dde2; --k-skirt: #14181d; --k-pointer: #14181d; --k-track: rgba(255,255,255,.15); --k-fill: #5fa0ff; }
 .amphead.m-svt { --panel-ink: #1c1d20; --k-cap: #111; --k-skirt: #050505; --k-pointer: #f0f0f0; --k-track: rgba(0,0,0,.2); --k-fill: rgba(28,29,32,.85); }

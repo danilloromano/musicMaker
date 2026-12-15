@@ -1,8 +1,8 @@
 // Pedais de antes do amp (mono), como os do rack do app (amp.ts): mesmos filtros, curvas e valores.
 import { Curve } from './curves';
 import { Biquad, Highpass1, Shaper, applyGain, tiny } from './dsp';
-import { BASS_OD, COMP_REF, DIST_ORANGE, EQ_BANDS, eqDb, eqKind, FUZZ_BENDER, HARMONY_DEF, HARMONY_STEPS, OD_BLUE, OD_WHITE, TREBLE_BOOST, compSettings, envFilterSettings, expMap, harmonyKey, harmonyScale, harmonyStep, gateSettings, pitchVoices, univibeKind, wahSettings } from './pedalMath';
-import { HarmonyCore, OctaveCore, PitchCore, UnivibeCore } from './cores';
+import { BASS_OD, BASS_DIODE, BASS_PRE_HIGH, BASS_PRE_LOW, BASS_PRE_MID_Q, bassPreSettings, bassSynthSettings, BASS_FUZZ, BASS_OCTAVE, BASS_TUBE, BassDriveArgs, FUZZ_GATED, FUZZ_OCTAVE, FUZZ_SQUARE, DIST_INDUSTRIAL, DIST_LEAD, DIST_VINTAGE, OD_BROWN, OD_PURPLE, OD_RED, BOOST_SILICON, BOOST_TAPE, midBoostSettings, COMP_REF, DIST_ORANGE, EQ_BANDS, eqDb, eqKind, FUZZ_BENDER, HARMONY_DEF, HARMONY_STEPS, OD_BLUE, OD_WHITE, TREBLE_BOOST, compSettings, envFilterSettings, expMap, harmonyKey, harmonyScale, harmonyStep, gateSettings, pitchVoices, univibeKind, wahSettings } from './pedalMath';
+import { HarmonyCore, OctaveCore, PitchCore, SynthCore, UnivibeCore } from './cores';
 import { Fx, add, copy, f32, gateTable, num, scale } from './base';
 
 // ---------- Pedais ----------
@@ -342,6 +342,22 @@ class BoostClean extends Fx {
   }
 }
 
+/** Booster de médios (o case 'boostMid' de makePedal em amp.ts). */
+class BoostMid extends Fx {
+  private g = this.p();
+  private pk = this.vb('peaking', 800, 0.9);
+  run(b: Float64Array, n: number) {
+    applyGain(b, n, this.g);
+    this.pk.run(b, n);
+  }
+  set(p: number[], snap: boolean) {
+    const s = midBoostSettings(p);
+    this.g.set(s.gain * s.out, snap);
+    this.pk.f.set(s.freq, snap);
+    this.pk.db.set(s.db, snap);
+  }
+}
+
 /** Booster FET: satura de leve, presença e tom. */
 class BoostFet extends Fx {
   private hp = new Highpass1(this.sr, 70);
@@ -456,12 +472,18 @@ class BassModern extends Fx {
 }
 
 /** Fuzz de baixo: clipagem dura e tom, com o limpo misturado por baixo para o grave não sumir. */
-class BassFuzz extends Fx {
+/** Drive de baixo com Blend (bassBlendDrive em amp.ts): [Drive, Blend, Tom, Nível]; números em BassDriveArgs. */
+class BassBlendDrive extends Fx {
   private dryBuf = this.buf();
   private dry = this.p(0.5);
-  private hp = new Highpass1(this.sr, 60);
+  private hp: Highpass1;
   private pre = this.p();
-  private sh = this.clip('hard');
+  private sh: ReturnType<Fx['clip']>;
+  constructor(sr: number, B: number, private a: BassDriveArgs) {
+    super(sr, B);
+    this.hp = new Highpass1(this.sr, a.hp);
+    this.sh = this.clip(a.curve);
+  }
   private dc = this.bq('highpass', 30);
   private tone = this.vb('lowpass', 3000, 0.6);
   private wet = this.p();
@@ -478,12 +500,13 @@ class BassFuzz extends Fx {
     add(b, this.dryBuf, n);
     applyGain(b, n, this.out);
   }
-  set([fuzz, blend, t, level]: number[], snap: boolean) {
-    const g = blendGains(num(blend, 0.5), 0.15);
+  set([drive, blend, t, level]: number[], snap: boolean) {
+    const a = this.a;
+    const g = blendGains(num(blend, 0.5), a.scale);
     this.dry.set(g.dry, snap);
     this.wet.set(g.wet, snap);
-    this.pre.set(2 + num(fuzz, 0.6) * 150, snap);
-    this.tone.f.set(expMap(num(t, 0.5), 800, 8000), snap);
+    this.pre.set(a.min + num(drive, 0.6) * a.range, snap);
+    this.tone.f.set(expMap(num(t, 0.5), a.toneA, a.toneB), snap);
     this.out.set(num(level, 0.5) * 2, snap);
   }
 }
@@ -496,7 +519,7 @@ class BassFuzz extends Fx {
  */
 class EnvFilter extends Fx {
   private rect = new Shaper(gateTable('rect'), this.sr);
-  private envLp = this.bq('lowpass', 12);
+  private envLp = this.vb('lowpass', 12);
   private base = this.p(200);
   private amount = this.p(0);
   private qdb = this.p(9);
@@ -514,10 +537,12 @@ class EnvFilter extends Fx {
     const [lg0, dlg] = ramp(this.lpGain), [bg0, dbg] = ramp(this.bpGain), [d0, dd] = ramp(this.dry);
     let l1 = this.l1, l2 = this.l2, m1 = this.m1, m2 = this.m2;
     let p1 = this.p1, p2 = this.p2, n1 = this.n1, n2 = this.n2;
+    const envLp = this.envLp;
+    envLp.update();
     for (let i = 0; i < n; i++) {
       const k = i + 1;
       const x = b[i];
-      const e = this.envLp.tick(this.rect.tick(x));
+      const e = envLp.bq.tick(this.rect.tick(x));
       const f = Math.min(nyq * 0.999, Math.max(1, b0 + db * k + e * (a0 + da * k)));
       const w = (2 * Math.PI * f) / sr, s = Math.sin(w), c = Math.cos(w);
       // passa-baixas (Q em dB, como no BiquadFilterNode)
@@ -543,6 +568,7 @@ class EnvFilter extends Fx {
     this.lpGain.set(s.lp, snap);
     this.bpGain.set(s.bp, snap);
     this.dry.set(s.dry, snap);
+    this.envLp.f.set(s.env, snap);
   }
 }
 
@@ -563,10 +589,22 @@ export function makeFx(id: string, sr: number, B: number): Fx | null {
     case 'fuzzMuff': return new MuffFuzz(sr, B);
     case 'fuzzGerm': return new GermFuzz(sr, B);
     case 'boostTreble': return new Drive(sr, B, ...TREBLE_BOOST);
+    case 'boostTape': return new Drive(sr, B, ...BOOST_TAPE);
+    case 'boostSilicon': return new Drive(sr, B, ...BOOST_SILICON);
+    case 'boostMid': return new BoostMid(sr, B);
     case 'odBlue': return new FeedbackDrive(sr, B, OD_BLUE);
     case 'odWhite': return new FeedbackDrive(sr, B, OD_WHITE);
+    case 'odPurple': return new FeedbackDrive(sr, B, OD_PURPLE);
+    case 'odRed': return new FeedbackDrive(sr, B, OD_RED);
+    case 'odBrown': return new Drive(sr, B, ...OD_BROWN);
     case 'distOrange': return new Drive(sr, B, ...DIST_ORANGE);
+    case 'distVintage': return new Drive(sr, B, ...DIST_VINTAGE);
+    case 'distLead': return new Drive(sr, B, ...DIST_LEAD);
+    case 'distIndustrial': return new Drive(sr, B, ...DIST_INDUSTRIAL);
     case 'fuzzBender': return new Drive(sr, B, ...FUZZ_BENDER);
+    case 'fuzzOctave': return new Drive(sr, B, ...FUZZ_OCTAVE);
+    case 'fuzzGated': return new Drive(sr, B, ...FUZZ_GATED);
+    case 'fuzzSquare': return new Drive(sr, B, ...FUZZ_SQUARE);
     case 'bdOd': return new FeedbackDrive(sr, B, BASS_OD);
     case 'comp': return new Comp(sr, B);
     case 'octave': return new Octave(sr, B);
@@ -576,8 +614,13 @@ export function makeFx(id: string, sr: number, B: number): Fx | null {
     case 'wah': return new Wah(sr, B);
     case 'bdDi': return new BassDi(sr, B);
     case 'bdModern': return new BassModern(sr, B);
-    case 'bdFuzz': return new BassFuzz(sr, B);
+    case 'bdFuzz': return new BassBlendDrive(sr, B, BASS_FUZZ);
+    case 'bdTube': return new BassBlendDrive(sr, B, BASS_TUBE);
+    case 'bdDiode': return new BassBlendDrive(sr, B, BASS_DIODE);
+    case 'bdOctave': return new BassBlendDrive(sr, B, BASS_OCTAVE);
     case 'envfilter': return new EnvFilter(sr, B);
+    case 'bassSynth': return new BassSynth(sr, B);
+    case 'bassPre': return new BassPre(sr, B);
     default: return null;
   }
 }
@@ -586,8 +629,8 @@ export function makeFx(id: string, sr: number, B: number): Fx | null {
 export const RT_PEDALS = new Set([
   'gate', 'eq', 'boostClean', 'boostFet', 'odGreen', 'odYellow', 'odGold',
   'dist', 'distBlack', 'distBrit', 'distMetal', 'fuzz', 'fuzzMuff', 'fuzzGerm',
-  'boostTreble', 'odBlue', 'odWhite', 'distOrange', 'fuzzBender', 'bdOd',
-  'comp', 'octave', 'pitch', 'harmony', 'univibe', 'wah', 'bdDi', 'bdModern', 'bdFuzz', 'envfilter',
+  'boostTreble', 'boostTape', 'boostSilicon', 'boostMid', 'odPurple', 'odRed', 'odBrown', 'odBlue', 'odWhite', 'distOrange', 'distVintage', 'distLead', 'distIndustrial', 'fuzzBender', 'fuzzOctave', 'fuzzGated', 'fuzzSquare', 'bdOd',
+  'comp', 'octave', 'pitch', 'harmony', 'univibe', 'wah', 'bdDi', 'bdModern', 'bdFuzz', 'bdTube', 'bdDiode', 'bdOctave', 'envfilter', 'bassSynth', 'bassPre',
 ]);
 
 
@@ -750,6 +793,59 @@ class Octave extends Fx {
     this.dry.set(num(direct, 0.7) * 1.4, snap);
     this.g1.set(num(sub1, 0.6) * 3, snap);
     this.g2.set(num(sub2, 0) * 3, snap);
+  }
+}
+
+/** Synth de Baixo (bassSynthPedal): direto + synth. */
+class BassSynth extends Fx {
+  private core = new SynthCore(this.sr);
+  private syn = this.buf();
+  private dry = this.p();
+  private wave = 0;
+  private cutoff = this.p(300);
+  private damp = this.p(1);
+  private sweep = this.p(2.5);
+  private gain = this.p(0);
+  run(b: Float64Array, n: number) {
+    this.core.process(b, [this.syn], n, this.wave, f32(this.cutoff), f32(this.damp), f32(this.sweep), f32(this.gain));
+    applyGain(b, n, this.dry);
+    add(b, this.syn, n);
+  }
+  set(p: number[], snap: boolean) {
+    const s = bassSynthSettings(p);
+    this.wave = s.wave;
+    this.dry.set(s.dry, snap);
+    this.cutoff.set(s.cutoff, snap);
+    this.damp.set(s.damp, snap);
+    this.sweep.set(s.sweep, snap);
+    this.gain.set(s.gain, snap);
+  }
+}
+
+/** Pré de Baixo (bassPrePedal). */
+class BassPre extends Fx {
+  private low = this.vb('lowshelf', BASS_PRE_LOW);
+  private mid = this.vb('peaking', 500, BASS_PRE_MID_Q);
+  private high = this.vb('highshelf', BASS_PRE_HIGH);
+  private curve = this.vb('peaking', 500, 0.7);
+  private out = this.p();
+  run(b: Float64Array, n: number) {
+    for (const f of [this.low, this.mid, this.high, this.curve]) {
+      f.update();
+      for (let i = 0; i < n; i++) b[i] = f.bq.tick(b[i]);
+    }
+    applyGain(b, n, this.out);
+  }
+  set(p: number[], snap: boolean) {
+    const s = bassPreSettings(p);
+    this.low.db.set(s.low, snap);
+    this.mid.db.set(s.mid, snap);
+    this.mid.f.set(s.midF, snap);
+    this.high.db.set(s.high, snap);
+    this.curve.setQ(s.curve.q);
+    this.curve.f.set(s.curve.f, snap);
+    this.curve.db.set(s.curve.db, snap);
+    this.out.set(s.out, snap);
   }
 }
 

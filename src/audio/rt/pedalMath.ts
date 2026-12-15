@@ -233,8 +233,17 @@ export function wahSettings([pos, sens, res, mode, kind]: number[]) {
  * de partida e quanto o envelope a move (Hz por unidade do envelope; negativo no Desce), ressonância dos dois
  * filtros e o ganho de cada caminho. A frequência é base + envelope × amount.
  */
-export function envFilterSettings([sens, range, res, mix, mode, dir]: number[]) {
+/** Filtros do Envelope Filter (menu; guarda o índice: P.-baixas = 0 e P.-banda = 1 como na antiga chave). */
+export const ENV_FILTER_MODES = ['P.-baixas', 'P.-banda', 'Misto'] as const;
+/** Resposta do envelope (menu; ausente = Normal): corte do seguidor de envelope (Hz), mais alto = abre e fecha mais rápido. */
+export const ENV_FILTER_SPEEDS = [
+  { name: 'Normal', hz: 12 },
+  { name: 'Rápida', hz: 30 },
+  { name: 'Lenta', hz: 4 },
+] as const;
+export function envFilterSettings([sens, range, res, mix, mode, dir, speed]: number[]) {
   const v = (x: number | undefined, d: number) => (typeof x === 'number' && Number.isFinite(x) ? x : d);
+  const idx = (x: number | undefined, n: number) => Math.min(n - 1, Math.max(0, Math.round(v(x, 0))));
   const start = expMap(v(range, 0.35), 100, 800);
   const amt = expMap(v(sens, 0.5), 1500, 30000);
   const down = v(dir, 0) >= 0.5;
@@ -242,7 +251,9 @@ export function envFilterSettings([sens, range, res, mix, mode, dir]: number[]) 
   const qdb = r * 18;
   const q = 1 + r * 9;
   const m = v(mix, 1);
-  const bandpass = v(mode, 0) >= 0.5;
+  const md = idx(mode, ENV_FILTER_MODES.length);
+  // Misto: os dois filtros juntos, o "uau" do passa-baixas com a vogal do passa-banda
+  const lpMix = md === 0 ? 1 : md === 2 ? MIXED_LP : 0, bpMix = md === 1 ? 1 : md === 2 ? MIXED_BP : 0;
   return {
     // Desce: parte de cima e a nota fecha o filtro
     base: down ? start + amt * 0.15 : start,
@@ -250,11 +261,15 @@ export function envFilterSettings([sens, range, res, mix, mode, dir]: number[]) 
     qdb,
     q,
     // a ressonância alta sobe o pico (passa-baixas) ou estreita a banda (passa-banda): compensa o volume
-    lp: bandpass ? 0 : m * 10 ** (-qdb / 80),
-    bp: bandpass ? m * (2 + q * 0.9) : 0,
+    lp: lpMix * m * 10 ** (-qdb / 80),
+    bp: bpMix * m * (2 + q * 0.9),
     dry: 1 - m,
+    /** corte do seguidor de envelope (Hz) */
+    env: ENV_FILTER_SPEEDS[idx(speed, ENV_FILTER_SPEEDS.length)].hz,
   };
 }
+/** ganhos de cada filtro no modo Misto (o volume fica perto do dos outros modos) */
+const MIXED_LP = 0.6, MIXED_BP = 0.5;
 
 /**
  * Tipos do Flanger (menu Tipo; projetos de antes do menu não têm o valor e ficam no Clássico, o som de sempre).
@@ -552,6 +567,46 @@ interface FeedbackArgs { min: number; range: number; curve: Curve; bassCut: numb
 
 /** treble booster de germânio (estilo Rangemaster): corta o grave antes e satura de leve */
 export const TREBLE_BOOST: DriveArgs = [700, 18, 'germAsym', 3000, 14000, 0.55];
+/** pré de fita (estilo EP Booster, o pré do eco de fita Echoplex): quase limpo, encorpa e abre um pouco o agudo */
+export const BOOST_TAPE: DriveArgs = [30, 5, 'tape', 5000, 18000, 1.36];
+/** booster de um transistor de silício (estilo LPB-1): muito ganho disponível, fica sujo e brilhante no máximo */
+export const BOOST_SILICON: DriveArgs = [90, 10, 'asym', 3500, 16000, 0.7];
+/** Booster de médios: ganho limpo (como o Clean) e um pico de médios na frequência escolhida. */
+export function midBoostSettings([gain, mids, freq]: number[]) {
+  const v = (x: number | undefined, d: number) => (typeof x === 'number' && Number.isFinite(x) ? x : d);
+  return { gain: 1 + v(gain, 0.4) * 7, db: v(mids, 0.5) * 12, freq: expMap(v(freq, 0.4), 400, 2000), q: 0.9, out: 0.84 };
+}
+/** overdrive transparente e plano (estilo Timmy): pouca compressão, sem realçar médios, grave controlável no amp */
+export const OD_PURPLE: FeedbackArgs = { min: 4, range: 90, curve: 'soft', bassCut: 0, hump: [1000, 0], toneA: 2500, toneB: 14000, out: 0.37 };
+/** overdrive de germânio quente e "mole": médios graves gordos, quebra arredondado como um amp tweed */
+export const OD_RED: FeedbackArgs = { min: 8, range: 140, curve: 'germ', bassCut: 3, hump: [600, 3], toneA: 1200, toneB: 7000, out: 0.34 };
+/** amp britânico num pedal de overdrive (estilo "plexi in a box"): clipagem para o terra, crocante e com médios-agudos */
+export const OD_BROWN: DriveArgs = [90, 60, 'asym', 1800, 10000, 0.19];
+/** distorção vintage de op-amp com diodos de germânio para o terra (estilo Distortion+): simples, quente e meio "fuzz" */
+export const DIST_VINTAGE: DriveArgs = [60, 180, 'germ', 2000, 8000, 0.28];
+/** distorção de lead californiana (estilo amp de lead dos anos 80 num pedal): muito ganho, macia e com sustain */
+export const DIST_LEAD: DriveArgs = [150, 400, 'soft', 2000, 7000, 0.28];
+/** distorção industrial: clipagem dura com muito agudo, áspera e cortante */
+export const DIST_INDUSTRIAL: DriveArgs = [200, 600, 'hard', 3000, 14000, 0.28];
+/** fuzz oitavado (estilo Octavia): pouco ganho, senão a quadrada some no retificador e a oitava vai junto */
+export const FUZZ_OCTAVE: DriveArgs = [120, 10, 'octUp', 1500, 9000, 0.92];
+/** fuzz de bateria fraca: muito ganho e a zona morta faz o fim das notas engasgar */
+export const FUZZ_GATED: DriveArgs = [80, 400, 'gated', 1000, 7000, 0.25];
+/** fuzz de onda quadrada: grosso, quase sintetizador */
+export const FUZZ_SQUARE: DriveArgs = [60, 900, 'square', 800, 5000, 0.25];
+/**
+ * Drive de baixo com o limpo misturado (Blend): passa-altas de entrada (Hz), ganho antes da clipagem (min + botão ×
+ * range), curva, tom de/até (Hz) e o nível do caminho sujo (scale). Os botões são [Drive, Blend, Tom, Nível].
+ */
+export interface BassDriveArgs { hp: number; min: number; range: number; curve: Curve; toneA: number; toneB: number; scale: number }
+/** o Fuzz de baixo de sempre */
+export const BASS_FUZZ: BassDriveArgs = { hp: 60, min: 2, range: 150, curve: 'hard', toneA: 800, toneB: 8000, scale: 0.15 };
+/** pré valvulado de baixo (estilo SVT num pedal): saturação de fita/válvula macia, encorpa sem ficar áspero */
+export const BASS_TUBE: BassDriveArgs = { hp: 40, min: 1, range: 12, curve: 'tape', toneA: 1500, toneB: 9000, scale: 0.29 };
+/** distorção de diodos no baixo (o pedal de distorção de guitarra mais usado no baixo): rasgada e com ataque */
+export const BASS_DIODE: BassDriveArgs = { hp: 150, min: 3, range: 200, curve: 'diode', toneA: 1500, toneB: 10000, scale: 0.2 };
+/** fuzz oitavado de baixo: a parte suja sobe uma oitava, o limpo segura o grave (som de sintetizador de baixo) */
+export const BASS_OCTAVE: BassDriveArgs = { hp: 200, min: 1, range: 10, curve: 'octUp', toneA: 1200, toneB: 8000, scale: 0.85 };
 /** overdrive aberto sem calombo de médios (estilo Blues Driver) */
 export const OD_BLUE: FeedbackArgs = { min: 6, range: 150, curve: 'hard', bassCut: 1, hump: [1000, 0.5], toneA: 2000, toneB: 11000, out: 0.394 };
 /** overdrive de MOSFET com muito ganho (estilo OCD) */
@@ -562,3 +617,54 @@ export const DIST_ORANGE: DriveArgs = [110, 320, 'diode', 1500, 11000, 0.272];
 export const FUZZ_BENDER: DriveArgs = [220, 500, 'germAsym', 1000, 8000, 0.292];
 /** overdrive de baixo: o clipado sem grave somado ao limpo inteiro */
 export const BASS_OD: FeedbackArgs = { min: 5, range: 80, curve: 'soft', bassCut: 0, hump: [800, 2], toneA: 1500, toneB: 8000, out: 0.151 };
+
+// ---------- Synth de Baixo ----------
+
+const okNum = (x: number | undefined, d: number) => (typeof x === 'number' && Number.isFinite(x) ? x : d);
+const pick = (v: number | undefined, len: number) => Math.min(len - 1, Math.max(0, Math.round(okNum(v, 0))));
+
+/** Onda do Synth de Baixo: Serra (rica, de sintetizador), Quadrada (oca) e Sub-oitava (quadrada uma oitava abaixo). */
+export const SYNTH_WAVES = [
+  { name: 'Serra', gain: 1 },
+  { name: 'Quadrada', gain: 0.56 },
+  { name: 'Sub-oitava', gain: 0.56 },
+] as const;
+export const synthWave = (v: number | undefined) => pick(v, SYNTH_WAVES.length);
+/** [Filtro, Resson., Varredura, Synth, Direto, Onda] → o que o SynthCore (rt/cores.ts) recebe. */
+export function bassSynthSettings([filt, res, sweep, synth, direct, wave]: number[]) {
+  const w = synthWave(wave);
+  return {
+    wave: w,
+    cutoff: expMap(okNum(filt, 0.3), 80, 2000),
+    /** amortecimento do filtro de estado (2 = sem pico, 0,2 = pico forte) */
+    damp: 2 - okNum(res, 0.5) * 1.8,
+    /** quantas oitavas a nota abre o filtro */
+    sweep: okNum(sweep, 0.5) * 5,
+    gain: okNum(synth, 0.7) * SYNTH_OUT * SYNTH_WAVES[w].gain,
+    dry: okNum(direct, 0.3) * 1.4,
+  };
+}
+const SYNTH_OUT = 2;
+
+// ---------- Pré de Baixo ----------
+
+/** Curva fixa do Pré de Baixo, somada ao EQ: Plana, Contorno (médios cavados) e Vintage (agudo macio). */
+export const BASS_PRE_CURVES = [
+  { name: 'Plana', f: 500, db: 0, q: 0.7 },
+  { name: 'Contorno', f: 500, db: -6, q: 0.8 },
+  { name: 'Vintage', f: 5000, db: -8, q: 0.6 },
+] as const;
+/** [Graves, Médios, Freq. Médios, Agudos, Nível, Curva] → ganhos (dB) e frequências do Pré de Baixo. */
+export function bassPreSettings([bass, mid, midF, treble, level, curve]: number[]) {
+  const c = BASS_PRE_CURVES[pick(curve, BASS_PRE_CURVES.length)];
+  return {
+    low: (okNum(bass, 0.5) - 0.5) * 30,
+    mid: (okNum(mid, 0.5) - 0.5) * 30,
+    midF: expMap(okNum(midF, 0.5), 200, 2000),
+    high: (okNum(treble, 0.5) - 0.5) * 30,
+    out: okNum(level, 0.5) * 2,
+    curve: c,
+  };
+}
+/** frequências fixas dos graves e agudos do Pré de Baixo, e a largura dos médios */
+export const BASS_PRE_LOW = 80, BASS_PRE_HIGH = 4000, BASS_PRE_MID_Q = 0.9;

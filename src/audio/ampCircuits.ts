@@ -58,6 +58,10 @@ export const STACKS = {
   german: { R1: 33e3, R2: 1e6, R3: 25e3, R4: 250e3, C1: 470e-12, C2: 22e-9, C3: 47e-9 },
   // baixo hi-fi moderno (estilo dos cabeçotes leves classe D): curva quase plana, valores aproximados
   hifi: { R1: 100e3, R2: 1e6, R3: 25e3, R4: 250e3, C1: 250e-12, C2: 47e-9, C3: 22e-9 },
+  // baixo valvulado britânico (estilo dos cabeçotes ingleses de baixo dos anos 70): graves e médios gordos, valores aproximados
+  bassBrit: { R1: 47e3, R2: 1e6, R3: 25e3, R4: 250e3, C1: 330e-12, C2: 47e-9, C3: 47e-9 },
+  // baixo transistorizado dos anos 70 (estilo Acoustic 360): médios presentes e agudo macio, valores aproximados
+  bass70s: { R1: 56e3, R2: 1e6, R3: 25e3, R4: 250e3, C1: 250e-12, C2: 47e-9, C3: 22e-9 },
 } satisfies Record<string, ToneStackParts>;
 
 /** Potenciômetro logarítmico (curva de áudio), como os de graves e médios dos amps. */
@@ -305,6 +309,21 @@ export const AMPS: AmpModel[] = [
     id: 'hifi', name: 'Baixo Moderno Hi-Fi', desc: 'Transparente e definido, grave profundo e agudo limpo, quase sem saturação',
     ref: 'Cabeçote de baixo leve e moderno (classe D com pré limpo): curva quase plana, muita folga; as curvas de válvula trabalham na região linear',
     stack: STACKS.hifi, stackPos: 'late', inHp: 20, v1: 0.5, stages: [1.5], stageHp: 15, stageLp: 16000, bright: 2, power: 0.6, comp: 0.85, out: 5.01, bass: true,
+  },
+  {
+    id: 'bassBrit', name: 'Baixo Britânico', desc: 'Valvulado de médios gordos: rosna cedo, grave cheio e sujeira quente, o baixo do rock pesado inglês',
+    ref: 'Cabeçote de baixo valvulado britânico dos anos 70 (estilo dos cabeçotes ingleses de 200 W): pré com mais ganho, médios gordos e potência saturando',
+    stack: STACKS.bassBrit, stackPos: 'late', inHp: 20, v1: 1.3, stages: [5], stageHp: 20, stageLp: 7000, bright: 0, power: 1.6, postLp: 6000, comp: 0.4, out: 0.91, bass: true,
+  },
+  {
+    id: 'bassDrive', name: 'Baixo Moderno com Drive', desc: 'Canal de drive moderno: o grave fica firme e os médios e agudos distorcem rasgados, para metal e rock pesado',
+    ref: 'Cabeçote de baixo moderno com canal de drive: dois estágios de ganho com o grave cortado entre eles (o grave não embola) e EQ depois',
+    stack: STACKS.svt, stackPos: 'late', inHp: 30, v1: 1.5, stages: [8, 3], stageHp: 90, stageLp: 7000, bright: 3, power: 1.2, postLp: 7500, comp: 0.25, out: 1.26, bass: true,
+  },
+  {
+    id: 'bass70s', name: 'Baixo Transistor Anos 70', desc: 'Transistorizado dos anos 70: médios que "falam", grave redondo e um rosnado leve no talo, o som do baixo fretless de jazz-fusion',
+    ref: 'Cabeçote de baixo transistorizado dos anos 70 (estilo Acoustic 360): médios presentes, agudo macio e pouca saturação até o talo',
+    stack: STACKS.bass70s, stackPos: 'late', inHp: 25, v1: 0.8, stages: [2.5], stageHp: 20, stageLp: 9000, bright: 2, power: 0.9, postLp: 6000, comp: 0.7, out: 0.72, bass: true,
   },
 ];
 

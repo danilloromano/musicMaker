@@ -1,7 +1,7 @@
 // Curvas de saturação dos pedais e do noise gate, sem dependência do navegador: o rack do app (WaveShaperNode)
 // e o motor de baixa latência (rt/rig.ts) amostram as mesmas fórmulas, então soam igual.
 
-export type Curve = 'soft' | 'hard' | 'asym' | 'germ' | 'tape' | 'diode' | 'germAsym' | 'fet';
+export type Curve = 'soft' | 'hard' | 'asym' | 'germ' | 'tape' | 'diode' | 'germAsym' | 'fet' | 'octUp' | 'gated' | 'square';
 
 /** Curva de transferência de cada tipo de clipagem, para x em -1..1. */
 export function curveFn(kind: Curve): (x: number) => number {
@@ -17,6 +17,15 @@ export function curveFn(kind: Curve): (x: number) => number {
     case 'germAsym': return (x) => (x >= 0 ? Math.tanh(1.2 * x) / Math.tanh(1.2) : (-0.8 * Math.tanh(-2.5 * x)) / Math.tanh(2.5));
     // JFET: lei quadrática (x + x²) → curva levemente torta, harmônicos pares; satura bem devagar
     case 'fet': return (x) => Math.tanh(1.4 * x + 0.35 * x * x) / Math.tanh(1.75);
+    // retificador de onda completa (os dois lados viram positivos): a nota sobe uma oitava, como nos fuzz "oitavados"
+    case 'octUp': return (x) => Math.abs(Math.tanh(3 * x)) / Math.tanh(3);
+    // bateria fraca: uma "zona morta" no meio; o fim de cada nota engasga e corta em vez de sumir aos poucos
+    case 'gated': return (x) => {
+      const g = Math.sign(x) * Math.max(0, Math.abs(x) - 0.12) / 0.88;
+      return Math.tanh(3 * g) / Math.tanh(3);
+    };
+    // quase uma onda quadrada: o som vira um "sintetizador" grosso
+    case 'square': return (x) => Math.tanh(25 * x) / Math.tanh(25);
     default: return (x) => (x >= 0 ? Math.tanh(3 * x) / Math.tanh(3) : (-0.7 * Math.tanh(-6 * x)) / Math.tanh(6));
   }
 }

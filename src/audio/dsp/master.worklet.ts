@@ -2,7 +2,7 @@
 // redução de ganho), o seguidor de envelope do sidechain e o octaver, o harmonizador, o delay reverso, o phaser e o univibe da pedaleira. Rodam na thread de áudio.
 import { StereoLimiter } from './limiter';
 import { Correlation, Loudness, TruePeak, dbfs } from './loudness';
-import { HarmonyCore, HarmonySettings, OctaveCore, PhaserCore, PitchCore, ReverseCore, UnivibeCore } from '../rt/cores';
+import { HarmonyCore, HarmonySettings, OctaveCore, PhaserCore, PitchCore, ReverseCore, SynthCore, UnivibeCore } from '../rt/cores';
 import { BuildQueue, buildNow } from '../rt/dsp';
 import { RtRigProcessor, warmupRig } from '../rt/rig';
 import type { RtRig } from '../lowLatencyProtocol';
@@ -168,6 +168,25 @@ class OctaveProcessor extends AudioWorkletProcessor {
   }
 }
 registerProcessor('mm-octave', OctaveProcessor);
+
+class SynthProcessor extends AudioWorkletProcessor {
+  static get parameterDescriptors() {
+    return [
+      { name: 'wave', defaultValue: 0, minValue: 0, maxValue: 16, automationRate: 'k-rate' },
+      { name: 'cutoff', defaultValue: 300, minValue: 10, maxValue: 20000, automationRate: 'k-rate' },
+      { name: 'damp', defaultValue: 1, minValue: 0, maxValue: 2, automationRate: 'k-rate' },
+      { name: 'sweep', defaultValue: 2.5, minValue: 0, maxValue: 10, automationRate: 'k-rate' },
+      { name: 'gain', defaultValue: 0, minValue: 0, maxValue: 8, automationRate: 'k-rate' },
+    ];
+  }
+  private core = new SynthCore(sampleRate);
+  process(inputs: Float32Array[][], outputs: Float32Array[][], params: Record<string, Float32Array>) {
+    const n = outputs[0][0].length;
+    this.core.process(mono(inputs[0], n), outputs[0], n, params.wave[0], params.cutoff[0], params.damp[0], params.sweep[0], params.gain[0]);
+    return true;
+  }
+}
+registerProcessor('mm-synth', SynthProcessor);
 
 class HarmonyProcessor extends AudioWorkletProcessor {
   static get parameterDescriptors() {
