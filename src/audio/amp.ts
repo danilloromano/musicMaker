@@ -560,6 +560,9 @@ export const MICS: MicSpec[] = tlAll([
   // de baixo
   { id: 'bassMod', name: 'Dinâmico de Grave Moderno', desc: 'Grave profundo, médio bem cavado e ataque forte: o baixo de rock e metal moderno', lpMul: 1.2, peaks: [[55, 5, 0.9], [450, -4.5, 1], [4000, 4, 1.2]], prox: 1.3, only: 'bass' },
   { id: 'bassTube', name: 'Condensador Valvulado de Grave', desc: 'Grave cheio e quente com médio-grave gordo: o som clássico de baixo de estúdio', lpMul: 1.25, peaks: [[60, 3, 0.8], [200, 1.5, 0.9], [800, -1, 1], [4000, 1.5, 1]], prox: 0.9, only: 'bass' },
+  { id: 'bassFlat', name: 'Dinâmico de Locução', desc: 'Plano e natural, quase sem efeito de proximidade: o baixo como ele é, mesmo com o mic colado', lpMul: 1.1, peaks: [[100, 1, 0.8], [600, -0.5, 1], [3000, 1, 1]], prox: 0.35, only: 'bass' },
+  { id: 'bassFet', name: 'Condensador FET de Grave', desc: 'Soco no grave e médio firme, ataque rápido: o baixo encorpado de rock e pop', lpMul: 1.3, peaks: [[90, 3, 0.9], [1000, 1.5, 1], [4500, 2, 1]], prox: 0.9, only: 'bass' },
+  { id: 'bassSub', name: 'Subgrave', desc: 'Um falante usado ao contrário como mic: só o fundo do grave, quase sem médio; serve para somar a outro mic', lpMul: 0.6, peaks: [[50, 3, 0.8], [400, -2, 1]], prox: 0.5, only: 'bass' },
 ], (x) => `mic.${x.id}`, ['name', 'desc']);
 
 /** mics que servem numa caixa (as de baixo têm os seus) */
@@ -619,6 +622,9 @@ export const MIC_SETUPS: MicSetup[] = tlAll([
   { name: 'Clique Moderno', desc: 'Condensador grande no centro com um dinâmico: ataque e cordas na frente', only: 'bass', a: ['ldc', 0, 0.25], b: ['dyn', 0.25, 0.25], blend: 0.4 },
   { name: 'Grave + Sala', desc: 'Dinâmico de grave colado e um condensador grande longe pegando a sala', only: 'bass', a: ['bassdyn', 0.5, 0], b: ['ldc', 0.5, 1], blend: 0.3 },
   { name: 'Fita Vintage', desc: 'Só a fita, um pouco afastada: grave redondo e agudo macio, som antigo', only: 'bass', a: ['ribbon', 0.5, 0.5] },
+  { name: 'Grave + Subgrave', desc: 'Dinâmico de grave perto do cone e o subgrave colado: o fundo do grave que se sente no peito', only: 'bass', a: ['bassdyn', 0.5, 0.25], b: ['bassSub', 0.5, 0], blend: 0.3 },
+  { name: 'Baixo Natural', desc: 'Dinâmico de locução no meio do cone: plano e fiel, sem grave inflado', only: 'bass', a: ['bassFlat', 0.5, 0.25] },
+  { name: 'FET Encorpado', desc: 'Condensador FET de grave com um dinâmico no centro: soco no grave e ataque claro', only: 'bass', a: ['bassFet', 0.5, 0.25], b: ['dyn', 0.25, 0.25], blend: 0.35 },
 ], (x) => `micSetup.${x.name}`, ['name', 'desc']);
 
 /** combinações que servem na caixa A do rack (só nas caixas embutidas) */
