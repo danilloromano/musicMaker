@@ -310,6 +310,17 @@ export const MICS: MicSpec[] = tlAll([
   { id: 'bassdyn', name: 'Dinâmico de Grave', desc: 'Grave gordo e ataque estalado, médios cavados: o clássico de bumbo e caixa de baixo', lpMul: 1.15, peaks: [[65, 4, 0.9], [400, -3.5, 1], [3500, 3, 1.3]], prox: 1.2, only: 'bass' },
   { id: 'ldc', name: 'Condensador Grande', desc: 'Diafragma grande: grave cheio e natural, médio aberto e o clique das cordas aparecendo', lpMul: 1.35, peaks: [[50, 2, 0.8], [250, -1.5, 0.9], [5000, 2.5, 0.8]], prox: 0.8, only: 'bass' },
   { id: 'ribbon', name: 'Fita', desc: 'Escuro e macio: o agudo cai cedo e o grave fica encorpado; doma o drive', lpMul: 0.78, peaks: [[160, 3, 0.8], [3200, -2.5, 1]], prox: 1.5 },
+  // dinâmicos que servem nos dois
+  { id: 'dynFull', name: 'Dinâmico Encorpado', desc: 'Bobina larga: médio-grave cheio e agudo limpo, mais corpo que o dinâmico comum', lpMul: 1.1, peaks: [[200, 2.5, 0.9], [1200, -1, 1], [5000, 2, 1.2]], prox: 1.1 },
+  { id: 'dynSmooth', name: 'Dinâmico de Rádio', desc: 'Macio e redondo: agudo suave sem perder a presença, bom para drive com muito chiado', lpMul: 0.9, peaks: [[150, 2, 0.8], [2500, -1.5, 1], [5000, 1.5, 1.2]], prox: 1 },
+  // de guitarra
+  { id: 'dynBright', name: 'Dinâmico Brilhante', desc: 'Grave enxuto e presença alta: a guitarra corta a mixagem', lpMul: 1.15, peaks: [[180, -1.5, 0.9], [4500, 3.5, 1.2]], prox: 0.9, only: 'guitar' },
+  { id: 'sdc', name: 'Condensador Pequeno', desc: 'Diafragma pequeno: agudo bem aberto e grave enxuto, bom para limpos e violão', lpMul: 1.6, peaks: [[150, -1.5, 0.8], [8000, 3, 0.8]], prox: 0.5, only: 'guitar' },
+  { id: 'tube', name: 'Condensador Valvulado', desc: 'Quente e cheio: médio encorpado, agudo sedoso e o grave aparecendo', lpMul: 1.3, peaks: [[150, 2, 0.8], [900, 1, 1], [3500, -1.5, 1.2], [9000, 2, 0.7]], prox: 0.8, only: 'guitar' },
+  { id: 'ribbonAct', name: 'Fita Ativa', desc: 'Fita moderna: o corpo macio da fita com um pouco mais de brilho e ar', lpMul: 0.95, peaks: [[150, 2.5, 0.8], [2500, -1, 1], [6000, 1.5, 0.9]], prox: 1.3, only: 'guitar' },
+  // de baixo
+  { id: 'bassMod', name: 'Dinâmico de Grave Moderno', desc: 'Grave profundo, médio bem cavado e ataque forte: o baixo de rock e metal moderno', lpMul: 1.2, peaks: [[55, 5, 0.9], [450, -4.5, 1], [4000, 4, 1.2]], prox: 1.3, only: 'bass' },
+  { id: 'bassTube', name: 'Condensador Valvulado de Grave', desc: 'Grave cheio e quente com médio-grave gordo: o som clássico de baixo de estúdio', lpMul: 1.25, peaks: [[60, 3, 0.8], [200, 1.5, 0.9], [800, -1, 1], [4000, 1.5, 1]], prox: 0.9, only: 'bass' },
 ], (x) => `mic.${x.id}`, ['name', 'desc']);
 
 /** mics que servem numa caixa (as de baixo têm os seus) */
@@ -361,6 +372,9 @@ export const MIC_SETUPS: MicSetup[] = tlAll([
   { name: 'Centro + Borda', desc: 'Dois dinâmicos: um brilhante no centro do cone, outro escuro na borda', only: 'guitar', a: ['dyn', 0, 0.25], b: ['dyn', 1, 0.25], blend: 0.5 },
   { name: 'Perto + Sala', desc: 'Dinâmico colado na caixa e um condensador longe pegando a sala', only: 'guitar', a: ['dyn', 0.25, 0], b: ['cond', 0.5, 1], blend: 0.3 },
   { name: 'Fita Macia', desc: 'Só a fita, um pouco afastada: escura e suave, boa para jazz e drive pesado', only: 'guitar', a: ['ribbon', 0.5, 0.5] },
+  { name: 'Dinâmico + Valvulado', desc: 'O dinâmico no cone com um valvulado um pouco afastado: presença e calor juntos', only: 'guitar', a: ['dyn', 0.25, 0.25], b: ['tube', 0.5, 0.5], blend: 0.4 },
+  { name: 'Brilho que Corta', desc: 'Dinâmico brilhante perto do centro: grave enxuto e presença para sair na mixagem', only: 'guitar', a: ['dynBright', 0.25, 0.25] },
+  { name: 'Grave Moderno', desc: 'Dinâmico de grave moderno colado e um dinâmico encorpado: grave fundo e ataque forte', only: 'bass', a: ['bassMod', 0.5, 0], b: ['dynFull', 0.25, 0.25], blend: 0.35 },
   { name: 'Grave de Estúdio', desc: 'Dinâmico de grave perto e condensador grande no meio: cheio e definido', only: 'bass', a: ['bassdyn', 0.5, 0.25], b: ['ldc', 0.5, 0.5], blend: 0.4 },
   { name: 'Grave Colado', desc: 'Dinâmico de grave encostado na caixa: grave enorme pelo efeito de proximidade', only: 'bass', a: ['bassdyn', 0.75, 0] },
   { name: 'Clique Moderno', desc: 'Condensador grande no centro com um dinâmico: ataque e cordas na frente', only: 'bass', a: ['ldc', 0, 0.25], b: ['dyn', 0.25, 0.25], blend: 0.4 },
