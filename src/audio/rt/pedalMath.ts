@@ -567,6 +567,12 @@ export const OD_PURPLE: FeedbackArgs = { min: 4, range: 90, curve: 'soft', bassC
 export const OD_RED: FeedbackArgs = { min: 8, range: 140, curve: 'germ', bassCut: 3, hump: [600, 3], toneA: 1200, toneB: 7000, out: 0.34 };
 /** amp britânico num pedal de overdrive (estilo "plexi in a box"): clipagem para o terra, crocante e com médios-agudos */
 export const OD_BROWN: DriveArgs = [90, 60, 'asym', 1800, 10000, 0.19];
+/** distorção vintage de op-amp com diodos de germânio para o terra (estilo Distortion+): simples, quente e meio "fuzz" */
+export const DIST_VINTAGE: DriveArgs = [60, 180, 'germ', 2000, 8000, 0.28];
+/** distorção de lead californiana (estilo amp de lead dos anos 80 num pedal): muito ganho, macia e com sustain */
+export const DIST_LEAD: DriveArgs = [150, 400, 'soft', 2000, 7000, 0.28];
+/** distorção industrial: clipagem dura com muito agudo, áspera e cortante */
+export const DIST_INDUSTRIAL: DriveArgs = [200, 600, 'hard', 3000, 14000, 0.28];
 /** overdrive aberto sem calombo de médios (estilo Blues Driver) */
 export const OD_BLUE: FeedbackArgs = { min: 6, range: 150, curve: 'hard', bassCut: 1, hump: [1000, 0.5], toneA: 2000, toneB: 11000, out: 0.394 };
 /** overdrive de MOSFET com muito ganho (estilo OCD) */

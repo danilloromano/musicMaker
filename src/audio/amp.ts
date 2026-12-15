@@ -5,7 +5,7 @@ import { workletsReady } from './master';
 import { Curve, GateCurve, curveFn, gateCurveFn, sampleCurve } from './rt/curves';
 import {
   CHORUS_KINDS, chorusKind, GATE_KINDS, gateSettings, EQ_KINDS, eqKind, eqDb, UNIVIBE_KINDS, univibeKind, HARMONY_SCALES, harmonyScale, PITCH_KINDS, pitchVoices, OCTAVE_KINDS, COMP_KINDS, ROTARY_KINDS, rotaryKind, VIBRATO_KINDS, vibratoSettings, TREM_KINDS, TREM_RAMP_HARMONICS, tremKind, FLANGER_KINDS, flangerSettings, PHASER_KINDS, phaserKind, COMP_REF, DELAY_KINDS, DelayKind, delayKind, EQ_BANDS, HARMONY_DEF, HARMONY_STEPS, KEY_NAMES, REVERB_TYPES, ROTORS, ReverbType, ENSEMBLE, compSettings, DELAY_DIVS, delayDiv, ensembleSettings, envFilterSettings, delaySeconds,
-  BASS_OD, OD_BROWN, OD_PURPLE, OD_RED, BOOST_SILICON, BOOST_TAPE, DIST_ORANGE, FUZZ_BENDER, OD_BLUE, OD_WHITE, TREBLE_BOOST, midBoostSettings,
+  BASS_OD, DIST_INDUSTRIAL, DIST_LEAD, DIST_VINTAGE, OD_BROWN, OD_PURPLE, OD_RED, BOOST_SILICON, BOOST_TAPE, DIST_ORANGE, FUZZ_BENDER, OD_BLUE, OD_WHITE, TREBLE_BOOST, midBoostSettings,
   expMap, freeDelay, harmonyKey, harmonyStep, lfoHarmonics, pitchSemis, reverbStep, reverbType, rotarySpeed, tremCurveFn, wahFreq, WAH_KINDS, wahSettings,
 } from './rt/pedalMath';
 export { pitchSemis };
@@ -258,6 +258,12 @@ export const PEDALS: PedalDef[] = [
       params: [{ label: 'Drive', def: 0.6 }, { label: 'Médios', def: 0.3 }, { label: 'Agudos', def: 0.55 }, { label: 'Nível', def: 0.5 }] },
     { id: 'distOrange', name: 'Laranja', color: '#ff7a1a', desc: 'Distorção de diodos brilhante e rasgada: agudo afiado e grave enxuto, o clássico de punk e grunge',
       params: [{ label: 'Distorção', def: 0.5 }, { label: 'Tom', def: 0.5 }, { label: 'Nível', def: 0.5 }] },
+    { id: 'distVintage', name: 'Vintage', color: '#d8a03a', desc: 'Distorção simples do fim dos anos 70, com diodos de germânio: quente, médios gordos e um pé no fuzz',
+      params: [{ label: 'Distorção', def: 0.5 }, { label: 'Tom', def: 0.5 }, { label: 'Nível', def: 0.5 }] },
+    { id: 'distLead', name: 'Californiana', color: '#6a3a8a', desc: 'O lead dos amps californianos dos anos 80 num pedal: muito ganho, macia e com sustain longo para solos',
+      params: [{ label: 'Ganho', def: 0.55 }, { label: 'Tom', def: 0.5 }, { label: 'Nível', def: 0.5 }] },
+    { id: 'distIndustrial', name: 'Industrial', color: '#7a8a8e', desc: 'Clipagem dura com muito agudo: áspera, cortante e agressiva, do industrial ao noise',
+      params: [{ label: 'Distorção', def: 0.55 }, { label: 'Tom', def: 0.45 }, { label: 'Nível', def: 0.5 }] },
   ], 'guitar'),
   group('fuzzbox', 'Fuzz', [
     { id: 'fuzz', name: 'Clássico', color: '#e8564a', desc: 'Fuzz de silício áspero e cheio',
@@ -2765,6 +2771,9 @@ function makePedal(ctx: BaseAudioContext, id: string, put: Put): Fx {
     case 'odRed': return feedbackDrive(ctx, put, OD_RED);
     case 'odBrown': return drivePedal(ctx, put, ...OD_BROWN);
     case 'distOrange': return drivePedal(ctx, put, ...DIST_ORANGE);
+    case 'distVintage': return drivePedal(ctx, put, ...DIST_VINTAGE);
+    case 'distLead': return drivePedal(ctx, put, ...DIST_LEAD);
+    case 'distIndustrial': return drivePedal(ctx, put, ...DIST_INDUSTRIAL);
     case 'fuzzBender': return drivePedal(ctx, put, ...FUZZ_BENDER);
     case 'bdOd': return feedbackDrive(ctx, put, BASS_OD);
     case 'chorus': return chorusWithEnsemble(ctx, put);
