@@ -1,7 +1,7 @@
 // Pedais de antes do amp (mono), como os do rack do app (amp.ts): mesmos filtros, curvas e valores.
 import { Curve } from './curves';
 import { Biquad, Highpass1, Shaper, applyGain, tiny } from './dsp';
-import { BASS_OD, COMP_REF, DIST_ORANGE, EQ_BANDS, FUZZ_BENDER, HARMONY_DEF, HARMONY_STEPS, OD_BLUE, OD_WHITE, TREBLE_BOOST, compSettings, envFilterSettings, expMap, harmonyKey, harmonyStep, pitchRatio, wahSettings } from './pedalMath';
+import { BASS_OD, COMP_REF, DIST_ORANGE, EQ_BANDS, FUZZ_BENDER, HARMONY_DEF, HARMONY_STEPS, OD_BLUE, OD_WHITE, TREBLE_BOOST, compSettings, envFilterSettings, expMap, harmonyKey, harmonyStep, pitchVoices, wahSettings } from './pedalMath';
 import { HarmonyCore, OctaveCore, PitchCore, UnivibeCore } from './cores';
 import { Fx, add, copy, f32, gateTable, num, scale } from './base';
 
@@ -743,21 +743,38 @@ class Octave extends Fx {
 /** Pitch (pitchPedalHQ): direto + transposto (WSOLA) com o agudo arredondado. */
 class Pitch extends Fx {
   private core = new PitchCore(this.sr);
+  /** segunda voz (Espelho, Dobra, Com Oitava): criada só quando um desses tipos é escolhido */
+  private core2: PitchCore | null = null;
   private wetBuf = this.buf();
+  private buf2 = this.buf();
   private tone = this.bq('lowpass', 9000);
   private ratio = this.p(2);
+  private ratio2 = this.p(1);
+  private g1 = this.p(1);
+  private g2 = this.p(0);
   private dry = this.p();
   private wet = this.p();
   run(b: Float64Array, n: number) {
     this.core.process(b, [this.wetBuf], n, f32(this.ratio));
+    applyGain(this.wetBuf, n, this.g1);
+    if (this.core2) {
+      this.core2.process(b, [this.buf2], n, f32(this.ratio2));
+      applyGain(this.buf2, n, this.g2);
+      add(this.wetBuf, this.buf2, n);
+    }
     this.tone.run(this.wetBuf, n);
     applyGain(this.wetBuf, n, this.wet);
     applyGain(b, n, this.dry);
     add(b, this.wetBuf, n);
   }
-  set([interval, fine, mix]: number[], snap: boolean) {
-    this.ratio.set(pitchRatio(num(interval, 1), num(fine, 0.5)), snap);
-    const m = num(mix, 0.5);
+  set(p: number[], snap: boolean) {
+    const v = pitchVoices(p);
+    this.ratio.set(v.r1, snap);
+    this.g1.set(v.g1, snap);
+    if (v.g2 > 0 && !this.core2) this.core2 = new PitchCore(this.sr);
+    this.ratio2.set(v.r2, snap);
+    this.g2.set(v.g2, snap);
+    const m = num(p[2], 0.5);
     this.dry.set(Math.min(1, 2 * (1 - m)), snap);
     this.wet.set(Math.min(1, 2 * m), snap);
   }

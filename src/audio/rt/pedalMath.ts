@@ -20,6 +20,42 @@ export const pitchSemis = (v: number) => Math.round(v * 24 - 12);
 export const pitchRatio = (interval: number, fine: number) => 2 ** ((pitchSemis(interval) + (fine - 0.5)) / 12);
 
 /**
+ * Tipos do pedal de Pitch (menu Tipo; projetos de antes do menu ficam no Clássico, uma voz só).
+ * Espelho: o intervalo para cima e para baixo juntos · Dobra: duas vozes no intervalo, uma um pouco acima e outra
+ * um pouco abaixo (o Fino escolhe o quanto: 8 a 30 cents), som de dobra/chorus · Com Oitava: o intervalo e uma
+ * oitava abaixo dele.
+ */
+export const PITCH_KINDS = [
+  { id: 'classic', name: 'Clássico' },
+  { id: 'mirror', name: 'Espelho' },
+  { id: 'detune', name: 'Dobra' },
+  { id: 'octave', name: 'Com Oitava' },
+] as const;
+/**
+ * Vozes do Pitch a partir de [Intervalo, Fino, Mix, Tipo]: razão e ganho de cada uma (g2 = 0: só uma voz).
+ * As razões ficam entre 0,25 e 4 (a faixa do worklet).
+ */
+export function pitchVoices([interval, fine, , kind]: number[]) {
+  const v = (x: number | undefined, d: number) => (typeof x === 'number' && Number.isFinite(x) ? x : d);
+  const iv = v(interval, 1), fn = v(fine, 0.5);
+  const k = PITCH_KINDS[Math.min(PITCH_KINDS.length - 1, Math.max(0, Math.round(v(kind, 0))))];
+  const clamp = (r: number) => Math.min(4, Math.max(0.25, r));
+  const s = pitchSemis(iv), c = fn - 0.5;
+  switch (k.id) {
+    case 'mirror':
+      return { r1: clamp(2 ** ((s + c) / 12)), r2: clamp(2 ** ((-s + c) / 12)), g1: 0.72, g2: s === 0 ? 0 : 0.72 };
+    case 'detune': {
+      const d = (8 + Math.abs(c) * 2 * 22) / 100; // semitons
+      return { r1: clamp(2 ** ((s + d) / 12)), r2: clamp(2 ** ((s - d) / 12)), g1: 0.72, g2: 0.72 };
+    }
+    case 'octave':
+      return { r1: clamp(pitchRatio(iv, fn)), r2: clamp(pitchRatio(iv, fn) / 2), g1: 0.75, g2: 0.6 };
+    default:
+      return { r1: pitchRatio(iv, fn), r2: 1, g1: 1, g2: 0 };
+  }
+}
+
+/**
  * Tipos do pedal de reverb (ordem do botão Tipo) e a faixa de tempo (s) de cada um. O botão guarda i / (n - 1):
  * os cinco primeiros tipos (Mola, Placa, Shimmer, Hall, Sala) eram 0, 0,25, 0,5, 0,75 e 1 e continuam nesses
  * valores (índices pares); os novos ficam entre eles. Um tipo novo só entra mantendo isso (n - 1 múltiplo de 8).

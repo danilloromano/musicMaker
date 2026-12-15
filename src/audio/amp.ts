@@ -4,9 +4,9 @@ import { AmpRig, MusicKey, PedalState, RigInstrument } from '../types';
 import { workletsReady } from './master';
 import { Curve, GateCurve, curveFn, gateCurveFn, sampleCurve } from './rt/curves';
 import {
-  CHORUS_KINDS, chorusKind, OCTAVE_KINDS, COMP_KINDS, ROTARY_KINDS, rotaryKind, VIBRATO_KINDS, vibratoSettings, TREM_KINDS, TREM_RAMP_HARMONICS, tremKind, FLANGER_KINDS, flangerSettings, PHASER_KINDS, phaserKind, COMP_REF, DELAY_KINDS, DelayKind, delayKind, EQ_BANDS, HARMONY_DEF, HARMONY_STEPS, KEY_NAMES, REVERB_TYPES, ROTORS, ReverbType, ENSEMBLE, compSettings, DELAY_DIVS, delayDiv, ensembleSettings, envFilterSettings, delaySeconds,
+  CHORUS_KINDS, chorusKind, PITCH_KINDS, pitchVoices, OCTAVE_KINDS, COMP_KINDS, ROTARY_KINDS, rotaryKind, VIBRATO_KINDS, vibratoSettings, TREM_KINDS, TREM_RAMP_HARMONICS, tremKind, FLANGER_KINDS, flangerSettings, PHASER_KINDS, phaserKind, COMP_REF, DELAY_KINDS, DelayKind, delayKind, EQ_BANDS, HARMONY_DEF, HARMONY_STEPS, KEY_NAMES, REVERB_TYPES, ROTORS, ReverbType, ENSEMBLE, compSettings, DELAY_DIVS, delayDiv, ensembleSettings, envFilterSettings, delaySeconds,
   BASS_OD, DIST_ORANGE, FUZZ_BENDER, OD_BLUE, OD_WHITE, TREBLE_BOOST,
-  expMap, freeDelay, harmonyKey, harmonyStep, lfoHarmonics, pitchRatio, pitchSemis, reverbStep, reverbType, rotarySpeed, tremCurveFn, wahFreq, WAH_KINDS, wahSettings,
+  expMap, freeDelay, harmonyKey, harmonyStep, lfoHarmonics, pitchSemis, reverbStep, reverbType, rotarySpeed, tremCurveFn, wahFreq, WAH_KINDS, wahSettings,
 } from './rt/pedalMath';
 export { pitchSemis };
 import { AMPS, AmpModel, ToneStackParts, gainPot, magnitude, outGain, powerDrive, powerTube, toneStackZ, triode } from './ampCircuits';
@@ -107,13 +107,23 @@ export const PEDALS: PedalDef[] = [
       ],
       def: 0,
     }] },
-  { id: 'pitch', name: 'Pitch', color: '#d2457a', post: false,
-    desc: 'Muda a afinação: oitava acima/abaixo, quinta, terça… Mix no máximo = só o som transposto; no meio = harmonia',
+  { id: 'pitch', name: 'Pitch', color: '#d2457a', post: false, dropdowns: true,
+    desc: 'Muda a afinação: oitava acima/abaixo, quinta, terça… Mix no máximo = só o som transposto; no meio = harmonia · Espelho: o intervalo para cima e para baixo juntos · Dobra: duas vozes levemente desafinadas, som encorpado · Com Oitava: o intervalo e uma oitava abaixo dele',
     params: [
       { label: 'Intervalo', def: 1, fmt: (v) => fmtSemis(pitchSemis(v)) },
       { label: 'Fino', def: 0.5, fmt: (v) => `${Math.round((v - 0.5) * 100)} ct` },
       { label: 'Mix', def: 0.5 },
-    ] },
+    ],
+    toggles: [{
+      labels: PITCH_KINDS.map((k) => k.name),
+      titles: [
+        'Clássico: uma voz no intervalo escolhido',
+        'Espelho: o intervalo para cima e para baixo ao mesmo tempo (ex.: oitava acima e abaixo)',
+        'Dobra: duas vozes no intervalo, uma um pouco acima e outra um pouco abaixo; o Fino escolhe o quanto',
+        'Com Oitava: o intervalo e mais uma voz uma oitava abaixo dele, som cheio',
+      ],
+      def: 0,
+    }] },
   { id: 'harmony', name: 'Harmonizer', color: '#4fc3a1', post: false, only: 'guitar',
     desc: 'Segunda voz no intervalo escolhido, dentro da escala do tom (terça maior ou menor conforme a nota). Uma nota por vez · Tom da música: segue o tom escolhido na barra de cima (sem tom escolhido, usa o botão Tom e a chave Maior/Menor) · Manual: usa sempre o botão Tom e a chave',
     params: [
@@ -2185,13 +2195,30 @@ function pitchPedalHQ(ctx: BaseAudioContext, put: Put): Fx {
   const inp = ctx.createGain(), out = ctx.createGain(), dry = ctx.createGain(), wet = ctx.createGain();
   const node = new AudioWorkletNode(ctx, 'mm-pitch', { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [1] });
   const tone = filter(ctx, 'lowpass', 9000); // arredonda o chiado que sobe junto na transposição para cima
+  const g1 = ctx.createGain();
   inp.connect(dry).connect(out);
-  inp.connect(node).connect(tone).connect(wet).connect(out);
+  inp.connect(node).connect(g1).connect(tone).connect(wet).connect(out);
+  /** segunda voz (Espelho, Dobra, Com Oitava): criada só quando um desses tipos é escolhido */
+  let voice2: { node: AudioWorkletNode; gain: GainNode } | null = null;
   return {
     in: inp,
     out,
-    set: ([interval, fine, mix]) => {
-      put(node.parameters.get('ratio')!, pitchRatio(interval ?? 1, fine ?? 0.5));
+    set: (p) => {
+      const [, , mix] = p;
+      const v = pitchVoices(p);
+      put(node.parameters.get('ratio')!, v.r1);
+      put(g1.gain, v.g1);
+      if (v.g2 > 0 && !voice2) {
+        const n2 = new AudioWorkletNode(ctx, 'mm-pitch', { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [1] });
+        const g2 = ctx.createGain();
+        g2.gain.value = 0;
+        inp.connect(n2).connect(g2).connect(tone);
+        voice2 = { node: n2, gain: g2 };
+      }
+      if (voice2) {
+        put(voice2.node.parameters.get('ratio')!, v.r2);
+        put(voice2.gain.gain, v.g2);
+      }
       const m = mix ?? 0.5;
       put(dry.gain, Math.min(1, 2 * (1 - m)));
       put(wet.gain, Math.min(1, 2 * m));
@@ -2233,8 +2260,10 @@ function pitchPedal(ctx: BaseAudioContext, put: Put): Fx {
     in: inp,
     out,
     oscs: [base, ...loops],
-    set: ([interval, fine, mix]) => {
-      const ratio = pitchRatio(interval ?? 1, fine ?? 0.5);
+    set: (p) => {
+      const [, , mix] = p;
+      // (sem worklets: só a primeira voz dos tipos de duas vozes)
+      const ratio = pitchVoices(p).r1;
       // velocidade da rampa: o atraso muda (1 - ratio) segundos por segundo
       const rate = (saw.duration * Math.abs(1 - ratio)) / PITCH_WINDOW;
       for (const s of loops) put(s.playbackRate, rate);
