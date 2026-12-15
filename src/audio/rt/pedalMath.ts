@@ -13,11 +13,69 @@ export const HARMONY_STEPS = [
 export const harmonyKey = (v: number) => Math.min(11, Math.round(v * 11));
 export const harmonyStep = (v: number) => Math.min(HARMONY_STEPS.length - 1, Math.round(v * (HARMONY_STEPS.length - 1)));
 export const HARMONY_DEF = 5 / (HARMONY_STEPS.length - 1); // terça acima
+/**
+ * Escalas do harmonizador (menu Escala; guarda o índice, então Maior = 0 e Menor = 1 como na antiga chave).
+ * Semitons a partir da tônica; todas com 7 notas, para os intervalos (graus) valerem em qualquer uma.
+ */
+export const HARMONY_SCALES = [
+  { id: 'major', name: 'Maior', steps: [0, 2, 4, 5, 7, 9, 11] },
+  { id: 'minor', name: 'Menor', steps: [0, 2, 3, 5, 7, 8, 10] },
+  { id: 'harmMinor', name: 'Menor Harmônica', steps: [0, 2, 3, 5, 7, 8, 11] },
+  { id: 'melMinor', name: 'Menor Melódica', steps: [0, 2, 3, 5, 7, 9, 11] },
+  { id: 'dorian', name: 'Dórico', steps: [0, 2, 3, 5, 7, 9, 10] },
+  { id: 'phrygian', name: 'Frígio', steps: [0, 1, 3, 5, 7, 8, 10] },
+  { id: 'lydian', name: 'Lídio', steps: [0, 2, 4, 6, 7, 9, 11] },
+  { id: 'mixolydian', name: 'Mixolídio', steps: [0, 2, 4, 5, 7, 9, 10] },
+] as const;
+/**
+ * Índice da escala do harmonizador. `v`: valor guardado do menu; `songMinor`: o tom da música, quando o pedal
+ * o segue (aí Maior/Menor vêm da música e as outras escalas usam a tônica dela).
+ */
+export function harmonyScale(v: number | undefined, songMinor?: boolean) {
+  const i = Math.min(HARMONY_SCALES.length - 1, Math.max(0, Math.round(typeof v === 'number' && Number.isFinite(v) ? v : 0)));
+  return songMinor !== undefined && i < 2 ? (songMinor ? 1 : 0) : i;
+}
 
 /** Botão de intervalo do pedal de pitch (0..1) → semitons inteiros de -12 a +12. */
 export const pitchSemis = (v: number) => Math.round(v * 24 - 12);
 /** Razão de transposição do pedal de pitch (intervalo + ajuste fino de ±50 cents). */
 export const pitchRatio = (interval: number, fine: number) => 2 ** ((pitchSemis(interval) + (fine - 0.5)) / 12);
+
+/**
+ * Tipos do pedal de Pitch (menu Tipo; projetos de antes do menu ficam no Clássico, uma voz só).
+ * Espelho: o intervalo para cima e para baixo juntos · Dobra: duas vozes no intervalo, uma um pouco acima e outra
+ * um pouco abaixo (o Fino escolhe o quanto: 8 a 30 cents), som de dobra/chorus · Com Oitava: o intervalo e uma
+ * oitava abaixo dele.
+ */
+export const PITCH_KINDS = [
+  { id: 'classic', name: 'Clássico' },
+  { id: 'mirror', name: 'Espelho' },
+  { id: 'detune', name: 'Dobra' },
+  { id: 'octave', name: 'Com Oitava' },
+] as const;
+/**
+ * Vozes do Pitch a partir de [Intervalo, Fino, Mix, Tipo]: razão e ganho de cada uma (g2 = 0: só uma voz).
+ * As razões ficam entre 0,25 e 4 (a faixa do worklet).
+ */
+export function pitchVoices([interval, fine, , kind]: number[]) {
+  const v = (x: number | undefined, d: number) => (typeof x === 'number' && Number.isFinite(x) ? x : d);
+  const iv = v(interval, 1), fn = v(fine, 0.5);
+  const k = PITCH_KINDS[Math.min(PITCH_KINDS.length - 1, Math.max(0, Math.round(v(kind, 0))))];
+  const clamp = (r: number) => Math.min(4, Math.max(0.25, r));
+  const s = pitchSemis(iv), c = fn - 0.5;
+  switch (k.id) {
+    case 'mirror':
+      return { r1: clamp(2 ** ((s + c) / 12)), r2: clamp(2 ** ((-s + c) / 12)), g1: 0.72, g2: s === 0 ? 0 : 0.72 };
+    case 'detune': {
+      const d = (8 + Math.abs(c) * 2 * 22) / 100; // semitons
+      return { r1: clamp(2 ** ((s + d) / 12)), r2: clamp(2 ** ((s - d) / 12)), g1: 0.72, g2: 0.72 };
+    }
+    case 'octave':
+      return { r1: clamp(pitchRatio(iv, fn)), r2: clamp(pitchRatio(iv, fn) / 2), g1: 0.75, g2: 0.6 };
+    default:
+      return { r1: pitchRatio(iv, fn), r2: 1, g1: 1, g2: 0 };
+  }
+}
 
 /**
  * Tipos do pedal de reverb (ordem do botão Tipo) e a faixa de tempo (s) de cada um. O botão guarda i / (n - 1):
@@ -79,6 +137,55 @@ export const delaySeconds = (time: number, sync: boolean, reverse: boolean, bpm:
 
 /** Bandas do equalizador gráfico (uma oitava entre elas, como nos pedais de EQ de 7 bandas). */
 export const EQ_BANDS = [100, 200, 400, 800, 1600, 3200, 6400];
+/**
+ * Tipos do Noise Gate (menu Tipo; projetos de antes do menu ficam no Clássico, o gate de sempre).
+ * thr: limiar com o botão no zero e quanto o botão sobe (dB); rel: release com o botão no zero e quanto ele soma (s);
+ * env: corte do detector (Hz; mais alto = reage mais rápido às notas curtas); floor: quanto do som passa com o
+ * gate fechado (0 = corta tudo; o Expansor só abaixa o ruído).
+ */
+export const GATE_KINDS = [
+  { id: 'classic', name: 'Clássico', thr: [-80, 50], rel: [0.02, 0.38], env: 150, floor: 0 },
+  // abaixa o ruído uns 18 dB em vez de cortar: as notas terminam naturais
+  { id: 'expander', name: 'Expansor', thr: [-80, 50], rel: [0.04, 0.5], env: 150, floor: 0.12 },
+  // detector rápido e release curto: os cortes secos entre os acordes do metal
+  { id: 'tight', name: 'Metal', thr: [-75, 50], rel: [0.005, 0.115], env: 400, floor: 0 },
+  // detector lento: notas graves (baixo, afinações baixas) não fazem o gate "tremer" no fim da nota
+  { id: 'bass', name: 'Graves', thr: [-80, 50], rel: [0.04, 0.5], env: 45, floor: 0 },
+] as const;
+/** Ajustes do Noise Gate a partir de [Limiar, Release, Tipo]: ganho do detector, release (s), detector (Hz) e piso. */
+export function gateSettings([thr, release, kind]: number[]) {
+  const v = (x: number | undefined, d: number) => (typeof x === 'number' && Number.isFinite(x) ? x : d);
+  const k = GATE_KINDS[Math.min(GATE_KINDS.length - 1, Math.max(0, Math.round(v(kind, 0))))];
+  const db = k.thr[0] + v(thr, 0.4) * k.thr[1];
+  return {
+    pre: 0.4 / 10 ** (db / 20),
+    release: k.rel[0] + v(release, 0.3) * k.rel[1],
+    env: k.env,
+    floor: k.floor,
+  };
+}
+
+/**
+ * Tipos do Equalizador (menu Tipo, guardado depois do Nível; projetos de antes do menu ficam no Guitarra).
+ * bands: frequência de cada fader (Hz); q: largura das bandas (maior = mais estreita); range: ± dB de cada fader.
+ */
+export const EQ_KINDS = [
+  { id: 'guitar', name: 'Guitarra', bands: EQ_BANDS, q: 1.4, range: 15 },
+  // faixas do baixo: do subgrave ao estalo das cordas
+  { id: 'bass', name: 'Baixo', bands: [40, 100, 250, 500, 1000, 2500, 5000], q: 1.2, range: 15 },
+  // bandas largas e menos curso: curvas suaves, difícil de soar mal
+  { id: 'musical', name: 'Musical', bands: EQ_BANDS, q: 0.7, range: 12 },
+  // bandas estreitas: tira ou realça um ponto só (ressonância, chiado, microfonia)
+  { id: 'surgical', name: 'Cirúrgico', bands: EQ_BANDS, q: 3.5, range: 15 },
+  // tudo nos médios, onde a guitarra aparece na mixagem
+  { id: 'mids', name: 'Médios', bands: [250, 400, 630, 1000, 1600, 2500, 4000], q: 1.8, range: 15 },
+] as const;
+/** Tipo do Equalizador a partir do valor guardado (índice; ausente = Guitarra). */
+export const eqKind = (v: number | undefined) =>
+  EQ_KINDS[Math.min(EQ_KINDS.length - 1, Math.max(0, Math.round(typeof v === 'number' && Number.isFinite(v) ? v : 0)))];
+/** Ganho (dB) de um fader do Equalizador no tipo `kind` (valor guardado do menu). */
+export const eqDb = (v: number | undefined, kind: number | undefined) =>
+  ((typeof v === 'number' && Number.isFinite(v) ? v : 0.5) - 0.5) * 2 * eqKind(kind).range;
 
 /**
  * Tipos do Wah (menu Tipo, guardado depois da chave Pedal/Auto; projetos de antes do menu ficam no Clássico).
@@ -371,17 +478,68 @@ export const lfoHarmonics = (triangle: boolean) => (triangle ? [1, 0, -1 / 9, 0,
 
 /** Nível de referência de uma palhetada (dBFS) usado na compensação automática do compressor. */
 export const COMP_REF = -12;
-/** Ajustes do compressor a partir dos botões (os mesmos no app e na monitoração). */
-export function compSettings(sus: number, att: number, studio: boolean) {
-  const threshold = studio ? -6 - sus * 34 : -10 - sus * 40;
-  const ratio = studio ? 2 + sus * 4 : 6 + sus * 14;
+/**
+ * Tipos do Univibe (menu Tipo; projetos de antes do menu ficam no Chorus, o som de sempre).
+ * base: frequência de cada um dos 4 estágios com a lâmpada apagada (Hz); up/down: quanto a fotocélula demora para
+ * seguir a luz (s); dry/wet: mistura do direto com o defasado (Vibrato = só o defasado, como a chave do original);
+ * gain: iguala o volume ao do Chorus.
+ */
+export const UNIVIBE_KINDS = [
+  { id: 'chorus', name: 'Chorus', base: [55, 210, 680, 2400], up: 0.012, down: 0.07, dry: 0.3, wet: 0.7, gain: 1 },
+  { id: 'vibrato', name: 'Vibrato', base: [55, 210, 680, 2400], up: 0.012, down: 0.07, dry: 0, wet: 1, gain: 0.67 },
+  { id: 'bright', name: 'Brilhante', base: [110, 420, 1300, 4200], up: 0.005, down: 0.03, dry: 0.4, wet: 0.6, gain: 1.21 },
+  { id: 'dark', name: 'Lâmpada Lenta', base: [40, 150, 480, 1600], up: 0.025, down: 0.15, dry: 0.3, wet: 0.7, gain: 0.94 },
+] as const;
+/** Tipo do Univibe a partir do valor guardado (índice; ausente = Chorus). */
+export const univibeKind = (v: number | undefined) =>
+  UNIVIBE_KINDS[Math.min(UNIVIBE_KINDS.length - 1, Math.max(0, Math.round(typeof v === 'number' && Number.isFinite(v) ? v : 0)))];
+
+/**
+ * Tipos do Octaver (menu Tipo; projetos de antes do menu ficam no Analógico, o som de sempre).
+ * track: corte do filtro de rastreamento (Hz); post: corte que arredonda a quadrada (Hz; baixo = quase senoide);
+ * rel: soltura do envelope (s); ring: a oitava é o próprio sinal multiplicado pela quadrada (sujo, como os
+ * fuzz-oitavadores) em vez da quadrada seguindo o volume; gain: iguala o volume ao do Analógico.
+ */
+export const OCTAVE_KINDS = [
+  { id: 'analog', name: 'Analógico', track: 650, post: 700, rel: 0.06, ring: false, gain: 1 },
+  { id: 'round', name: 'Sub Redondo', track: 450, post: 160, rel: 0.09, ring: false, gain: 1.4 },
+  { id: 'synth', name: 'Synth', track: 650, post: 4000, rel: 0.025, ring: false, gain: 1.05 },
+  { id: 'ring', name: 'Fuzz', track: 650, post: 2500, rel: 0.06, ring: true, gain: 1.3 },
+] as const;
+/** Tipo do Octaver a partir do valor guardado (índice; ausente = Analógico). */
+export const octaveKind = (v: number | undefined) =>
+  OCTAVE_KINDS[Math.min(OCTAVE_KINDS.length - 1, Math.max(0, Math.round(typeof v === 'number' && Number.isFinite(v) ? v : 0)))];
+
+/**
+ * Tipos do compressor (menu Tipo; guarda o índice, então Pedal = 0 e Estúdio = 1 como na antiga chave).
+ * O Sustain vai de thr a thr - thrRange dB e a razão de ratio a ratio + ratioRange (o compressor do Web Audio
+ * aceita até 20); o Ataque vai de attLo a attHi segundos; release (s), knee (dB) e tone: corte de agudo (Hz).
+ */
+export const COMP_KINDS = [
+  { id: 'pedal', name: 'Pedal', thr: -10, thrRange: 40, ratio: 6, ratioRange: 14, knee: 3, attLo: 0.001, attHi: 0.04, release: 0.1, tone: 6500 },
+  { id: 'studio', name: 'Estúdio', thr: -6, thrRange: 34, ratio: 2, ratioRange: 4, knee: 12, attLo: 0.001, attHi: 0.04, release: 0.3, tone: 20000 },
+  // óptico (estilo LA-2A): joelho bem largo, ataque e soltura lentos, "respira" junto com a nota
+  { id: 'opto', name: 'Óptico', thr: -8, thrRange: 32, ratio: 3, ratioRange: 3, knee: 20, attLo: 0.008, attHi: 0.06, release: 0.6, tone: 14000 },
+  // FET (estilo 1176): ataque rapidíssimo e soltura curta, pega cada palhetada e deixa o som na cara
+  { id: 'fet', name: 'FET', thr: -8, thrRange: 34, ratio: 4, ratioRange: 12, knee: 4, attLo: 0.0002, attHi: 0.01, release: 0.06, tone: 20000 },
+  // o "squash" do country: amassa tudo, a nota quase não cai, agudo arredondado
+  { id: 'squash', name: 'Country', thr: -18, thrRange: 32, ratio: 12, ratioRange: 8, knee: 2, attLo: 0.0005, attHi: 0.008, release: 0.08, tone: 7500 },
+  // limitador: só segura os picos (o Sustain escolhe a partir de onde), o resto passa igual
+  { id: 'limit', name: 'Limitador', thr: -3, thrRange: 27, ratio: 20, ratioRange: 0, knee: 0, attLo: 0.0005, attHi: 0.005, release: 0.15, tone: 20000 },
+] as const;
+/** Tipo do compressor a partir do valor guardado (índice; ausente = Pedal). */
+export const compKind = (v: number | undefined) =>
+  COMP_KINDS[Math.min(COMP_KINDS.length - 1, Math.max(0, Math.round(typeof v === 'number' && Number.isFinite(v) ? v : 0)))];
+/** Ajustes do compressor a partir dos botões (os mesmos no app e na monitoração). `kind`: valor do menu Tipo. */
+export function compSettings(sus: number, att: number, kind: number | undefined) {
+  const k = compKind(kind);
   return {
-    threshold,
-    ratio,
-    knee: studio ? 12 : 3,
-    attack: expMap(att, 0.001, 0.04),
-    release: studio ? 0.3 : 0.1,
-    tone: studio ? 20000 : 6500,
+    threshold: k.thr - sus * k.thrRange,
+    ratio: k.ratio + sus * k.ratioRange,
+    knee: k.knee,
+    attack: expMap(att, k.attLo, k.attHi),
+    release: k.release,
+    tone: k.tone,
   };
 }
 

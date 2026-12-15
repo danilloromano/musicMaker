@@ -69,15 +69,18 @@ export function AmpRack({ track: t }: { track: Track }) {
             {params.map((x, i) => {
               const v = ps.p[i] ?? x.def;
               const text = x.fmt ? x.fmt(v, ps.p) : (v * 10).toFixed(1);
+              // nome que muda com os outros valores (ex.: frequência do fader conforme o tipo do Equalizador)
+              const short = x.shortOf ? x.shortOf(ps.p) : x.short ?? x.label;
+              const label = x.shortOf ? short : x.label;
               return (
-                <label key={x.label} className="stomp-fader" title={T.rack.faderTitle(x.label, text)}>
+                <label key={x.label} className="stomp-fader" title={T.rack.faderTitle(label, text)}>
                   <input
                     type="range"
                     min={0}
                     max={1}
                     step={0.01}
                     value={v}
-                    aria-label={`${x.label}: ${text}`}
+                    aria-label={`${label}: ${text}`}
                     onPointerDown={() => useStore.getState().snapshot()}
                     onKeyDown={(e) => e.stopPropagation()}
                     onChange={(e) => setPedal(d, { p: withValue(i, +e.target.value) })}
@@ -86,7 +89,7 @@ export function AmpRack({ track: t }: { track: Track }) {
                       setPedal(d, { p: withValue(i, x.def) });
                     }}
                   />
-                  <span>{x.short ?? x.label}</span>
+                  <span>{short}</span>
                 </label>
               );
             })}

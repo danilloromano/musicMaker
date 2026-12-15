@@ -4,9 +4,9 @@ import { AmpRig, MusicKey, PedalState, RigInstrument } from '../types';
 import { workletsReady } from './master';
 import { Curve, GateCurve, curveFn, gateCurveFn, sampleCurve } from './rt/curves';
 import {
-  CHORUS_KINDS, chorusKind, ROTARY_KINDS, rotaryKind, VIBRATO_KINDS, vibratoSettings, TREM_KINDS, TREM_RAMP_HARMONICS, tremKind, FLANGER_KINDS, flangerSettings, PHASER_KINDS, phaserKind, COMP_REF, DELAY_KINDS, DelayKind, delayKind, EQ_BANDS, HARMONY_DEF, HARMONY_STEPS, KEY_NAMES, REVERB_TYPES, ROTORS, ReverbType, ENSEMBLE, compSettings, DELAY_DIVS, delayDiv, ensembleSettings, envFilterSettings, delaySeconds,
+  CHORUS_KINDS, chorusKind, GATE_KINDS, gateSettings, EQ_KINDS, eqKind, eqDb, UNIVIBE_KINDS, univibeKind, HARMONY_SCALES, harmonyScale, PITCH_KINDS, pitchVoices, OCTAVE_KINDS, COMP_KINDS, ROTARY_KINDS, rotaryKind, VIBRATO_KINDS, vibratoSettings, TREM_KINDS, TREM_RAMP_HARMONICS, tremKind, FLANGER_KINDS, flangerSettings, PHASER_KINDS, phaserKind, COMP_REF, DELAY_KINDS, DelayKind, delayKind, EQ_BANDS, HARMONY_DEF, HARMONY_STEPS, KEY_NAMES, REVERB_TYPES, ROTORS, ReverbType, ENSEMBLE, compSettings, DELAY_DIVS, delayDiv, ensembleSettings, envFilterSettings, delaySeconds,
   BASS_OD, DIST_ORANGE, FUZZ_BENDER, OD_BLUE, OD_WHITE, TREBLE_BOOST,
-  expMap, freeDelay, harmonyKey, harmonyStep, lfoHarmonics, pitchRatio, pitchSemis, reverbStep, reverbType, rotarySpeed, tremCurveFn, wahFreq, WAH_KINDS, wahSettings,
+  expMap, freeDelay, harmonyKey, harmonyStep, lfoHarmonics, pitchSemis, reverbStep, reverbType, rotarySpeed, tremCurveFn, wahFreq, WAH_KINDS, wahSettings,
 } from './rt/pedalMath';
 export { pitchSemis };
 import { AMPS, AmpModel, ToneStackParts, gainPot, magnitude, outGain, powerDrive, powerTube, toneStackZ, triode } from './ampCircuits';
@@ -29,6 +29,8 @@ export interface PedalDef {
     def: number;
     fmt?: (v: number, all: number[]) => string;
     short?: string;
+    /** nome curto que depende dos outros valores (ex.: a frequência do fader conforme o tipo do Equalizador) */
+    shortOf?: (all: number[]) => string;
     /** botão de escolha (ex.: tipo do reverb): vira um menu com estas opções; a opção i vale i / (n - 1) */
     options?: () => string[];
   }[];
@@ -79,30 +81,85 @@ export const paramsOf = (d: PedalDef, model?: string) => modelOf(d, model)?.para
 export const pedalDefaults = (d: PedalDef, model?: string) => [...paramsOf(d, model).map((x) => x.def), ...(d.toggles ?? []).map((t) => t.def)];
 
 export const PEDALS: PedalDef[] = [
-  { id: 'gate', name: 'Noise Gate', color: '#c8c8bd', post: false, params: [{ label: 'Limiar', def: 0.4 }, { label: 'Release', def: 0.3 }] },
-  { id: 'comp', name: 'Compressor', color: '#38d9c0', post: false,
-    desc: 'Ataque: devagar deixa passar a palhetada antes de comprimir · Blend: mistura o som limpo (compressão paralela) · Pedal: o "squash" clássico, mais escuro · Estúdio: transparente',
+  { id: 'gate', name: 'Noise Gate', color: '#c8c8bd', post: false, dropdowns: true,
+    desc: 'Corta o chiado quando você para de tocar · Limiar: a partir de que volume o som passa · Release: quanto demora para fechar · Expansor: abaixa o ruído em vez de cortar · Metal: cortes secos entre os acordes · Graves: não "treme" no fim das notas graves (baixo, afinações baixas)',
+    params: [{ label: 'Limiar', def: 0.4 }, { label: 'Release', def: 0.3 }],
+    toggles: [{
+      labels: GATE_KINDS.map((k) => k.name),
+      titles: [
+        'Clássico: fecha de vez quando a nota cai abaixo do limiar',
+        'Expansor: com o gate fechado o som só abaixa (uns 18 dB), as notas terminam naturais',
+        'Metal: detector rápido e fechamento curto, para os cortes secos entre os acordes',
+        'Graves: detector mais lento, o gate não "treme" no fim das notas graves do baixo e das afinações baixas',
+      ],
+      def: 0,
+    }] },
+  { id: 'comp', name: 'Compressor', color: '#38d9c0', post: false, dropdowns: true,
+    desc: 'Ataque: devagar deixa passar a palhetada antes de comprimir · Blend: mistura o som limpo (compressão paralela) · Pedal: o "squash" clássico, mais escuro · Estúdio: transparente · Óptico: suave e lento, "respira" com a nota · FET: rápido, pega cada palhetada · Country: amassa tudo, a nota quase não cai · Limitador: só segura os picos',
     params: [{ label: 'Sustain', def: 0.5 }, { label: 'Nível', def: 0.5 }, { label: 'Ataque', def: 0.35 }, { label: 'Blend', def: 0.85 }],
-    toggles: [{ labels: ['Pedal', 'Estúdio'], titles: ['Pedal: compressão forte e rápida, agudo um pouco arredondado (estilo Dyna Comp)', 'Estúdio: compressão suave, joelho largo, som transparente'], def: 0 }] },
-  { id: 'octave', name: 'Octaver', color: '#6a5acd', post: false,
-    desc: 'Oitava e duas oitavas abaixo, como os octavers analógicos: grave gordo, toque uma nota por vez',
-    params: [{ label: 'Direto', def: 0.7 }, { label: '-1 Oit.', def: 0.6 }, { label: '-2 Oit.', def: 0 }] },
-  { id: 'pitch', name: 'Pitch', color: '#d2457a', post: false,
-    desc: 'Muda a afinação: oitava acima/abaixo, quinta, terça… Mix no máximo = só o som transposto; no meio = harmonia',
+    toggles: [{
+      labels: COMP_KINDS.map((k) => k.name),
+      titles: [
+        'Pedal: compressão forte e rápida, agudo um pouco arredondado (estilo Dyna Comp)', 'Estúdio: compressão suave, joelho largo, som transparente',
+        'Óptico: compressão suave e lenta que "respira" junto com a nota, como os compressores de válvula e fotocélula',
+        'FET: ataque rapidíssimo e soltura curta, pega cada palhetada e deixa o som na cara',
+        'Country: amassa tudo, a nota quase não cai, agudo arredondado (o "chicken picking")',
+        'Limitador: só segura os picos acima do ponto do Sustain, o resto passa igual',
+      ],
+      def: 0,
+    }] },
+  { id: 'octave', name: 'Octaver', color: '#6a5acd', post: false, dropdowns: true,
+    desc: 'Oitava e duas oitavas abaixo, como os octavers analógicos: grave gordo, toque uma nota por vez · Sub Redondo: grave quase liso, de sintetizador de baixo · Synth: quadrada aberta e seca · Fuzz: a oitava vem suja e rasgada',
+    params: [{ label: 'Direto', def: 0.7 }, { label: '-1 Oit.', def: 0.6 }, { label: '-2 Oit.', def: 0 }],
+    toggles: [{
+      labels: OCTAVE_KINDS.map((k) => k.name),
+      titles: [
+        'Analógico: o octaver de sempre, grave gordo e redondo',
+        'Sub Redondo: grave quase liso, sem aspereza, como um sintetizador de baixo por baixo da nota',
+        'Synth: onda quadrada aberta e brilhante que corta rápido quando a nota para',
+        'Fuzz: a oitava sai do próprio sinal, suja e rasgada, como os fuzz com oitava',
+      ],
+      def: 0,
+    }] },
+  { id: 'pitch', name: 'Pitch', color: '#d2457a', post: false, dropdowns: true,
+    desc: 'Muda a afinação: oitava acima/abaixo, quinta, terça… Mix no máximo = só o som transposto; no meio = harmonia · Espelho: o intervalo para cima e para baixo juntos · Dobra: duas vozes levemente desafinadas, som encorpado · Com Oitava: o intervalo e uma oitava abaixo dele',
     params: [
       { label: 'Intervalo', def: 1, fmt: (v) => fmtSemis(pitchSemis(v)) },
       { label: 'Fino', def: 0.5, fmt: (v) => `${Math.round((v - 0.5) * 100)} ct` },
       { label: 'Mix', def: 0.5 },
-    ] },
+    ],
+    toggles: [{
+      labels: PITCH_KINDS.map((k) => k.name),
+      titles: [
+        'Clássico: uma voz no intervalo escolhido',
+        'Espelho: o intervalo para cima e para baixo ao mesmo tempo (ex.: oitava acima e abaixo)',
+        'Dobra: duas vozes no intervalo, uma um pouco acima e outra um pouco abaixo; o Fino escolhe o quanto',
+        'Com Oitava: o intervalo e mais uma voz uma oitava abaixo dele, som cheio',
+      ],
+      def: 0,
+    }] },
   { id: 'harmony', name: 'Harmonizer', color: '#4fc3a1', post: false, only: 'guitar',
-    desc: 'Segunda voz no intervalo escolhido, dentro da escala do tom (terça maior ou menor conforme a nota). Uma nota por vez · Tom da música: segue o tom escolhido na barra de cima (sem tom escolhido, usa o botão Tom e a chave Maior/Menor) · Manual: usa sempre o botão Tom e a chave',
+    desc: 'Segunda voz no intervalo escolhido, dentro da escala do tom (terça maior ou menor conforme a nota). Uma nota por vez · Tom da música: segue o tom escolhido na barra de cima (sem tom escolhido, usa o botão Tom e a escala do pedal) · Manual: usa sempre o botão Tom e a escala · Escalas: além de Maior e Menor, menores harmônica e melódica e os modos (com o tom da música, usam a tônica dela)',
     params: [
       { label: 'Tom', def: 0, fmt: (v) => translate(`harmonyKey.${harmonyKey(v)}`, KEY_NAMES[harmonyKey(v)]) },
       { label: 'Intervalo', def: HARMONY_DEF, fmt: (v) => HARMONY_STEPS[harmonyStep(v)].name },
       { label: 'Voz', def: 0.6 },
     ],
     toggles: [
-      { labels: ['Maior', 'Menor'], titles: ['Escala maior', 'Escala menor natural'], def: 0 },
+      {
+        labels: HARMONY_SCALES.map((s) => s.name),
+        titles: [
+          'Escala maior', 'Escala menor natural',
+          'Menor harmônica: a menor com a sétima maior, som "espanhol"/neoclássico',
+          'Menor melódica: a menor com sexta e sétima maiores, som de jazz',
+          'Dórico: menor com a sexta maior, o som do funk e do rock de jam',
+          'Frígio: menor com a segunda menor, som flamenco e de metal',
+          'Lídio: maior com a quarta aumentada, som "flutuante" de trilha de filme',
+          'Mixolídio: maior com a sétima menor, o som do blues-rock e do country',
+        ],
+        def: 0,
+        menu: true,
+      },
       { labels: ['Da música', 'Manual'], titles: ['Segue o tom da música escolhido na barra de cima', 'Usa o botão Tom e a chave Maior/Menor do pedal'], def: 0 },
     ] },
   { id: 'wah', name: 'Wah', color: '#9bd94a', post: false, only: 'guitar',
@@ -196,15 +253,41 @@ export const PEDALS: PedalDef[] = [
     { id: 'fuzzBender', name: 'Rasgado', color: '#8c8f3a', desc: 'Fuzz britânico de três transistores dos anos 60: médio rasgado e agressivo, mais cortante que o Germânio',
       params: [{ label: 'Fuzz', def: 0.6 }, { label: 'Tom', def: 0.5 }, { label: 'Nível', def: 0.5 }] },
   ], 'guitar'),
-  { id: 'univibe', name: 'Univibe', color: '#8a6e4b', post: false, only: 'guitar',
-    desc: 'O pulso "latejante" do fim dos anos 60: quatro fases em frequências diferentes varridas por uma lâmpada, com o redemoinho do chorus e a afinação balançando do vibrato ao mesmo tempo',
-    params: [{ label: 'Velocidade', def: 0.35 }, { label: 'Intens.', def: 0.65 }, { label: 'Volume', def: 0.5 }] },
+  { id: 'univibe', name: 'Univibe', color: '#8a6e4b', post: false, only: 'guitar', dropdowns: true,
+    desc: 'O pulso "latejante" do fim dos anos 60: quatro fases em frequências diferentes varridas por uma lâmpada, com o redemoinho do chorus e a afinação balançando do vibrato ao mesmo tempo · Vibrato: só a afinação balançando, sem o redemoinho · Brilhante: varre mais alto e mais rápido · Lâmpada Lenta: pulso escuro e arrastado',
+    params: [{ label: 'Velocidade', def: 0.35 }, { label: 'Intens.', def: 0.65 }, { label: 'Volume', def: 0.5 }],
+    toggles: [{
+      labels: UNIVIBE_KINDS.map((k) => k.name),
+      titles: [
+        'Chorus: o defasado com um pouco do direto, o redemoinho "latejante" clássico',
+        'Vibrato: só o sinal defasado, a afinação balança sem o redemoinho (a outra posição da chave do original)',
+        'Brilhante: as fases ficam mais altas e a lâmpada responde mais rápido, pulso mais nítido, perto de um phaser',
+        'Lâmpada Lenta: fases mais graves e lâmpada preguiçosa, pulso escuro e arrastado',
+      ],
+      def: 0,
+    }] },
   { id: 'eq', name: 'Equalizador', color: '#e9e9e4', post: false, faders: true,
-    desc: 'Equalizador gráfico de 7 bandas (±15 dB) e volume: depois dos drives, molda o timbre antes do amp (ex.: médios para solos, graves cortados para limpar)',
+    desc: 'Equalizador gráfico de 7 bandas (±15 dB) e volume: depois dos drives, molda o timbre antes do amp (ex.: médios para solos, graves cortados para limpar) · Tipo: Baixo (faixas do baixo), Musical (bandas largas, ±12 dB), Cirúrgico (bandas estreitas) ou Médios (tudo nos médios)',
     params: [
-      ...EQ_BANDS.map((f) => ({ label: `${fmtHz(f)}Hz`, short: fmtHz(f), def: 0.5, fmt: (v: number) => fmtDb((v - 0.5) * 30) })),
+      ...EQ_BANDS.map((f, i) => ({
+        label: `${fmtHz(f)}Hz`, short: fmtHz(f), def: 0.5,
+        fmt: (v: number, all: number[]) => fmtDb(eqDb(v, all[EQ_BANDS.length + 1])),
+        shortOf: (all: number[]) => fmtHz(eqKind(all[EQ_BANDS.length + 1]).bands[i]),
+      })),
       { label: 'Nível', short: 'Nív', def: 0.5, fmt: (v: number) => fmtDb((v - 0.5) * 30) },
-    ] },
+    ],
+    toggles: [{
+      labels: EQ_KINDS.map((k) => k.name),
+      titles: [
+        'Guitarra: 7 bandas de 100 Hz a 6,4 kHz, uma oitava cada',
+        'Baixo: 7 bandas de 40 Hz a 5 kHz, do subgrave ao estalo das cordas',
+        'Musical: bandas largas e ±12 dB, curvas suaves que dificilmente soam mal',
+        'Cirúrgico: bandas estreitas, para tirar ou realçar um ponto só (ressonância, chiado, microfonia)',
+        'Médios: 7 bandas de 250 Hz a 4 kHz, onde a guitarra aparece na mixagem',
+      ],
+      def: 0,
+      menu: true,
+    }] },
   { id: 'chorus', name: 'Chorus', color: '#5fb4ff', post: true, dropdowns: true,
     desc: 'Três vozes defasadas, abertas no estéreo · Analógico: quente e escuro como os chips BBD · Digital: brilhante e cristalino · Dimensão: só largura, quase sem balanço · Profundo: varredura funda e escura, "aquática" · Rack Anos 80: brilhante, largo e bem marcado · Ensemble: como o dos teclados de cordas e o CE-1, cada voz balança em dois ritmos ao mesmo tempo (lento e rápido) e o som fica largo e "coral"',
     params: [{ label: 'Velocidade', def: 0.3 }, { label: 'Profund.', def: 0.5 }, { label: 'Mix', def: 0.5 }],
@@ -860,18 +943,29 @@ function noiseGate(ctx: BaseAudioContext, put: Put): Fx {
   const sum = ctx.createGain();
   const clamp = ctx.createWaveShaper();
   clamp.curve = gateCurve('clamp');
+  // piso (Expansor): ganho = piso + (1 - piso) × abertura
+  const span = ctx.createGain();
+  const floor = ctx.createConstantSource();
+  floor.offset.value = 0;
+  floor.start(0);
   inp.connect(vca);
   inp.connect(pre).connect(rect).connect(env).connect(open);
   open.connect(fast).connect(sum);
   open.connect(rel).connect(sum);
-  sum.connect(clamp).connect(vca.gain);
+  sum.connect(clamp).connect(span).connect(vca.gain);
+  floor.connect(vca.gain);
   return {
     in: inp,
     out: vca,
-    set: ([thr, release]) => {
-      const db = -80 + thr * 50; // -80 dB a -30 dB
-      put(pre.gain, 0.4 / 10 ** (db / 20));
-      put(rel.frequency, 1 / (2 * Math.PI * (0.02 + release * 0.38))); // release de 20 ms a 400 ms
+    oscs: [floor],
+    set: (p) => {
+      // números de cada tipo em gateSettings (rt/pedalMath.ts); no Clássico: limiar de -80 a -30 dB, release de 20 a 400 ms
+      const s = gateSettings(p);
+      put(pre.gain, s.pre);
+      put(rel.frequency, 1 / (2 * Math.PI * s.release));
+      put(env.frequency, s.env);
+      put(span.gain, 1 - s.floor);
+      put(floor.offset, s.floor);
     },
   };
 }
@@ -1338,8 +1432,7 @@ function compPedal(ctx: BaseAudioContext, put: Put): Fx {
     in: inp,
     out: out,
     set: ([sus, lvl, att, blend, mode]) => {
-      const studio = (mode ?? 0) >= 0.5;
-      const { threshold, ratio, knee, attack, release, tone: toneHz } = compSettings(sus ?? 0.5, att ?? 0.35, studio);
+      const { threshold, ratio, knee, attack, release, tone: toneHz } = compSettings(sus ?? 0.5, att ?? 0.35, mode);
       put(c.threshold, threshold);
       put(c.ratio, ratio);
       put(c.knee, knee);
@@ -1380,16 +1473,18 @@ function univibePedal(ctx: BaseAudioContext, put: Put): Fx {
   return {
     in: inp,
     out,
-    set: ([rate, depth, vol]) => {
+    set: ([rate, depth, vol, kind]) => {
+      const k = univibeKind(kind);
       if (node) {
         put(node.parameters.get('rate')!, expMap(rate ?? 0.35, 0.4, 12));
         put(node.parameters.get('depth')!, depth ?? 0.65);
+        node.parameters.get('kind')!.value = kind ?? 0;
       }
       // chorus e vibrato juntos: o defasado na frente (a afinação balança) e um pouco do direto somado
       // (vales mais rasos que no chorus puro: o redemoinho fica por baixo); sem worklet: só o direto
-      put(dry.gain, node ? 0.3 : 1);
-      put(wet.gain, 0.7);
-      put(out.gain, (((vol ?? 0.5) * 2) / 1.4) * 1.1);
+      put(dry.gain, node ? k.dry : 1);
+      put(wet.gain, k.wet);
+      put(out.gain, (((vol ?? 0.5) * 2) / 1.4) * 1.1 * k.gain);
     },
   };
 }
@@ -2166,13 +2261,30 @@ function pitchPedalHQ(ctx: BaseAudioContext, put: Put): Fx {
   const inp = ctx.createGain(), out = ctx.createGain(), dry = ctx.createGain(), wet = ctx.createGain();
   const node = new AudioWorkletNode(ctx, 'mm-pitch', { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [1] });
   const tone = filter(ctx, 'lowpass', 9000); // arredonda o chiado que sobe junto na transposição para cima
+  const g1 = ctx.createGain();
   inp.connect(dry).connect(out);
-  inp.connect(node).connect(tone).connect(wet).connect(out);
+  inp.connect(node).connect(g1).connect(tone).connect(wet).connect(out);
+  /** segunda voz (Espelho, Dobra, Com Oitava): criada só quando um desses tipos é escolhido */
+  let voice2: { node: AudioWorkletNode; gain: GainNode } | null = null;
   return {
     in: inp,
     out,
-    set: ([interval, fine, mix]) => {
-      put(node.parameters.get('ratio')!, pitchRatio(interval ?? 1, fine ?? 0.5));
+    set: (p) => {
+      const [, , mix] = p;
+      const v = pitchVoices(p);
+      put(node.parameters.get('ratio')!, v.r1);
+      put(g1.gain, v.g1);
+      if (v.g2 > 0 && !voice2) {
+        const n2 = new AudioWorkletNode(ctx, 'mm-pitch', { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [1] });
+        const g2 = ctx.createGain();
+        g2.gain.value = 0;
+        inp.connect(n2).connect(g2).connect(tone);
+        voice2 = { node: n2, gain: g2 };
+      }
+      if (voice2) {
+        put(voice2.node.parameters.get('ratio')!, v.r2);
+        put(voice2.gain.gain, v.g2);
+      }
       const m = mix ?? 0.5;
       put(dry.gain, Math.min(1, 2 * (1 - m)));
       put(wet.gain, Math.min(1, 2 * m));
@@ -2214,8 +2326,10 @@ function pitchPedal(ctx: BaseAudioContext, put: Put): Fx {
     in: inp,
     out,
     oscs: [base, ...loops],
-    set: ([interval, fine, mix]) => {
-      const ratio = pitchRatio(interval ?? 1, fine ?? 0.5);
+    set: (p) => {
+      const [, , mix] = p;
+      // (sem worklets: só a primeira voz dos tipos de duas vozes)
+      const ratio = pitchVoices(p).r1;
       // velocidade da rampa: o atraso muda (1 - ratio) segundos por segundo
       const rate = (saw.duration * Math.abs(1 - ratio)) / PITCH_WINDOW;
       for (const s of loops) put(s.playbackRate, rate);
@@ -2383,7 +2497,7 @@ function harmonyPedal(ctx: BaseAudioContext, put: Put): Fx {
       const follow = (manual ?? 0) < 0.5 && song;
       const msg = {
         key: follow ? song!.root : harmonyKey(key ?? 0),
-        minor: follow ? song!.minor : (minor ?? 0) >= 0.5,
+        scale: harmonyScale(minor, follow ? song!.minor : undefined),
         offset: HARMONY_STEPS[harmonyStep(step ?? HARMONY_DEF)].deg,
       };
       const k = JSON.stringify(msg);
@@ -2412,11 +2526,12 @@ function octavePedal(ctx: BaseAudioContext, put: Put): Fx {
   return {
     in: inp,
     out,
-    set: ([direct, sub1, sub2]) => {
+    set: ([direct, sub1, sub2, kind]) => {
       put(dry.gain, (direct ?? 0.7) * 1.4);
       if (!node) return;
       put(node.parameters.get('sub1')!, (sub1 ?? 0.6) * 3);
       put(node.parameters.get('sub2')!, (sub2 ?? 0) * 3);
+      node.parameters.get('kind')!.value = kind ?? 0;
     },
   };
 }
@@ -2538,6 +2653,7 @@ function makePedal(ctx: BaseAudioContext, id: string, put: Put): Fx {
     case 'eq': {
       // uma banda de pico por fader (largura de ~1 oitava, como os EQs gráficos) e o volume no fim
       const bands = EQ_BANDS.map((f) => filter(ctx, 'peaking', f, 1.4));
+      // frequências e larguras conforme o tipo (EQ_KINDS em rt/pedalMath.ts)
       const level = ctx.createGain();
       for (let i = 1; i < bands.length; i++) bands[i - 1].connect(bands[i]);
       bands[bands.length - 1].connect(level);
@@ -2545,7 +2661,13 @@ function makePedal(ctx: BaseAudioContext, id: string, put: Put): Fx {
         in: bands[0],
         out: level,
         set: (p) => {
-          bands.forEach((b, i) => put(b.gain, ((p[i] ?? 0.5) - 0.5) * 30));
+          const kind = p[EQ_BANDS.length + 1];
+          const k = eqKind(kind);
+          bands.forEach((b, i) => {
+            put(b.frequency, k.bands[i]);
+            put(b.Q, k.q);
+            put(b.gain, eqDb(p[i], kind));
+          });
           put(level.gain, 10 ** ((((p[EQ_BANDS.length] ?? 0.5) - 0.5) * 30) / 20));
         },
       };

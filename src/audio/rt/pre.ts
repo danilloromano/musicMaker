@@ -1,7 +1,7 @@
 // Pedais de antes do amp (mono), como os do rack do app (amp.ts): mesmos filtros, curvas e valores.
 import { Curve } from './curves';
 import { Biquad, Highpass1, Shaper, applyGain, tiny } from './dsp';
-import { BASS_OD, COMP_REF, DIST_ORANGE, EQ_BANDS, FUZZ_BENDER, HARMONY_DEF, HARMONY_STEPS, OD_BLUE, OD_WHITE, TREBLE_BOOST, compSettings, envFilterSettings, expMap, harmonyKey, harmonyStep, pitchRatio, wahSettings } from './pedalMath';
+import { BASS_OD, COMP_REF, DIST_ORANGE, EQ_BANDS, eqDb, eqKind, FUZZ_BENDER, HARMONY_DEF, HARMONY_STEPS, OD_BLUE, OD_WHITE, TREBLE_BOOST, compSettings, envFilterSettings, expMap, harmonyKey, harmonyScale, harmonyStep, gateSettings, pitchVoices, univibeKind, wahSettings } from './pedalMath';
 import { HarmonyCore, OctaveCore, PitchCore, UnivibeCore } from './cores';
 import { Fx, add, copy, f32, gateTable, num, scale } from './base';
 
@@ -13,23 +13,30 @@ class Gate extends Fx {
   private rect = new Shaper(gateTable('rect'), this.sr);
   private open = new Shaper(gateTable('open'), this.sr);
   private clamp = new Shaper(gateTable('clamp'), this.sr);
-  private envLp = this.bq('lowpass', 150);
+  private envLp = this.vb('lowpass', 150);
   private fast = this.bq('lowpass', 1 / (2 * Math.PI * 0.001));
   private rel = this.vb('lowpass', 5);
+  private floor = this.p(0);
   run(b: Float64Array, n: number) {
-    const rel = this.rel;
+    const rel = this.rel, envLp = this.envLp;
     rel.update();
+    envLp.update();
     const g0 = this.pre.prev, dg = (this.pre.value - g0) / n;
+    const f0 = this.floor.prev, df = (this.floor.value - f0) / n;
     for (let i = 0; i < n; i++) {
-      const e = this.envLp.tick(this.rect.tick(b[i] * (g0 + dg * (i + 1))));
+      const e = envLp.bq.tick(this.rect.tick(b[i] * (g0 + dg * (i + 1))));
       const o = this.open.tick(e);
-      b[i] *= this.clamp.tick(this.fast.tick(o) + rel.bq.tick(o));
+      const fl = f0 + df * (i + 1);
+      b[i] *= fl + (1 - fl) * this.clamp.tick(this.fast.tick(o) + rel.bq.tick(o));
     }
   }
-  set([thr, release]: number[], snap: boolean) {
-    const db = -80 + num(thr, 0.4) * 50;
-    this.pre.set(0.4 / 10 ** (db / 20), snap);
-    this.rel.f.set(1 / (2 * Math.PI * (0.02 + num(release, 0.3) * 0.38)), snap);
+  set(p: number[], snap: boolean) {
+    // números de cada tipo em gateSettings (rt/pedalMath.ts)
+    const s = gateSettings(p);
+    this.pre.set(s.pre, snap);
+    this.rel.f.set(1 / (2 * Math.PI * s.release), snap);
+    this.envLp.f.set(s.env, snap);
+    this.floor.set(s.floor, snap);
   }
 }
 
@@ -307,7 +314,13 @@ class GraphicEq extends Fx {
     applyGain(b, n, this.level);
   }
   set(p: number[], snap: boolean) {
-    this.bands.forEach((x, i) => x.db.set((num(p[i], 0.5) - 0.5) * 30, snap));
+    const kind = p[EQ_BANDS.length + 1];
+    const k = eqKind(kind);
+    this.bands.forEach((x, i) => {
+      x.f.set(k.bands[i], snap);
+      x.setQ(k.q);
+      x.db.set(eqDb(p[i], kind), snap);
+    });
     this.level.set(10 ** (((num(p[EQ_BANDS.length], 0.5) - 0.5) * 30) / 20), snap);
   }
 }
@@ -694,7 +707,7 @@ class Comp extends Fx {
   private dry = this.p(0);
   private wet = this.p(1);
   private out = this.p(1);
-  private s = compSettings(0.5, 0.35, false);
+  private s = compSettings(0.5, 0.35, 0);
   run(b: Float64Array, n: number) {
     copy(b, this.dryBuf, n);
     applyGain(this.dryBuf, n, this.dry);
@@ -706,8 +719,7 @@ class Comp extends Fx {
     applyGain(b, n, this.out);
   }
   set([sus, lvl, att, blend, mode]: number[], snap: boolean) {
-    const studio = num(mode, 0) >= 0.5;
-    const s = (this.s = compSettings(num(sus, 0.5), num(att, 0.35), studio));
+    const s = (this.s = compSettings(num(sus, 0.5), num(att, 0.35), num(mode, 0)));
     this.tone.f.set(s.tone, snap);
     const slope = 1 - 1 / s.ratio;
     const reduction = Math.max(0, (COMP_REF - s.threshold) * slope);
@@ -733,7 +745,8 @@ class Octave extends Fx {
     applyGain(b, n, this.dry);
     add(b, this.sub, n);
   }
-  set([direct, sub1, sub2]: number[], snap: boolean) {
+  set([direct, sub1, sub2, kind]: number[], snap: boolean) {
+    this.core.setKind(num(kind, 0));
     this.dry.set(num(direct, 0.7) * 1.4, snap);
     this.g1.set(num(sub1, 0.6) * 3, snap);
     this.g2.set(num(sub2, 0) * 3, snap);
@@ -743,21 +756,38 @@ class Octave extends Fx {
 /** Pitch (pitchPedalHQ): direto + transposto (WSOLA) com o agudo arredondado. */
 class Pitch extends Fx {
   private core = new PitchCore(this.sr);
+  /** segunda voz (Espelho, Dobra, Com Oitava): criada só quando um desses tipos é escolhido */
+  private core2: PitchCore | null = null;
   private wetBuf = this.buf();
+  private buf2 = this.buf();
   private tone = this.bq('lowpass', 9000);
   private ratio = this.p(2);
+  private ratio2 = this.p(1);
+  private g1 = this.p(1);
+  private g2 = this.p(0);
   private dry = this.p();
   private wet = this.p();
   run(b: Float64Array, n: number) {
     this.core.process(b, [this.wetBuf], n, f32(this.ratio));
+    applyGain(this.wetBuf, n, this.g1);
+    if (this.core2) {
+      this.core2.process(b, [this.buf2], n, f32(this.ratio2));
+      applyGain(this.buf2, n, this.g2);
+      add(this.wetBuf, this.buf2, n);
+    }
     this.tone.run(this.wetBuf, n);
     applyGain(this.wetBuf, n, this.wet);
     applyGain(b, n, this.dry);
     add(b, this.wetBuf, n);
   }
-  set([interval, fine, mix]: number[], snap: boolean) {
-    this.ratio.set(pitchRatio(num(interval, 1), num(fine, 0.5)), snap);
-    const m = num(mix, 0.5);
+  set(p: number[], snap: boolean) {
+    const v = pitchVoices(p);
+    this.ratio.set(v.r1, snap);
+    this.g1.set(v.g1, snap);
+    if (v.g2 > 0 && !this.core2) this.core2 = new PitchCore(this.sr);
+    this.ratio2.set(v.r2, snap);
+    this.g2.set(v.g2, snap);
+    const m = num(p[2], 0.5);
     this.dry.set(Math.min(1, 2 * (1 - m)), snap);
     this.wet.set(Math.min(1, 2 * m), snap);
   }
@@ -778,7 +808,7 @@ class Harmony extends Fx {
     const song = num(manual, 0) < 0.5 ? this.env.song : null;
     const msg = {
       key: song ? song.root : harmonyKey(num(key, 0)),
-      minor: song ? song.minor : num(minor, 0) >= 0.5,
+      scale: harmonyScale(num(minor, 0), song ? song.minor : undefined),
       offset: HARMONY_STEPS[harmonyStep(num(step, HARMONY_DEF))].deg,
     };
     const k = JSON.stringify(msg);
@@ -797,17 +827,25 @@ class Univibe extends Fx {
   private rate = this.p(2);
   private depth = this.p(0.65);
   private out = this.p();
+  private dry = this.p(0.3);
+  private wet = this.p(0.7);
   run(b: Float64Array, n: number) {
     scale(b, n, 1.4);
     this.sat.run(b, n);
     this.core.process(b, [this.wetBuf], n, f32(this.rate), f32(this.depth));
-    for (let i = 0; i < n; i++) b[i] = b[i] * 0.3 + this.wetBuf[i] * 0.7;
+    applyGain(b, n, this.dry);
+    applyGain(this.wetBuf, n, this.wet);
+    add(b, this.wetBuf, n);
     applyGain(b, n, this.out);
   }
-  set([rate, depth, vol]: number[], snap: boolean) {
+  set([rate, depth, vol, kind]: number[], snap: boolean) {
+    const k = univibeKind(num(kind, 0));
+    this.core.setKind(num(kind, 0));
     this.rate.set(expMap(num(rate, 0.35), 0.4, 12), snap);
     this.depth.set(num(depth, 0.65), snap);
-    this.out.set(((num(vol, 0.5) * 2) / 1.4) * 1.1, snap);
+    this.dry.set(k.dry, snap);
+    this.wet.set(k.wet, snap);
+    this.out.set(((num(vol, 0.5) * 2) / 1.4) * 1.1 * k.gain, snap);
   }
 }
 

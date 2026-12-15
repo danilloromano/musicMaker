@@ -156,11 +156,13 @@ class OctaveProcessor extends AudioWorkletProcessor {
     return [
       { name: 'sub1', defaultValue: 0, minValue: 0, maxValue: 4, automationRate: 'k-rate' },
       { name: 'sub2', defaultValue: 0, minValue: 0, maxValue: 4, automationRate: 'k-rate' },
+      { name: 'kind', defaultValue: 0, minValue: 0, maxValue: 16, automationRate: 'k-rate' },
     ];
   }
   private core = new OctaveCore(sampleRate);
   process(inputs: Float32Array[][], outputs: Float32Array[][], params: Record<string, Float32Array>) {
     const n = outputs[0][0].length;
+    this.core.setKind(params.kind[0]);
     this.core.process(mono(inputs[0], n), outputs[0], n, params.sub1[0], params.sub2[0]);
     return true;
   }
@@ -226,11 +228,13 @@ class UnivibeProcessor extends AudioWorkletProcessor {
     return [
       { name: 'rate', defaultValue: 2, minValue: 0.1, maxValue: 15, automationRate: 'k-rate' },
       { name: 'depth', defaultValue: 0.7, minValue: 0, maxValue: 1, automationRate: 'k-rate' },
+      { name: 'kind', defaultValue: 0, minValue: 0, maxValue: 16, automationRate: 'k-rate' },
     ];
   }
   private core = new UnivibeCore(sampleRate);
   process(inputs: Float32Array[][], outputs: Float32Array[][], params: Record<string, Float32Array>) {
     const n = outputs[0][0].length;
+    this.core.setKind(params.kind[0]);
     this.core.process(mono(inputs[0], n), outputs[0], n, params.rate[0], params.depth[0]);
     return true;
   }

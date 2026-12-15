@@ -1,4 +1,5 @@
 // Núcleos de DSP dos pedais que processam amostra a amostra: octaver, harmonizador, delay reverso, phaser,
+import { HARMONY_SCALES, OCTAVE_KINDS, octaveKind, UNIVIBE_KINDS, univibeKind } from './pedalMath';
 // univibe e pitch shifter. Sem dependência do navegador: os AudioWorklets do app (dsp/master.worklet.ts) e o
 // motor de baixa latência (rt/rig.ts) usam estas mesmas classes, então soam igual.
 //
@@ -19,10 +20,14 @@ const tiny = (v: number) => (v < 1e-30 && v > -1e-30 ? 0 : v);
  */
 export class OctaveCore {
   private hpA: number;
-  private lpA: number;
-  private postA: number;
+  private lpA = 0;
+  private postA = 0;
   private att: number;
-  private rel: number;
+  private rel = 0;
+  private ring = false;
+  private gain = 1;
+  /** tipo em uso (OCTAVE_KINDS; -1 = ainda não ajustado) */
+  private kind = -1;
   private hpX = 0;
   private hpY = 0;
   private lp1 = 0;
@@ -33,15 +38,26 @@ export class OctaveCore {
   private ff2 = 1;
   private o1 = 0;
   private o2 = 0;
-  constructor(sr: number) {
-    const a = (f: number) => Math.exp((-2 * Math.PI * f) / sr);
-    this.hpA = a(45); // tira grave inaudível/DC antes de detectar
-    this.lpA = a(650); // rastreamento: deixa a fundamental dominar (notas de baixo e guitarra)
-    this.postA = a(700); // arredonda as quinas da quadrada (grave redondo, sem zumbido)
+  constructor(private sr: number) {
+    this.hpA = Math.exp((-2 * Math.PI * 45) / sr); // tira grave inaudível/DC antes de detectar
     this.att = Math.exp(-1 / (sr * 0.001));
-    this.rel = Math.exp(-1 / (sr * 0.06));
+    this.setKind(0);
   }
-  process(x: Buf, outs: Buf[], n: number, g1: number, g2: number) {
+  /** Tipo do som (valor do menu Tipo: OCTAVE_KINDS em pedalMath.ts). */
+  setKind(v: number) {
+    const k = octaveKind(v);
+    const i = OCTAVE_KINDS.indexOf(k);
+    if (i === this.kind) return;
+    this.kind = i;
+    const a = (f: number) => Math.exp((-2 * Math.PI * f) / this.sr);
+    this.lpA = a(k.track); // rastreamento: deixa a fundamental dominar (notas de baixo e guitarra)
+    this.postA = a(k.post); // arredonda as quinas da quadrada (grave redondo, sem zumbido)
+    this.rel = Math.exp(-1 / (this.sr * k.rel));
+    this.ring = k.ring;
+    this.gain = k.gain;
+  }
+  process(x: Buf, outs: Buf[], n: number, g1In: number, g2In: number) {
+    const g1 = g1In * this.gain, g2 = g2In * this.gain;
     for (let i = 0; i < n; i++) {
       // passa-altas de 1ª ordem
       const hp = this.hpA * (this.hpY + x[i] - this.hpX);
@@ -62,7 +78,8 @@ export class OctaveCore {
       } else if (this.high && t < -h) this.high = false;
       // abaixo de ~-66 dB não há nota: cala as oitavas (sem "ronco" do flip-flop no silêncio)
       const gate = this.env > 5e-4 ? 1 : 0;
-      const a = this.env * gate;
+      // Fuzz: o sinal (sem o grave inaudível) vezes a quadrada, o "anel" sujo; senão a quadrada segue o volume
+      const a = this.ring ? hp * gate : this.env * gate;
       this.o1 = a * this.ff1 + (this.o1 - a * this.ff1) * this.postA;
       this.o2 = a * this.ff2 + (this.o2 - a * this.ff2) * this.postA;
       const y = g1 * this.o1 + g2 * this.o2;
@@ -71,15 +88,9 @@ export class OctaveCore {
   }
 }
 
-/** Escalas do harmonizador (semitons a partir da tônica). */
-const SCALES = [
-  [0, 2, 4, 5, 7, 9, 11], // maior
-  [0, 2, 3, 5, 7, 8, 10], // menor natural
-];
-
 /** Semitons da voz de harmonia para a nota `note` (MIDI), `offset` graus acima/abaixo na escala do tom. */
-function harmonySemis(note: number, key: number, minor: boolean, offset: number): number {
-  const scale = SCALES[minor ? 1 : 0];
+function harmonySemis(note: number, key: number, scaleIdx: number, offset: number): number {
+  const scale = (HARMONY_SCALES[scaleIdx] ?? HARMONY_SCALES[0]).steps;
   const pc = (((note - key) % 12) + 12) % 12;
   // grau da escala da nota tocada (nota fora da escala: o grau mais próximo abaixo)
   let i = 6;
@@ -91,7 +102,8 @@ function harmonySemis(note: number, key: number, minor: boolean, offset: number)
 
 export interface HarmonySettings {
   key: number;
-  minor: boolean;
+  /** índice em HARMONY_SCALES (rt/pedalMath.ts) */
+  scale: number;
   offset: number;
 }
 
@@ -104,7 +116,7 @@ export interface HarmonySettings {
  */
 export class HarmonyCore {
   private key = 0;
-  private minor = false;
+  private scale = 0;
   private offset = 2;
   // sinal guardado para as vozes lerem com atraso
   private ring = new Float32Array(16384);
@@ -135,7 +147,7 @@ export class HarmonyCore {
   }
   setKey(m: HarmonySettings) {
     this.key = m.key;
-    this.minor = m.minor;
+    this.scale = m.scale;
     this.offset = m.offset;
     this.updateRatio();
   }
@@ -143,7 +155,7 @@ export class HarmonyCore {
     if (!this.period) return;
     const f = this.sr / this.period;
     const note = Math.round(69 + 12 * Math.log2(f / 440));
-    this.ratio = 2 ** (harmonySemis(note, this.key, this.minor, this.offset) / 12);
+    this.ratio = 2 ** (harmonySemis(note, this.key, this.scale, this.offset) / 12);
   }
   /** YIN sobre o sinal reduzido: devolve o período (amostras na taxa cheia) ou 0 se não há nota clara. */
   private detect(): number {
@@ -349,15 +361,25 @@ export class PhaserCore {
  */
 export class UnivibeCore {
   /** frequência de cada estágio com a lâmpada apagada (Hz) */
-  private readonly base = [55, 210, 680, 2400];
+  private base: readonly number[] = UNIVIBE_KINDS[0].base;
   private phase = 0;
   private lamp = 0;
-  private readonly up: number;
-  private readonly down: number;
+  private up = 0;
+  private down = 0;
+  private kind = -1;
   private st = new Float64Array(8);
   constructor(private sr: number) {
-    this.up = Math.exp(-1 / (sr * 0.012)); // fotocélula: responde em ~12 ms à luz
-    this.down = Math.exp(-1 / (sr * 0.07)); // e demora ~70 ms para "esquecer"
+    this.setKind(0);
+  }
+  /** Tipo (valor do menu Tipo: UNIVIBE_KINDS em pedalMath.ts): estágios e tempos da fotocélula. */
+  setKind(v: number) {
+    const k = univibeKind(v);
+    const i = UNIVIBE_KINDS.indexOf(k);
+    if (i === this.kind) return;
+    this.kind = i;
+    this.base = k.base;
+    this.up = Math.exp(-1 / (this.sr * k.up)); // fotocélula: quanto demora para responder à luz
+    this.down = Math.exp(-1 / (this.sr * k.down)); // e para "esquecer"
   }
   process(x: Buf, outs: Buf[], n: number, rate: number, depth: number) {
     const sr = this.sr;
