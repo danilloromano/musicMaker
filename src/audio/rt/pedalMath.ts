@@ -1,6 +1,7 @@
 // Conversão dos botões dos pedais (0..1) para valores do circuito, sem dependência do navegador: usada pelo
 // rack do app (amp.ts) e pelo motor de baixa latência (rt/rig.ts).
 
+import type { Curve } from './curves';
 export const expMap = (v: number, a: number, b: number) => a * (b / a) ** v;
 
 /** Tons do harmonizador e intervalos (em graus da escala: 2 = terça, 4 = quinta, 7 = oitava). */
@@ -146,3 +147,23 @@ export function compSettings(sus: number, att: number, studio: boolean) {
     tone: studio ? 20000 : 6500,
   };
 }
+
+// ---------- Modelos de drive que reaproveitam circuitos (os mesmos números nos dois motores) ----------
+
+/** Drive simples: [passa-altas de entrada (Hz), faixa de ganho, curva, tom de (Hz), tom até (Hz), nível de saída] */
+type DriveArgs = [number, number, Curve, number, number, number];
+/** Overdrive com o limpo somado (diodos na realimentação): ver FeedbackDrive em pre.ts */
+interface FeedbackArgs { min: number; range: number; curve: Curve; bassCut: number; hump: [number, number]; toneA: number; toneB: number; out: number }
+
+/** treble booster de germânio (estilo Rangemaster): corta o grave antes e satura de leve */
+export const TREBLE_BOOST: DriveArgs = [700, 18, 'germAsym', 3000, 14000, 0.55];
+/** overdrive aberto sem calombo de médios (estilo Blues Driver) */
+export const OD_BLUE: FeedbackArgs = { min: 6, range: 150, curve: 'hard', bassCut: 1, hump: [1000, 0.5], toneA: 2000, toneB: 11000, out: 0.394 };
+/** overdrive de MOSFET com muito ganho (estilo OCD) */
+export const OD_WHITE: FeedbackArgs = { min: 15, range: 230, curve: 'asym', bassCut: 2, hump: [1400, 2], toneA: 1500, toneB: 9000, out: 0.398 };
+/** distorção de diodos brilhante (estilo DS-1) */
+export const DIST_ORANGE: DriveArgs = [110, 320, 'diode', 1500, 11000, 0.272];
+/** fuzz de três transistores (estilo Tone Bender MkII): grave cortado e médio rasgado */
+export const FUZZ_BENDER: DriveArgs = [220, 500, 'germAsym', 1000, 8000, 0.292];
+/** overdrive de baixo: o clipado sem grave somado ao limpo inteiro */
+export const BASS_OD: FeedbackArgs = { min: 5, range: 80, curve: 'soft', bassCut: 0, hump: [800, 2], toneA: 1500, toneB: 8000, out: 0.151 };

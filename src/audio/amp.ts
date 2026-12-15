@@ -5,6 +5,7 @@ import { workletsReady } from './master';
 import { Curve, GateCurve, curveFn, gateCurveFn, sampleCurve } from './rt/curves';
 import {
   COMP_REF, EQ_BANDS, HARMONY_DEF, HARMONY_STEPS, KEY_NAMES, REVERB_TYPES, ROTORS, ReverbType, ENSEMBLE, compSettings, DELAY_DIVS, delayDiv, ensembleSettings, envFilterSettings, delaySeconds,
+  BASS_OD, DIST_ORANGE, FUZZ_BENDER, OD_BLUE, OD_WHITE, TREBLE_BOOST,
   expMap, freeDelay, harmonyKey, harmonyStep, lfoHarmonics, pitchRatio, pitchSemis, reverbStep, reverbType, rotarySpeed, tremCurveFn, wahFreq,
 } from './rt/pedalMath';
 export { pitchSemis };
@@ -125,6 +126,8 @@ export const PEDALS: PedalDef[] = [
         { label: 'Tom', def: 0.55 },
         { label: 'Nível', def: 0.5 },
       ] },
+    { id: 'boostTreble', name: 'Agudos', color: '#d8c8a0', desc: 'Treble booster de germânio dos anos 60: tira o grave e empurra os médios-agudos, o amp britânico quebra cantando',
+      params: [{ label: 'Ganho', def: 0.5 }, { label: 'Tom', def: 0.5 }, { label: 'Nível', def: 0.5 }] },
   ]),
   // Drives de baixo: todos misturam o limpo (Blend) para o grave não perder corpo. Pré DI ≈ SansAmp Bass
   // Driver, Moderno ≈ Darkglass B7K.
@@ -135,16 +138,24 @@ export const PEDALS: PedalDef[] = [
       params: [{ label: 'Drive', def: 0.5 }, { label: 'Blend', def: 0.6 }, { label: 'Grunt', def: 0.5 }, { label: 'Ataque', def: 0.5 }, { label: 'Nível', def: 0.5 }] },
     { id: 'bdFuzz', name: 'Fuzz', color: '#5a8a3c', desc: 'Fuzz de baixo áspero, com o limpo por baixo para o grave não sumir',
       params: [{ label: 'Fuzz', def: 0.6 }, { label: 'Blend', def: 0.5 }, { label: 'Tom', def: 0.5 }, { label: 'Nível', def: 0.5 }] },
+    { id: 'bdOd', name: 'Overdrive', color: '#c07a2a', desc: 'Overdrive valvulado de baixo: só a parte de cima satura, o grave passa inteiro e limpo',
+      params: [{ label: 'Drive', def: 0.4 }, { label: 'Tom', def: 0.5 }, { label: 'Nível', def: 0.5 }] },
   ], 'bass'),
   // Overdrive, distorção e fuzz: um pedal de cada, com vários circuitos clássicos dentro (os nomes na tela
   // são genéricos de propósito). Dourado ≈ Klon Centaur, Verde ≈ Ibanez TS808, Amarelo ≈ Boss SD-1;
   // Preta ≈ ProCo RAT, Britânica ≈ Marshall Guv'nor, Metal ≈ Boss MT-2; Muff ≈ Big Muff Pi, Germânio ≈ Fuzz Face.
+  // Depois: Azul ≈ Boss BD-2, Branco ≈ Fulltone OCD, Laranja ≈ Boss DS-1, Rasgado ≈ Tone Bender MkII, Agudos (booster)
+  // ≈ Rangemaster; esses reaproveitam circuitos daqui com outros valores (rt/pedalMath.ts).
   group('overdrive', 'Overdrive', [
     { id: 'odGold', name: 'Dourado', color: '#d9b44a', desc: 'Transparente: mistura o limpo com o sujo, mantém os graves',
       params: [{ label: 'Ganho', def: 0.35 }, { label: 'Agudos', def: 0.5 }, { label: 'Nível', def: 0.55 }] },
     { id: 'odGreen', name: 'Verde', color: '#5cc25a', desc: 'Médios na frente, grave enxuto, saturação macia',
       params: [{ label: 'Drive', def: 0.4 }, { label: 'Tom', def: 0.5 }, { label: 'Nível', def: 0.5 }] },
     { id: 'odYellow', name: 'Amarelo', color: '#f2d33c', desc: 'Clipagem assimétrica: mais brilho e harmônicos pares',
+      params: [{ label: 'Drive', def: 0.45 }, { label: 'Tom', def: 0.5 }, { label: 'Nível', def: 0.5 }] },
+    { id: 'odBlue', name: 'Azul', color: '#3b7fd9', desc: 'Aberto e dinâmico, sem o calombo de médios: soa como um amp valvulado quebrando, com o grave inteiro',
+      params: [{ label: 'Ganho', def: 0.4 }, { label: 'Tom', def: 0.5 }, { label: 'Nível', def: 0.5 }] },
+    { id: 'odWhite', name: 'Branco', color: '#e8e6df', desc: 'Clipagem de MOSFET: mais ganho, ataque firme e médios abertos; vai do crunch ao quase-distorção',
       params: [{ label: 'Drive', def: 0.45 }, { label: 'Tom', def: 0.5 }, { label: 'Nível', def: 0.5 }] },
   ], 'guitar'),
   group('distortion', 'Distorção', [
@@ -156,6 +167,8 @@ export const PEDALS: PedalDef[] = [
       params: [{ label: 'Ganho', def: 0.5 }, { label: 'Tom', def: 0.5 }, { label: 'Nível', def: 0.5 }] },
     { id: 'distMetal', name: 'Metal', color: '#9aa0a6', desc: 'Dois estágios de ganho altíssimo e EQ ativo: médios cavados para metal, ou no máximo para solos',
       params: [{ label: 'Drive', def: 0.6 }, { label: 'Médios', def: 0.3 }, { label: 'Agudos', def: 0.55 }, { label: 'Nível', def: 0.5 }] },
+    { id: 'distOrange', name: 'Laranja', color: '#ff7a1a', desc: 'Distorção de diodos brilhante e rasgada: agudo afiado e grave enxuto, o clássico de punk e grunge',
+      params: [{ label: 'Distorção', def: 0.5 }, { label: 'Tom', def: 0.5 }, { label: 'Nível', def: 0.5 }] },
   ], 'guitar'),
   group('fuzzbox', 'Fuzz', [
     { id: 'fuzz', name: 'Clássico', color: '#e8564a', desc: 'Fuzz de silício áspero e cheio',
@@ -164,6 +177,8 @@ export const PEDALS: PedalDef[] = [
       params: [{ label: 'Sustain', def: 0.6 }, { label: 'Tom', def: 0.5 }, { label: 'Volume', def: 0.5 }] },
     { id: 'fuzzGerm', name: 'Germânio', color: '#b0412e', desc: 'Fuzz redondo e quente dos anos 60; limpa quando você toca mais leve',
       params: [{ label: 'Fuzz', def: 0.65 }, { label: 'Volume', def: 0.5 }] },
+    { id: 'fuzzBender', name: 'Rasgado', color: '#8c8f3a', desc: 'Fuzz britânico de três transistores dos anos 60: médio rasgado e agressivo, mais cortante que o Germânio',
+      params: [{ label: 'Fuzz', def: 0.6 }, { label: 'Tom', def: 0.5 }, { label: 'Nível', def: 0.5 }] },
   ], 'guitar'),
   { id: 'univibe', name: 'Univibe', color: '#8a6e4b', post: false, only: 'guitar',
     desc: 'O pulso "latejante" do fim dos anos 60: quatro fases em frequências diferentes varridas por uma lâmpada, com o redemoinho do chorus e a afinação balançando do vibrato ao mesmo tempo',
@@ -2352,6 +2367,13 @@ function makePedal(ctx: BaseAudioContext, id: string, put: Put): Fx {
     case 'fuzzMuff': return muffFuzz(ctx, put);
     case 'fuzzGerm': return germFuzz(ctx, put);
     case 'fuzz': return drivePedal(ctx, put, 60, 600, 'asym', 700, 6000, 0.25);
+    // os modelos abaixo reaproveitam circuitos (os mesmos números em rt/pre.ts)
+    case 'boostTreble': return drivePedal(ctx, put, ...TREBLE_BOOST);
+    case 'odBlue': return feedbackDrive(ctx, put, OD_BLUE);
+    case 'odWhite': return feedbackDrive(ctx, put, OD_WHITE);
+    case 'distOrange': return drivePedal(ctx, put, ...DIST_ORANGE);
+    case 'fuzzBender': return drivePedal(ctx, put, ...FUZZ_BENDER);
+    case 'bdOd': return feedbackDrive(ctx, put, BASS_OD);
     case 'chorus': return chorusWithEnsemble(ctx, put);
     case 'rotary': return rotaryPedal(ctx, put);
     case 'univibe': return univibePedal(ctx, put);
