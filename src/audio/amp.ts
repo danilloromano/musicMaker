@@ -816,6 +816,43 @@ export const RIG_PRESETS: { name: string; make: () => AmpRig }[] = tlAll([
     reverb: [0.45, 0.45, 0.25, 0],
   }) },
   { name: 'Lo-fi', make: () => preset('crunch', { gain: 0.4, bass: 0.3 }, '1x8', { tremolo: [0.35, 0.35] }) },
+  // jazz: amp de jazz redondo, caixa fechada pequena, compressor leve e um pouco de sala
+  { name: 'Jazz', make: () => preset('jazz', { gain: 0.3, bass: 0.55, mid: 0.5, treble: 0.35 }, '1x12c', { comp: [0.35, 0.5], reverb: [0.3, 0.4, 0.15, 0] }) },
+  // country: combo americano limpo, compressor firme, booster de agudos e eco curto (slapback)
+  { name: 'Country', make: () => preset('deluxe', { gain: 0.3, bass: 0.45, mid: 0.5, treble: 0.65 }, '2x10', {
+    comp: [0.65, 0.5],
+    boost: { model: 'boostTreble', p: [0.3, 0.5, 0.5] },
+    delay: [0.08, 0.1, 0.25, 0, 0, 0, 0, 0],
+  }) },
+  // wah rock: britânico no crunch com o wah no pedal meio aberto
+  { name: 'Wah Rock', make: () => preset('crunch', { gain: 0.6, bass: 0.5, mid: 0.6, treble: 0.55, master: 0.7 }, '4x12v', { wah: [0.55, 0.5, 0.5, 0, 0] }) },
+  // blues com univibe: combo americano quebrando, overdrive dourado e o pulso do univibe
+  { name: 'Blues com Univibe', make: () => preset('deluxe', { gain: 0.45, bass: 0.5, mid: 0.6, treble: 0.55 }, '4x10', {
+    overdrive: { model: 'odGold', p: [0.4, 0.5, 0.55] },
+    univibe: [0.3, 0.65, 0.5],
+    reverb: [0.3, 0.45, 0.2, 0],
+  }) },
+  // grunge: distorção preta num britânico com médios cavados
+  { name: 'Grunge', make: () => preset('crunch', { gain: 0.45, bass: 0.6, mid: 0.4, treble: 0.55 }, '4x12', { gate: [0.4, 0.25], distortion: { model: 'distBlack', p: [0.6, 0.4, 0.5] } }) },
+  // punk: britânico modificado com a distorção laranja e médios na cara
+  { name: 'Punk', make: () => preset('plexiMod', { gain: 0.5, bass: 0.55, mid: 0.65, treble: 0.6 }, '4x12', { gate: [0.45, 0.2], distortion: { model: 'distOrange', p: [0.55, 0.55, 0.5] } }) },
+  // garagem: tweed sujo com o fuzz de bateria fraca, áspero e cortando
+  { name: 'Garagem', make: () => preset('tweed', { gain: 0.4, bass: 0.45, mid: 0.6, treble: 0.6 }, '2x12', { fuzzbox: { model: 'fuzzGated', p: [0.6, 0.45, 0.5] }, reverb: [0.25, 0.45, 0.2, 0] }) },
+  // shoegaze: muralha de fuzz com vibrato, eco longo e muita sala
+  { name: 'Shoegaze', make: () => preset('classA', { gain: 0.35, bass: 0.5, mid: 0.5, treble: 0.55 }, '2x12', {
+    fuzzbox: { model: 'fuzzMuff', p: [0.7, 0.45, 0.5] },
+    vibrato: [0.3, 0.25],
+    delay: [0.55, 0.5, 0.3, 0, 0, 0, 0, 0],
+    reverb: [0.8, 0.45, 0.45, 0],
+  }) },
+  // metal industrial: alto ganho alemão com a distorção industrial na frente e gate bem fechado
+  { name: 'Metal Industrial', make: () => preset('german', { gain: 0.45, bass: 0.55, mid: 0.5, treble: 0.6 }, '4x12', { gate: [0.6, 0.1], distortion: { model: 'distIndustrial', p: [0.5, 0.45, 0.5] } }) },
+  // solo harmonizado: lead californiano com a terça acima no tom da música (duas guitarras em harmonia)
+  { name: 'Solo Harmonizado', make: () => preset('mark', { gain: 0.6, bass: 0.45, mid: 0.6, treble: 0.55 }, '4x12', {
+    gate: [0.4, 0.25],
+    harmony: [0, HARMONY_DEF, 0.6],
+    delay: [0.4, 0.25, 0.2, 0, 0, 0, 0, 0],
+  }) },
   { name: 'Baixo', make: () => preset('bass', { gain: 0.25, bass: 0.55 }, '8x10b', { comp: [0.5, 0.5] }) },
   { name: 'Baixo Rock', make: () => preset('bass', { gain: 0.35, bass: 0.55, mid: 0.55 }, '4x10b', {
     comp: [0.5, 0.5],
