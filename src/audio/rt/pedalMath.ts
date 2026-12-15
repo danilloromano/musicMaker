@@ -573,6 +573,12 @@ export const DIST_VINTAGE: DriveArgs = [60, 180, 'germ', 2000, 8000, 0.28];
 export const DIST_LEAD: DriveArgs = [150, 400, 'soft', 2000, 7000, 0.28];
 /** distorção industrial: clipagem dura com muito agudo, áspera e cortante */
 export const DIST_INDUSTRIAL: DriveArgs = [200, 600, 'hard', 3000, 14000, 0.28];
+/** fuzz oitavado (estilo Octavia): pouco ganho, senão a quadrada some no retificador e a oitava vai junto */
+export const FUZZ_OCTAVE: DriveArgs = [120, 10, 'octUp', 1500, 9000, 0.92];
+/** fuzz de bateria fraca: muito ganho e a zona morta faz o fim das notas engasgar */
+export const FUZZ_GATED: DriveArgs = [80, 400, 'gated', 1000, 7000, 0.25];
+/** fuzz de onda quadrada: grosso, quase sintetizador */
+export const FUZZ_SQUARE: DriveArgs = [60, 900, 'square', 800, 5000, 0.25];
 /** overdrive aberto sem calombo de médios (estilo Blues Driver) */
 export const OD_BLUE: FeedbackArgs = { min: 6, range: 150, curve: 'hard', bassCut: 1, hump: [1000, 0.5], toneA: 2000, toneB: 11000, out: 0.394 };
 /** overdrive de MOSFET com muito ganho (estilo OCD) */

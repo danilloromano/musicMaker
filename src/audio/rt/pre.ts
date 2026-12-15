@@ -1,7 +1,7 @@
 // Pedais de antes do amp (mono), como os do rack do app (amp.ts): mesmos filtros, curvas e valores.
 import { Curve } from './curves';
 import { Biquad, Highpass1, Shaper, applyGain, tiny } from './dsp';
-import { BASS_OD, DIST_INDUSTRIAL, DIST_LEAD, DIST_VINTAGE, OD_BROWN, OD_PURPLE, OD_RED, BOOST_SILICON, BOOST_TAPE, midBoostSettings, COMP_REF, DIST_ORANGE, EQ_BANDS, eqDb, eqKind, FUZZ_BENDER, HARMONY_DEF, HARMONY_STEPS, OD_BLUE, OD_WHITE, TREBLE_BOOST, compSettings, envFilterSettings, expMap, harmonyKey, harmonyScale, harmonyStep, gateSettings, pitchVoices, univibeKind, wahSettings } from './pedalMath';
+import { BASS_OD, FUZZ_GATED, FUZZ_OCTAVE, FUZZ_SQUARE, DIST_INDUSTRIAL, DIST_LEAD, DIST_VINTAGE, OD_BROWN, OD_PURPLE, OD_RED, BOOST_SILICON, BOOST_TAPE, midBoostSettings, COMP_REF, DIST_ORANGE, EQ_BANDS, eqDb, eqKind, FUZZ_BENDER, HARMONY_DEF, HARMONY_STEPS, OD_BLUE, OD_WHITE, TREBLE_BOOST, compSettings, envFilterSettings, expMap, harmonyKey, harmonyScale, harmonyStep, gateSettings, pitchVoices, univibeKind, wahSettings } from './pedalMath';
 import { HarmonyCore, OctaveCore, PitchCore, UnivibeCore } from './cores';
 import { Fx, add, copy, f32, gateTable, num, scale } from './base';
 
@@ -592,6 +592,9 @@ export function makeFx(id: string, sr: number, B: number): Fx | null {
     case 'distLead': return new Drive(sr, B, ...DIST_LEAD);
     case 'distIndustrial': return new Drive(sr, B, ...DIST_INDUSTRIAL);
     case 'fuzzBender': return new Drive(sr, B, ...FUZZ_BENDER);
+    case 'fuzzOctave': return new Drive(sr, B, ...FUZZ_OCTAVE);
+    case 'fuzzGated': return new Drive(sr, B, ...FUZZ_GATED);
+    case 'fuzzSquare': return new Drive(sr, B, ...FUZZ_SQUARE);
     case 'bdOd': return new FeedbackDrive(sr, B, BASS_OD);
     case 'comp': return new Comp(sr, B);
     case 'octave': return new Octave(sr, B);
@@ -611,7 +614,7 @@ export function makeFx(id: string, sr: number, B: number): Fx | null {
 export const RT_PEDALS = new Set([
   'gate', 'eq', 'boostClean', 'boostFet', 'odGreen', 'odYellow', 'odGold',
   'dist', 'distBlack', 'distBrit', 'distMetal', 'fuzz', 'fuzzMuff', 'fuzzGerm',
-  'boostTreble', 'boostTape', 'boostSilicon', 'boostMid', 'odPurple', 'odRed', 'odBrown', 'odBlue', 'odWhite', 'distOrange', 'distVintage', 'distLead', 'distIndustrial', 'fuzzBender', 'bdOd',
+  'boostTreble', 'boostTape', 'boostSilicon', 'boostMid', 'odPurple', 'odRed', 'odBrown', 'odBlue', 'odWhite', 'distOrange', 'distVintage', 'distLead', 'distIndustrial', 'fuzzBender', 'fuzzOctave', 'fuzzGated', 'fuzzSquare', 'bdOd',
   'comp', 'octave', 'pitch', 'harmony', 'univibe', 'wah', 'bdDi', 'bdModern', 'bdFuzz', 'envfilter',
 ]);
 

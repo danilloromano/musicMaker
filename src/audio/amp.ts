@@ -5,7 +5,7 @@ import { workletsReady } from './master';
 import { Curve, GateCurve, curveFn, gateCurveFn, sampleCurve } from './rt/curves';
 import {
   CHORUS_KINDS, chorusKind, GATE_KINDS, gateSettings, EQ_KINDS, eqKind, eqDb, UNIVIBE_KINDS, univibeKind, HARMONY_SCALES, harmonyScale, PITCH_KINDS, pitchVoices, OCTAVE_KINDS, COMP_KINDS, ROTARY_KINDS, rotaryKind, VIBRATO_KINDS, vibratoSettings, TREM_KINDS, TREM_RAMP_HARMONICS, tremKind, FLANGER_KINDS, flangerSettings, PHASER_KINDS, phaserKind, COMP_REF, DELAY_KINDS, DelayKind, delayKind, EQ_BANDS, HARMONY_DEF, HARMONY_STEPS, KEY_NAMES, REVERB_TYPES, ROTORS, ReverbType, ENSEMBLE, compSettings, DELAY_DIVS, delayDiv, ensembleSettings, envFilterSettings, delaySeconds,
-  BASS_OD, DIST_INDUSTRIAL, DIST_LEAD, DIST_VINTAGE, OD_BROWN, OD_PURPLE, OD_RED, BOOST_SILICON, BOOST_TAPE, DIST_ORANGE, FUZZ_BENDER, OD_BLUE, OD_WHITE, TREBLE_BOOST, midBoostSettings,
+  BASS_OD, FUZZ_GATED, FUZZ_OCTAVE, FUZZ_SQUARE, DIST_INDUSTRIAL, DIST_LEAD, DIST_VINTAGE, OD_BROWN, OD_PURPLE, OD_RED, BOOST_SILICON, BOOST_TAPE, DIST_ORANGE, FUZZ_BENDER, OD_BLUE, OD_WHITE, TREBLE_BOOST, midBoostSettings,
   expMap, freeDelay, harmonyKey, harmonyStep, lfoHarmonics, pitchSemis, reverbStep, reverbType, rotarySpeed, tremCurveFn, wahFreq, WAH_KINDS, wahSettings,
 } from './rt/pedalMath';
 export { pitchSemis };
@@ -273,6 +273,12 @@ export const PEDALS: PedalDef[] = [
     { id: 'fuzzGerm', name: 'Germânio', color: '#b0412e', desc: 'Fuzz redondo e quente dos anos 60; limpa quando você toca mais leve',
       params: [{ label: 'Fuzz', def: 0.65 }, { label: 'Volume', def: 0.5 }] },
     { id: 'fuzzBender', name: 'Rasgado', color: '#8c8f3a', desc: 'Fuzz britânico de três transistores dos anos 60: médio rasgado e agressivo, mais cortante que o Germânio',
+      params: [{ label: 'Fuzz', def: 0.6 }, { label: 'Tom', def: 0.5 }, { label: 'Nível', def: 0.5 }] },
+    { id: 'fuzzOctave', name: 'Oitavado', color: '#d24a8a', desc: 'Fuzz com oitava acima: a nota ganha um brilho "metálico" uma oitava acima, melhor nos solos das casas mais altas com o captador do braço',
+      params: [{ label: 'Fuzz', def: 0.5 }, { label: 'Tom', def: 0.5 }, { label: 'Nível', def: 0.5 }] },
+    { id: 'fuzzGated', name: 'Bateria Fraca', color: '#5a5a4a', desc: 'Fuzz de bateria quase acabando: muito ganho e o fim das notas engasga e corta, som "cuspido" e instável',
+      params: [{ label: 'Fuzz', def: 0.6 }, { label: 'Tom', def: 0.45 }, { label: 'Nível', def: 0.5 }] },
+    { id: 'fuzzSquare', name: 'Quadrado', color: '#3a8ad2', desc: 'Fuzz de onda quadrada: grosso, compacto e quase de sintetizador, todo o sustain do mundo',
       params: [{ label: 'Fuzz', def: 0.6 }, { label: 'Tom', def: 0.5 }, { label: 'Nível', def: 0.5 }] },
   ], 'guitar'),
   { id: 'univibe', name: 'Univibe', color: '#8a6e4b', post: false, only: 'guitar', dropdowns: true,
@@ -2775,6 +2781,9 @@ function makePedal(ctx: BaseAudioContext, id: string, put: Put): Fx {
     case 'distLead': return drivePedal(ctx, put, ...DIST_LEAD);
     case 'distIndustrial': return drivePedal(ctx, put, ...DIST_INDUSTRIAL);
     case 'fuzzBender': return drivePedal(ctx, put, ...FUZZ_BENDER);
+    case 'fuzzOctave': return drivePedal(ctx, put, ...FUZZ_OCTAVE);
+    case 'fuzzGated': return drivePedal(ctx, put, ...FUZZ_GATED);
+    case 'fuzzSquare': return drivePedal(ctx, put, ...FUZZ_SQUARE);
     case 'bdOd': return feedbackDrive(ctx, put, BASS_OD);
     case 'chorus': return chorusWithEnsemble(ctx, put);
     case 'rotary': return rotaryPedal(ctx, put);
