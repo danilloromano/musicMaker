@@ -4,8 +4,9 @@ import { AmpRig, MusicKey, PedalState, RigInstrument } from '../types';
 import { workletsReady } from './master';
 import { Curve, GateCurve, curveFn, gateCurveFn, sampleCurve } from './rt/curves';
 import {
-  COMP_REF, EQ_BANDS, HARMONY_DEF, HARMONY_STEPS, KEY_NAMES, REVERB_TYPES, ROTORS, ReverbType, ENSEMBLE, compSettings, DELAY_DIVS, delayDiv, ensembleSettings, envFilterSettings, delaySeconds,
-  expMap, freeDelay, harmonyKey, harmonyStep, lfoHarmonics, pitchRatio, pitchSemis, reverbStep, reverbType, rotarySpeed, tremCurveFn, wahFreq,
+  CHORUS_KINDS, chorusKind, ROTARY_KINDS, rotaryKind, VIBRATO_KINDS, vibratoSettings, TREM_KINDS, TREM_RAMP_HARMONICS, tremKind, FLANGER_KINDS, flangerSettings, PHASER_KINDS, phaserKind, COMP_REF, DELAY_KINDS, DelayKind, delayKind, EQ_BANDS, HARMONY_DEF, HARMONY_STEPS, KEY_NAMES, REVERB_TYPES, ROTORS, ReverbType, ENSEMBLE, compSettings, DELAY_DIVS, delayDiv, ensembleSettings, envFilterSettings, delaySeconds,
+  BASS_OD, DIST_ORANGE, FUZZ_BENDER, OD_BLUE, OD_WHITE, TREBLE_BOOST,
+  expMap, freeDelay, harmonyKey, harmonyStep, lfoHarmonics, pitchRatio, pitchSemis, reverbStep, reverbType, rotarySpeed, tremCurveFn, wahFreq, WAH_KINDS, wahSettings,
 } from './rt/pedalMath';
 export { pitchSemis };
 import { AMPS, AmpModel, ToneStackParts, gainPot, magnitude, outGain, powerDrive, powerTube, toneStackZ, triode } from './ampCircuits';
@@ -31,8 +32,11 @@ export interface PedalDef {
     /** botão de escolha (ex.: tipo do reverb): vira um menu com estas opções; a opção i vale i / (n - 1) */
     options?: () => string[];
   }[];
-  /** chave de dois lados (como as mini-chaves de pedal): guardada como 0/1 logo depois dos botões */
-  toggles?: { labels: [string, string]; titles: [string, string]; def: 0 | 1 }[];
+  /**
+   * chave de dois lados (como as mini-chaves de pedal): guardada como 0/1 logo depois dos botões. Nos pedais com
+   * `dropdowns` (ou com `menu` na chave) uma chave pode ter mais de duas opções: guarda o índice (0, 1, 2…)
+   */
+  toggles?: { labels: string[]; titles: string[]; def: 0 | 1; menu?: boolean }[];
   /** pedal com vários circuitos: cada modelo tem nome, cor, descrição e botões próprios (`params` acima = os do 1º) */
   models?: PedalModel[];
   /** desenha os botões como faders verticais (equalizador gráfico), com `short` embaixo de cada um */
@@ -102,9 +106,22 @@ export const PEDALS: PedalDef[] = [
       { labels: ['Da música', 'Manual'], titles: ['Segue o tom da música escolhido na barra de cima', 'Usa o botão Tom e a chave Maior/Menor do pedal'], def: 0 },
     ] },
   { id: 'wah', name: 'Wah', color: '#9bd94a', post: false, only: 'guitar',
-    desc: 'Pedal: o filtro fica parado na posição escolhida · Auto: abre sozinho com a força da palhetada',
+    desc: 'Pedal: o filtro fica parado na posição escolhida · Auto: abre sozinho com a força da palhetada · Tipo: Vintage (mais vocal), Agudo (grita mais) ou Faixa Larga (do grave ao agudo, macio)',
     params: [{ label: 'Posição', def: 0.5 }, { label: 'Sensib.', def: 0.5 }, { label: 'Resson.', def: 0.5 }],
-    toggles: [{ labels: ['Pedal', 'Auto'], titles: ['Wah parado na posição do botão (como o pedal meio aberto)', 'Auto-wah: a palhetada abre o filtro e ele fecha quando a nota cai'], def: 0 }] },
+    toggles: [
+      { labels: ['Pedal', 'Auto'], titles: ['Wah parado na posição do botão (como o pedal meio aberto)', 'Auto-wah: a palhetada abre o filtro e ele fecha quando a nota cai'], def: 0 },
+      {
+        labels: WAH_KINDS.map((k) => k.name),
+        titles: [
+          'Clássico: o wah de sempre, do "abafado" ao "quack"',
+          'Vintage: faixa mais curta e pico mais "vocal", como os wahs italianos dos anos 60',
+          'Agudo: vai mais alto e grita mais, o wah do rock pesado',
+          'Faixa Larga: varre do grave ao agudo com pico macio, sem gritar',
+        ],
+        def: 0,
+        menu: true,
+      },
+    ] },
   { id: 'envfilter', name: 'Envelope Filter', color: '#e85d9a', post: false,
     desc: 'O filtro "funk" do baixo (estilo Mu-Tron): a força da nota abre o filtro · Faixa: de onde ele parte · P.-baixas: o "uau" gordo; P.-banda: mais fino e falado · Desce: a nota fecha o filtro em vez de abrir',
     params: [{ label: 'Sensib.', def: 0.5 }, { label: 'Faixa', def: 0.35 }, { label: 'Resson.', def: 0.6 }, { label: 'Mix', def: 1 }],
@@ -125,6 +142,8 @@ export const PEDALS: PedalDef[] = [
         { label: 'Tom', def: 0.55 },
         { label: 'Nível', def: 0.5 },
       ] },
+    { id: 'boostTreble', name: 'Agudos', color: '#d8c8a0', desc: 'Treble booster de germânio dos anos 60: tira o grave e empurra os médios-agudos, o amp britânico quebra cantando',
+      params: [{ label: 'Ganho', def: 0.5 }, { label: 'Tom', def: 0.5 }, { label: 'Nível', def: 0.5 }] },
   ]),
   // Drives de baixo: todos misturam o limpo (Blend) para o grave não perder corpo. Pré DI ≈ SansAmp Bass
   // Driver, Moderno ≈ Darkglass B7K.
@@ -135,16 +154,24 @@ export const PEDALS: PedalDef[] = [
       params: [{ label: 'Drive', def: 0.5 }, { label: 'Blend', def: 0.6 }, { label: 'Grunt', def: 0.5 }, { label: 'Ataque', def: 0.5 }, { label: 'Nível', def: 0.5 }] },
     { id: 'bdFuzz', name: 'Fuzz', color: '#5a8a3c', desc: 'Fuzz de baixo áspero, com o limpo por baixo para o grave não sumir',
       params: [{ label: 'Fuzz', def: 0.6 }, { label: 'Blend', def: 0.5 }, { label: 'Tom', def: 0.5 }, { label: 'Nível', def: 0.5 }] },
+    { id: 'bdOd', name: 'Overdrive', color: '#c07a2a', desc: 'Overdrive valvulado de baixo: só a parte de cima satura, o grave passa inteiro e limpo',
+      params: [{ label: 'Drive', def: 0.4 }, { label: 'Tom', def: 0.5 }, { label: 'Nível', def: 0.5 }] },
   ], 'bass'),
   // Overdrive, distorção e fuzz: um pedal de cada, com vários circuitos clássicos dentro (os nomes na tela
   // são genéricos de propósito). Dourado ≈ Klon Centaur, Verde ≈ Ibanez TS808, Amarelo ≈ Boss SD-1;
   // Preta ≈ ProCo RAT, Britânica ≈ Marshall Guv'nor, Metal ≈ Boss MT-2; Muff ≈ Big Muff Pi, Germânio ≈ Fuzz Face.
+  // Depois: Azul ≈ Boss BD-2, Branco ≈ Fulltone OCD, Laranja ≈ Boss DS-1, Rasgado ≈ Tone Bender MkII, Agudos (booster)
+  // ≈ Rangemaster; esses reaproveitam circuitos daqui com outros valores (rt/pedalMath.ts).
   group('overdrive', 'Overdrive', [
     { id: 'odGold', name: 'Dourado', color: '#d9b44a', desc: 'Transparente: mistura o limpo com o sujo, mantém os graves',
       params: [{ label: 'Ganho', def: 0.35 }, { label: 'Agudos', def: 0.5 }, { label: 'Nível', def: 0.55 }] },
     { id: 'odGreen', name: 'Verde', color: '#5cc25a', desc: 'Médios na frente, grave enxuto, saturação macia',
       params: [{ label: 'Drive', def: 0.4 }, { label: 'Tom', def: 0.5 }, { label: 'Nível', def: 0.5 }] },
     { id: 'odYellow', name: 'Amarelo', color: '#f2d33c', desc: 'Clipagem assimétrica: mais brilho e harmônicos pares',
+      params: [{ label: 'Drive', def: 0.45 }, { label: 'Tom', def: 0.5 }, { label: 'Nível', def: 0.5 }] },
+    { id: 'odBlue', name: 'Azul', color: '#3b7fd9', desc: 'Aberto e dinâmico, sem o calombo de médios: soa como um amp valvulado quebrando, com o grave inteiro',
+      params: [{ label: 'Ganho', def: 0.4 }, { label: 'Tom', def: 0.5 }, { label: 'Nível', def: 0.5 }] },
+    { id: 'odWhite', name: 'Branco', color: '#e8e6df', desc: 'Clipagem de MOSFET: mais ganho, ataque firme e médios abertos; vai do crunch ao quase-distorção',
       params: [{ label: 'Drive', def: 0.45 }, { label: 'Tom', def: 0.5 }, { label: 'Nível', def: 0.5 }] },
   ], 'guitar'),
   group('distortion', 'Distorção', [
@@ -156,6 +183,8 @@ export const PEDALS: PedalDef[] = [
       params: [{ label: 'Ganho', def: 0.5 }, { label: 'Tom', def: 0.5 }, { label: 'Nível', def: 0.5 }] },
     { id: 'distMetal', name: 'Metal', color: '#9aa0a6', desc: 'Dois estágios de ganho altíssimo e EQ ativo: médios cavados para metal, ou no máximo para solos',
       params: [{ label: 'Drive', def: 0.6 }, { label: 'Médios', def: 0.3 }, { label: 'Agudos', def: 0.55 }, { label: 'Nível', def: 0.5 }] },
+    { id: 'distOrange', name: 'Laranja', color: '#ff7a1a', desc: 'Distorção de diodos brilhante e rasgada: agudo afiado e grave enxuto, o clássico de punk e grunge',
+      params: [{ label: 'Distorção', def: 0.5 }, { label: 'Tom', def: 0.5 }, { label: 'Nível', def: 0.5 }] },
   ], 'guitar'),
   group('fuzzbox', 'Fuzz', [
     { id: 'fuzz', name: 'Clássico', color: '#e8564a', desc: 'Fuzz de silício áspero e cheio',
@@ -164,6 +193,8 @@ export const PEDALS: PedalDef[] = [
       params: [{ label: 'Sustain', def: 0.6 }, { label: 'Tom', def: 0.5 }, { label: 'Volume', def: 0.5 }] },
     { id: 'fuzzGerm', name: 'Germânio', color: '#b0412e', desc: 'Fuzz redondo e quente dos anos 60; limpa quando você toca mais leve',
       params: [{ label: 'Fuzz', def: 0.65 }, { label: 'Volume', def: 0.5 }] },
+    { id: 'fuzzBender', name: 'Rasgado', color: '#8c8f3a', desc: 'Fuzz britânico de três transistores dos anos 60: médio rasgado e agressivo, mais cortante que o Germânio',
+      params: [{ label: 'Fuzz', def: 0.6 }, { label: 'Tom', def: 0.5 }, { label: 'Nível', def: 0.5 }] },
   ], 'guitar'),
   { id: 'univibe', name: 'Univibe', color: '#8a6e4b', post: false, only: 'guitar',
     desc: 'O pulso "latejante" do fim dos anos 60: quatro fases em frequências diferentes varridas por uma lâmpada, com o redemoinho do chorus e a afinação balançando do vibrato ao mesmo tempo',
@@ -174,42 +205,105 @@ export const PEDALS: PedalDef[] = [
       ...EQ_BANDS.map((f) => ({ label: `${fmtHz(f)}Hz`, short: fmtHz(f), def: 0.5, fmt: (v: number) => fmtDb((v - 0.5) * 30) })),
       { label: 'Nível', short: 'Nív', def: 0.5, fmt: (v: number) => fmtDb((v - 0.5) * 30) },
     ] },
-  { id: 'chorus', name: 'Chorus', color: '#5fb4ff', post: true,
-    desc: 'Três vozes defasadas, abertas no estéreo · Analógico: quente e escuro como os chips BBD · Digital: brilhante e cristalino · Ensemble: como o dos teclados de cordas e o CE-1, cada voz balança em dois ritmos ao mesmo tempo (lento e rápido) e o som fica largo e "coral"',
+  { id: 'chorus', name: 'Chorus', color: '#5fb4ff', post: true, dropdowns: true,
+    desc: 'Três vozes defasadas, abertas no estéreo · Analógico: quente e escuro como os chips BBD · Digital: brilhante e cristalino · Dimensão: só largura, quase sem balanço · Profundo: varredura funda e escura, "aquática" · Rack Anos 80: brilhante, largo e bem marcado · Ensemble: como o dos teclados de cordas e o CE-1, cada voz balança em dois ritmos ao mesmo tempo (lento e rápido) e o som fica largo e "coral"',
     params: [{ label: 'Velocidade', def: 0.3 }, { label: 'Profund.', def: 0.5 }, { label: 'Mix', def: 0.5 }],
     toggles: [
-      { labels: ['Analógico', 'Digital'], titles: ['Analógico: quente e escuro, como os chips BBD', 'Digital: limpo e brilhante'], def: 0 },
+      {
+        labels: CHORUS_KINDS.map((k) => k.name),
+        titles: [
+          'Analógico: quente e escuro, como os chips BBD', 'Digital: limpo e brilhante',
+          'Dimensão: varredura pequena e lenta, abre o som no estéreo quase sem balançar a afinação',
+          'Profundo: varredura funda e lenta, escuro e "aquático"',
+          'Rack Anos 80: atrasos maiores, brilhante e bem aberto, como os tri-chorus de estúdio',
+        ],
+        def: 0,
+      },
       { labels: ['Mono', 'Estéreo'], titles: ['Mono: vozes no centro', 'Estéreo: uma voz de cada lado e uma no centro'], def: 1 },
       { labels: ['Chorus', 'Ensemble'], titles: ['Chorus: cada voz balança num ritmo só', 'Ensemble: cada voz balança num ritmo lento e num rápido ao mesmo tempo (som largo e "coral")'], def: 0 },
     ] },
-  { id: 'phaser', name: 'Phaser', color: '#b98cff', post: true,
-    desc: '4 estágios: o "whoosh" suave clássico · 8 estágios: mais vales, mais intenso · Realim.: ressonância, o som fica "falado"',
+  { id: 'phaser', name: 'Phaser', color: '#b98cff', post: true, dropdowns: true,
+    desc: '4 estágios: o "whoosh" suave clássico · 8 estágios: mais vales, mais intenso · 2 estágios: um vale só, sutil · 6 estágios: quente, varre mais de baixo · 12 estágios: muitos vales, o "jato" · Realim.: ressonância, o som fica "falado"',
     params: [{ label: 'Velocidade', def: 0.25 }, { label: 'Profund.', def: 0.6 }, { label: 'Intens.', def: 0.6 }, { label: 'Realim.', def: 0.3 }],
     toggles: [
-      { labels: ['4', '8'], titles: ['4 estágios: suave e clássico', '8 estágios: mais vales, varredura mais intensa'], def: 0 },
+      {
+        labels: PHASER_KINDS.map((k) => k.name),
+        titles: [
+          '4 estágios: suave e clássico', '8 estágios: mais vales, varredura mais intensa',
+          '2 estágios: um vale só, o phaser sutil dos anos 70 que só dá movimento',
+          '6 estágios: quente e encorpado, varre partindo mais do grave',
+          '12 estágios: muitos vales e varredura larga, o "jato" sem o metálico do flanger',
+        ],
+        def: 0,
+      },
       { labels: ['Mono', 'Estéreo'], titles: ['Mono: os dois lados juntos', 'Estéreo: o lado direito varre defasado do esquerdo'], def: 1 },
     ] },
-  { id: 'flanger', name: 'Flanger', color: '#7fd6e8', post: true, desc: 'O "avião a jato": eco curtíssimo que varre, com realimentação para ficar mais metálico',
-    params: [{ label: 'Velocidade', def: 0.25 }, { label: 'Profund.', def: 0.6 }, { label: 'Realim.', def: 0.5 }] },
-  { id: 'vibrato', name: 'Vibrato', color: '#e8a33c', post: true, only: 'guitar', desc: 'Ondula a afinação (não o volume, como o tremolo): só o sinal modulado, sem o direto',
-    params: [{ label: 'Velocidade', def: 0.35 }, { label: 'Profund.', def: 0.35 }] },
+  { id: 'flanger', name: 'Flanger', color: '#7fd6e8', post: true, dropdowns: true,
+    desc: 'O "avião a jato": eco curtíssimo que varre, com realimentação para ficar mais metálico · Negativo: oco e anasalado · Jato: lento, fundo e ressonante · Metálico: quase parado, som de robô · Suave: entre o flanger e o chorus',
+    params: [{ label: 'Velocidade', def: 0.25 }, { label: 'Profund.', def: 0.6 }, { label: 'Realim.', def: 0.5 }],
+    toggles: [{
+      labels: FLANGER_KINDS.map((k) => k.name),
+      titles: [
+        'Clássico: o flanger de sempre',
+        'Negativo: realimentação invertida, som oco e anasalado',
+        'Jato: varredura lenta e funda com muita ressonância, o avião passando',
+        'Metálico: quase parado e ressonante, som de robô ou de sino',
+        'Suave: atraso maior e pouca realimentação, entre o flanger e o chorus',
+      ],
+      def: 0,
+    }] },
+  { id: 'vibrato', name: 'Vibrato', color: '#e8a33c', post: true, only: 'guitar', dropdowns: true,
+    desc: 'Ondula a afinação (não o volume, como o tremolo): só o sinal modulado, sem o direto · Triangular: sobe e desce em linha reta · Estéreo: cada lado ondula ao contrário, o som abre · Fita Gasta: ondulação lenta e irregular, como fita velha',
+    params: [{ label: 'Velocidade', def: 0.35 }, { label: 'Profund.', def: 0.35 }],
+    toggles: [{
+      labels: VIBRATO_KINDS.map((k) => k.name),
+      titles: [
+        'Clássico: a afinação ondula suave (senoide)',
+        'Triangular: a afinação sobe e desce em linha reta, mais "nervoso"',
+        'Estéreo: o lado direito ondula ao contrário do esquerdo, o som abre como um chorus',
+        'Fita Gasta: soma uma ondulação lenta, a afinação fica irregular como numa fita velha',
+      ],
+      def: 0,
+    }] },
   { id: 'rotary', name: 'Rotary', color: '#a0522d', post: true, only: 'guitar',
-    desc: 'Caixa rotativa: corneta (agudos) e tambor (graves) girando · Lento/Rápido acelera e freia aos poucos, como a de verdade · Velocidade: gira mais devagar ou mais rápido nos dois modos (no meio, a velocidade de uma caixa de verdade)',
+    desc: 'Caixa rotativa: corneta (agudos) e tambor (graves) girando · Lento/Rápido acelera e freia aos poucos, como a de verdade · Velocidade: gira mais devagar ou mais rápido nos dois modos (no meio, a velocidade de uma caixa de verdade) · Tipo: Compacto (só um tambor, sem corneta), Gabinete Grande (rotores pesados) ou Digital (sem inércia)',
     params: [
       { label: 'Drive', def: 0.2 },
       { label: 'Balanço', def: 0.5 },
       { label: 'Mix', def: 1 },
       { label: 'Velocidade', def: 0.5, fmt: (v) => `${tr().num(rotarySpeed(v), 1)}×` },
     ],
-    toggles: [{ labels: ['Lento', 'Rápido'], titles: ['Lento (coral): giro calmo, ondulação larga', 'Rápido (tremolo): giro rápido, o som "gira" pela sala'], def: 0 }] },
-  { id: 'tremolo', name: 'Tremolo', color: '#ff5fa2', post: true,
-    desc: 'Forma: de ondulação suave a corte seco (o "helicóptero") · Harmônico: graves e agudos pulsam alternados, como nos amps americanos dos anos 60 · Estéreo: o som passeia de um lado ao outro',
+    toggles: [
+      { labels: ['Lento', 'Rápido'], titles: ['Lento (coral): giro calmo, ondulação larga', 'Rápido (tremolo): giro rápido, o som "gira" pela sala'], def: 0 },
+      {
+        labels: ROTARY_KINDS.map((k) => k.name),
+        titles: [
+          'Clássico: a caixa de órgão com corneta e tambor',
+          'Compacto: um tambor girando na frente de um falante só, sem corneta; acelera e freia rápido',
+          'Gabinete Grande: rotores pesados, aceleram e freiam bem devagar, mais balanço de afinação',
+          'Digital: sem inércia, troca de velocidade na hora, como os pedais simples',
+        ],
+        def: 0,
+        menu: true,
+      },
+    ] },
+  { id: 'tremolo', name: 'Tremolo', color: '#ff5fa2', post: true, dropdowns: true,
+    desc: 'Forma: de ondulação suave a corte seco (o "helicóptero") · Harmônico: graves e agudos pulsam alternados, como nos amps americanos dos anos 60 · Rampa: dente de serra, o volume cai e volta de uma vez (ou cresce e corta) · Óptico: pulso de lâmpada e fotocélula, mais tempo embaixo · Estéreo: o som passeia de um lado ao outro',
     params: [{ label: 'Velocidade', def: 0.4 }, { label: 'Profund.', def: 0.5 }, { label: 'Forma', def: 0.15 }],
     toggles: [
-      { labels: ['Clássico', 'Harmônico'], titles: ['Clássico: o volume todo sobe e desce', 'Harmônico: graves e agudos se alternam (som mais "líquido", quase um phaser)'], def: 0 },
+      {
+        labels: TREM_KINDS.map((k) => k.name),
+        titles: [
+          'Clássico: o volume todo sobe e desce', 'Harmônico: graves e agudos se alternam (som mais "líquido", quase um phaser)',
+          'Rampa ↓: o volume cai devagar e volta de uma vez, pulsando no ritmo',
+          'Rampa ↑: o volume cresce devagar e corta de uma vez, como notas tocadas ao contrário',
+          'Óptico: pulso assimétrico de lâmpada e fotocélula, o volume fica mais tempo embaixo',
+        ],
+        def: 0,
+      },
       { labels: ['Mono', 'Estéreo'], titles: ['Mono: os dois lados juntos', 'Estéreo: os lados se alternam (auto-pan)'], def: 0 },
     ] },
-  { id: 'delay', name: 'Delay', color: '#a3b1c2', post: true, dropdowns: true, desc: 'Fita: repetições quentes que oscilam e escurecem · Digital: limpas e exatas · Estéreo: ping-pong · Reverso: cada trecho volta de trás para frente',
+  { id: 'delay', name: 'Delay', color: '#a3b1c2', post: true, dropdowns: true, desc: 'Fita: repetições quentes que oscilam e escurecem · Digital: limpas e exatas · Analógico: escuras e macias, sem oscilar · Lo-fi: finas, sujas e tortas · Dub: graves cortados e escuras; com Ecos no máximo entra em auto-oscilação · Estéreo: ping-pong · Reverso: cada trecho volta de trás para frente',
     params: [
       { label: 'Tempo', def: 0.35, fmt: (v, all) => delayTimeLabel(v, all) },
       { label: 'Ecos', def: 0.35 },
@@ -217,13 +311,22 @@ export const PEDALS: PedalDef[] = [
       { label: 'Mod.', def: 0.15 },
     ],
     toggles: [
-      { labels: ['Fita', 'Digital'], titles: ['Delay de fita', 'Delay digital'], def: 0 },
+      {
+        labels: DELAY_KINDS.map((k) => k.name),
+        titles: [
+          'Delay de fita', 'Delay digital',
+          'Delay analógico (chip BBD): repetições escuras e macias',
+          'Lo-fi: fita gasta, repetições finas, sujas e oscilando muito',
+          'Dub: repetições escuras e sem grave; com Ecos no máximo entra em auto-oscilação',
+        ],
+        def: 0,
+      },
       { labels: ['Mono', 'Estéreo'], titles: ['Mono: repetições no centro', 'Estéreo: repetições alternando entre esquerda e direita'], def: 0 },
       { labels: ['Normal', 'Reverso'], titles: ['Repetições normais', 'Reverso: o som volta de trás para frente, com tempo = tamanho de cada trecho invertido'], def: 0 },
       { labels: ['Livre', 'BPM'], titles: ['Livre: o Tempo vai em milissegundos', 'BPM: o Tempo escolhe a figura (colcheia, pontuada, tercina…) no andamento da música'], def: 0 },
     ] },
   { id: 'reverb', name: 'Reverb', color: '#3f8fe0', post: true,
-    desc: 'Mola: o "boing" dos amps antigos · Placa: denso e brilhante, de estúdio · Shimmer: cauda que sobe uma oitava, etérea · Hall: sala de concerto, longo e escuro · Sala: ambiente menor, cauda lisa',
+    desc: 'Mola: o "boing" dos amps antigos · Câmara: a sala de eco dos estúdios antigos, densa e nos médios · Placa: denso e brilhante, de estúdio · Gated: o reverb cortado dos anos 80, cheio e seco no fim · Shimmer: cauda que sobe uma oitava, etérea · Catedral: enorme e escura, com pré-atraso longo · Hall: sala de concerto, longo e escuro · Ambiente: só abre e tira o seco, quase não se ouve a cauda · Sala: ambiente menor, cauda lisa',
     params: [
       { label: 'Tempo', def: 0.4 },
       { label: 'Tom', def: 0.5 },
@@ -268,6 +371,21 @@ export const CABS: CabSpec[] = tlAll([
   { id: '2x12', name: '2x12 Combo', hp: 75, lp: 5000, lpOrder: 3, peaks: [[100, 4, 1.1], [1800, 3, 1.2], [3200, 2, 2]], taps: [[0.5, 0.3], [1.2, -0.2], [2.3, 0.1]] },
   { id: '4x12', name: '4x12 Fechada', hp: 70, lp: 4500, lpOrder: 4, peaks: [[90, 6, 1.2], [400, -3, 1], [3000, 5, 1.5]], taps: [[0.4, 0.35], [1.1, -0.25], [2.6, 0.15]] },
   { id: '1x8', name: '1x8 Pequena', hp: 220, lp: 3500, lpOrder: 3, peaks: [[1200, 6, 1], [2600, 3, 2]], taps: [[0.3, 0.3], [0.8, -0.2]] },
+  // 1x10 tweed: combinho antigo, pouco grave e médio na cara; quebra cedo e soa "de quarto"
+  { id: '1x10', name: '1x10 Tweed', hp: 140, lp: 4500, lpOrder: 3, peaks: [[900, 4, 1], [2400, 3, 1.5]], taps: [[0.4, 0.28], [1, -0.18]] },
+  // 1x12 fechada: o mesmo falante da aberta, mas com grave firme e mais focado (sem o vazamento de trás)
+  { id: '1x12c', name: '1x12 Fechada', hp: 80, lp: 5000, lpOrder: 3, peaks: [[110, 4, 1.2], [600, -1.5, 1], [2200, 3, 1.4]], taps: [[0.5, 0.3], [1.3, -0.2]] },
+  // 2x10 combo: aberta e brilhante, falantes de 10" com ataque rápido (country, funk, surf)
+  { id: '2x10', name: '2x10 Combo', hp: 95, lp: 6000, lpOrder: 2, peaks: [[130, 2, 1], [1000, -1, 1], [3000, 4, 1.5]], taps: [[0.6, 0.25], [1.4, -0.15]] },
+  // 4x10 combo: o clássico de blues americano, aberto, grave solto e agudo cintilante
+  { id: '4x10', name: '4x10 Combo', hp: 80, lp: 5500, lpOrder: 2, peaks: [[120, 3, 1], [700, -1.5, 1], [2800, 4, 1.3]], taps: [[0.6, 0.28], [1.5, -0.18], [2.4, 0.08]] },
+  // 4x12 vintage: falantes de pouca potência; médio gordo, agudo mais macio que a 4x12 moderna (rock dos anos 70)
+  { id: '4x12v', name: '4x12 Vintage', hp: 75, lp: 4000, lpOrder: 3, peaks: [[100, 4, 1.1], [1500, 4, 1], [3500, -2, 1.5]], taps: [[0.4, 0.35], [1.1, -0.25], [2.6, 0.15]] },
+  // baixo
+  { id: '1x15b', name: '1x15 Baixo', hp: 35, lp: 2500, lpOrder: 3, peaks: [[60, 5, 0.9], [350, 1.5, 1], [1500, -2, 1]], taps: [[0.7, 0.25], [1.7, -0.15]], bass: true },
+  { id: '2x10b', name: '2x10 Baixo', hp: 55, lp: 4500, lpOrder: 2, peaks: [[90, 3, 1], [1000, 2, 1.2], [3000, 2.5, 1.5]], taps: [[0.5, 0.25], [1.2, -0.15]], bass: true },
+  // 4x10 com tweeter: o agudo da corneta deixa o estalo do slap e o clique das cordas aparecendo
+  { id: '4x10t', name: '4x10 Baixo com Tweeter', hp: 40, lp: 9000, lpOrder: 2, peaks: [[70, 4, 1], [800, 1, 1], [2500, -1.5, 1.2], [6000, 4, 0.8]], taps: [[0.6, 0.25], [1.5, -0.15]], bass: true },
   { id: '4x10b', name: '4x10 Baixo', hp: 40, lp: 4000, lpOrder: 2, peaks: [[65, 4, 1], [800, 2, 1], [2500, 2, 1.5]], taps: [[0.6, 0.25], [1.5, -0.15]], bass: true },
   { id: '8x10b', name: '8x10 Baixo', hp: 35, lp: 3000, lpOrder: 3, peaks: [[80, 5, 1], [500, -2, 1]], taps: [[0.5, 0.3], [1.3, -0.2], [2.2, 0.12]], bass: true },
 ], (x) => `cab.${x.id}`, ['name']);
@@ -295,6 +413,17 @@ export const MICS: MicSpec[] = tlAll([
   { id: 'bassdyn', name: 'Dinâmico de Grave', desc: 'Grave gordo e ataque estalado, médios cavados: o clássico de bumbo e caixa de baixo', lpMul: 1.15, peaks: [[65, 4, 0.9], [400, -3.5, 1], [3500, 3, 1.3]], prox: 1.2, only: 'bass' },
   { id: 'ldc', name: 'Condensador Grande', desc: 'Diafragma grande: grave cheio e natural, médio aberto e o clique das cordas aparecendo', lpMul: 1.35, peaks: [[50, 2, 0.8], [250, -1.5, 0.9], [5000, 2.5, 0.8]], prox: 0.8, only: 'bass' },
   { id: 'ribbon', name: 'Fita', desc: 'Escuro e macio: o agudo cai cedo e o grave fica encorpado; doma o drive', lpMul: 0.78, peaks: [[160, 3, 0.8], [3200, -2.5, 1]], prox: 1.5 },
+  // dinâmicos que servem nos dois
+  { id: 'dynFull', name: 'Dinâmico Encorpado', desc: 'Bobina larga: médio-grave cheio e agudo limpo, mais corpo que o dinâmico comum', lpMul: 1.1, peaks: [[200, 2.5, 0.9], [1200, -1, 1], [5000, 2, 1.2]], prox: 1.1 },
+  { id: 'dynSmooth', name: 'Dinâmico de Rádio', desc: 'Macio e redondo: agudo suave sem perder a presença, bom para drive com muito chiado', lpMul: 0.9, peaks: [[150, 2, 0.8], [2500, -1.5, 1], [5000, 1.5, 1.2]], prox: 1 },
+  // de guitarra
+  { id: 'dynBright', name: 'Dinâmico Brilhante', desc: 'Grave enxuto e presença alta: a guitarra corta a mixagem', lpMul: 1.15, peaks: [[180, -1.5, 0.9], [4500, 3.5, 1.2]], prox: 0.9, only: 'guitar' },
+  { id: 'sdc', name: 'Condensador Pequeno', desc: 'Diafragma pequeno: agudo bem aberto e grave enxuto, bom para limpos e violão', lpMul: 1.6, peaks: [[150, -1.5, 0.8], [8000, 3, 0.8]], prox: 0.5, only: 'guitar' },
+  { id: 'tube', name: 'Condensador Valvulado', desc: 'Quente e cheio: médio encorpado, agudo sedoso e o grave aparecendo', lpMul: 1.3, peaks: [[150, 2, 0.8], [900, 1, 1], [3500, -1.5, 1.2], [9000, 2, 0.7]], prox: 0.8, only: 'guitar' },
+  { id: 'ribbonAct', name: 'Fita Ativa', desc: 'Fita moderna: o corpo macio da fita com um pouco mais de brilho e ar', lpMul: 0.95, peaks: [[150, 2.5, 0.8], [2500, -1, 1], [6000, 1.5, 0.9]], prox: 1.3, only: 'guitar' },
+  // de baixo
+  { id: 'bassMod', name: 'Dinâmico de Grave Moderno', desc: 'Grave profundo, médio bem cavado e ataque forte: o baixo de rock e metal moderno', lpMul: 1.2, peaks: [[55, 5, 0.9], [450, -4.5, 1], [4000, 4, 1.2]], prox: 1.3, only: 'bass' },
+  { id: 'bassTube', name: 'Condensador Valvulado de Grave', desc: 'Grave cheio e quente com médio-grave gordo: o som clássico de baixo de estúdio', lpMul: 1.25, peaks: [[60, 3, 0.8], [200, 1.5, 0.9], [800, -1, 1], [4000, 1.5, 1]], prox: 0.9, only: 'bass' },
 ], (x) => `mic.${x.id}`, ['name', 'desc']);
 
 /** mics que servem numa caixa (as de baixo têm os seus) */
@@ -346,6 +475,9 @@ export const MIC_SETUPS: MicSetup[] = tlAll([
   { name: 'Centro + Borda', desc: 'Dois dinâmicos: um brilhante no centro do cone, outro escuro na borda', only: 'guitar', a: ['dyn', 0, 0.25], b: ['dyn', 1, 0.25], blend: 0.5 },
   { name: 'Perto + Sala', desc: 'Dinâmico colado na caixa e um condensador longe pegando a sala', only: 'guitar', a: ['dyn', 0.25, 0], b: ['cond', 0.5, 1], blend: 0.3 },
   { name: 'Fita Macia', desc: 'Só a fita, um pouco afastada: escura e suave, boa para jazz e drive pesado', only: 'guitar', a: ['ribbon', 0.5, 0.5] },
+  { name: 'Dinâmico + Valvulado', desc: 'O dinâmico no cone com um valvulado um pouco afastado: presença e calor juntos', only: 'guitar', a: ['dyn', 0.25, 0.25], b: ['tube', 0.5, 0.5], blend: 0.4 },
+  { name: 'Brilho que Corta', desc: 'Dinâmico brilhante perto do centro: grave enxuto e presença para sair na mixagem', only: 'guitar', a: ['dynBright', 0.25, 0.25] },
+  { name: 'Grave Moderno', desc: 'Dinâmico de grave moderno colado e um dinâmico encorpado: grave fundo e ataque forte', only: 'bass', a: ['bassMod', 0.5, 0], b: ['dynFull', 0.25, 0.25], blend: 0.35 },
   { name: 'Grave de Estúdio', desc: 'Dinâmico de grave perto e condensador grande no meio: cheio e definido', only: 'bass', a: ['bassdyn', 0.5, 0.25], b: ['ldc', 0.5, 0.5], blend: 0.4 },
   { name: 'Grave Colado', desc: 'Dinâmico de grave encostado na caixa: grave enorme pelo efeito de proximidade', only: 'bass', a: ['bassdyn', 0.75, 0] },
   { name: 'Clique Moderno', desc: 'Condensador grande no centro com um dinâmico: ataque e cordas na frente', only: 'bass', a: ['ldc', 0, 0.25], b: ['dyn', 0.25, 0.25], blend: 0.4 },
@@ -460,8 +592,8 @@ export const RIG_PRESETS: { name: string; make: () => AmpRig }[] = tlAll([
   // rockabilly: tweed quebrando de leve e eco curto de uma repetição (slapback)
   { name: 'Rockabilly', make: () => preset('tweed', { gain: 0.35, bass: 0.45, mid: 0.55, treble: 0.6 }, '2x12', { delay: [0.05, 0.1, 0.3, 0, 0, 0, 0, 0], reverb: [0.25, 0.4, 0.2, 0] }) },
   { name: 'Blues', make: () => preset('crunch', { gain: 0.35, mid: 0.6 }, '2x12', { overdrive: { model: 'odGreen', p: [0.3, 0.45, 0.6] }, reverb: [0.3, 0.45, 0.2, 0] }) },
-  // blues texano: combo americano no limite da quebra, overdrive verde de leve e mola
-  { name: 'Blues Texano', make: () => preset('deluxe', { gain: 0.5, bass: 0.45, mid: 0.6, treble: 0.55, master: 0.65 }, '1x12', { overdrive: { model: 'odGreen', p: [0.25, 0.5, 0.7] }, reverb: [0.35, 0.5, 0.25, 0] }) },
+  // blues texano: combo americano no limite da quebra, caixa 4x10 aberta, overdrive verde de leve e mola
+  { name: 'Blues Texano', make: () => preset('deluxe', { gain: 0.5, bass: 0.45, mid: 0.6, treble: 0.55, master: 0.65 }, '4x10', { overdrive: { model: 'odGreen', p: [0.25, 0.5, 0.7] }, reverb: [0.35, 0.5, 0.25, 0] }) },
   { name: 'Rock Clássico', make: () => preset('crunch', { gain: 0.6, mid: 0.55, treble: 0.55 }, '4x12') },
   { name: 'Hard Rock', make: () => preset('crunch', { gain: 0.8, bass: 0.55, mid: 0.6 }, '4x12', { gate: [0.45, 0.25], boost: [0.5, 0.2] }) },
   { name: 'Hardcore / Metal', make: () => preset('high', { gain: 0.7, bass: 0.6, mid: 0.4, treble: 0.6 }, '4x12', { gate: [0.55, 0.2], overdrive: { model: 'odGreen', p: [0, 0.6, 0.9] } }) },
@@ -484,13 +616,27 @@ export const RIG_PRESETS: { name: string; make: () => AmpRig }[] = tlAll([
     reverb: [0.35, 0.5, 0.25, 0],
   }) },
   // rock anos 70: britânico vintage com o master alto (sujeira da potência)
-  { name: 'Rock Anos 70', make: () => preset('vintage', { gain: 0.6, bass: 0.5, mid: 0.65, treble: 0.6, master: 0.75 }, '4x12') },
+  { name: 'Rock Anos 70', make: () => preset('vintage', { gain: 0.6, bass: 0.5, mid: 0.65, treble: 0.6, master: 0.75 }, '4x12v') },
   // nu metal: retificador com médios cavados e gate fechando rápido
   { name: 'Nu Metal', make: () => preset('rectifier', { gain: 0.6, bass: 0.7, mid: 0.3, treble: 0.6 }, '4x12', { gate: [0.55, 0.2] }) },
   // britpop: classe A quebrando de leve, um pouco de mola
   { name: 'Britpop', make: () => preset('classA', { gain: 0.45, bass: 0.45, mid: 0.5, treble: 0.6 }, '2x12', { reverb: [0.3, 0.45, 0.2, 0] }) },
   // thrash: metal americano com overdrive na frente apertando o grave, gate firme
   { name: 'Thrash', make: () => preset('metal', { gain: 0.55, bass: 0.55, mid: 0.6, treble: 0.6 }, '4x12', { gate: [0.55, 0.15], overdrive: { model: 'odGreen', p: [0, 0.6, 0.9] } }) },
+  // britânico envenenado: crunch quente que vira lead, caixa vintage
+  { name: 'Britânico Envenenado', make: () => preset('plexiMod', { gain: 0.6, bass: 0.5, mid: 0.6, treble: 0.55, master: 0.6 }, '4x12v', { gate: [0.4, 0.25] }) },
+  // rock de estádio: muita folga, acordes abertos com delay e sala
+  { name: 'Rock de Estádio', make: () => preset('stage', { gain: 0.55, bass: 0.5, mid: 0.6, treble: 0.55, master: 0.7 }, '4x12', {
+    delay: [0.4, 0.25, 0.2, 0, 0, 0, 0, 0],
+    reverb: [0.4, 0.55, 0.25, 0],
+  }) },
+  // lead californiano: médios gordos, caixa fechada pequena e delay curto
+  { name: 'Lead Californiano', make: () => preset('mark', { gain: 0.6, bass: 0.45, mid: 0.6, treble: 0.55 }, '1x12c', {
+    gate: [0.4, 0.25],
+    delay: [0.4, 0.25, 0.2, 0, 0, 0, 0, 0],
+  }) },
+  // metal moderno: alto ganho alemão apertado e gate firme
+  { name: 'Metal Moderno', make: () => preset('german', { gain: 0.6, bass: 0.55, mid: 0.55, treble: 0.6 }, '4x12', { gate: [0.55, 0.15] }) },
   { name: 'Fuzz Anos 60', make: () => preset('clean', { gain: 0.3 }, '2x12', { fuzzbox: { model: 'fuzz', p: [0.7, 0.45, 0.5] } }) },
   // Psicodélico anos 70: fuzz de germânio, phaser lento, delay de fita na colcheia pontuada e mola
   { name: 'Psicodélico 70', make: () => preset('crunch', { gain: 0.45, bass: 0.5, mid: 0.6, treble: 0.55 }, '2x12', {
@@ -517,8 +663,12 @@ export const RIG_PRESETS: { name: string; make: () => AmpRig }[] = tlAll([
   }) },
   // baixo de rock clássico: cabeçote de palco empurrado, caixa 8x10 e compressor segurando
   { name: 'Baixo Rock Clássico', make: () => preset('svt', { gain: 0.5, bass: 0.6, mid: 0.4, treble: 0.5, master: 0.6 }, '8x10b', { comp: [0.5, 0.5] }) },
-  // slap: transistorizado com agudos abertos, compressor firme e caixa 4x10
-  { name: 'Baixo Slap', make: () => preset('gk', { gain: 0.3, bass: 0.6, mid: 0.35, treble: 0.7, presence: 0.6 }, '4x10b', { comp: [0.65, 0.5] }) },
+  // slap: transistorizado com agudos abertos, compressor firme e caixa 4x10 com tweeter
+  { name: 'Baixo Slap', make: () => preset('gk', { gain: 0.3, bass: 0.6, mid: 0.35, treble: 0.7, presence: 0.6 }, '4x10t', { comp: [0.65, 0.5] }) },
+  // baixo de soul anos 60: combo valvulado pequeno, agudo fechado e caixa de 15"
+  { name: 'Baixo Soul Anos 60', make: () => preset('b15', { gain: 0.35, bass: 0.6, mid: 0.55, treble: 0.35 }, '1x15b') },
+  // baixo hi-fi: limpo e definido, caixa com tweeter e compressor leve
+  { name: 'Baixo Hi-Fi', make: () => preset('hifi', { gain: 0.3, bass: 0.55, mid: 0.5, treble: 0.55 }, '4x10t', { comp: [0.45, 0.5] }) },
   { name: 'Baixo Funk', make: () => preset('bass', { gain: 0.2, bass: 0.5, treble: 0.6 }, '4x10b', {
     comp: [0.6, 0.5],
     envfilter: [0.55, 0.3, 0.65, 0.85, 0, 0],
@@ -823,7 +973,8 @@ export function pedalOf(rig: AmpRig, d: PedalDef): PedalState {
   const st = rig.pedals[d.id] ?? { on: false, p: pedalDefaults(d) };
   // Mod. do delay desligado (como o som antigo); Velocidade do rotary no meio (as velocidades de antes)
   if (d.id === 'delay') return { ...st, p: insertKnob(st.p, d, 0) };
-  if (d.id === 'rotary') return { ...st, p: insertKnob(st.p, d, 0.5) };
+  // (o Rotary antigo tinha 3 botões e a chave Lento/Rápido: 4 valores; depois veio o menu Tipo no fim)
+  if (d.id === 'rotary') return { ...st, p: insertKnob(st.p, d, 0.5, 4) };
   return st;
 }
 
@@ -849,9 +1000,10 @@ function fromSeparate(rig: AmpRig, d: PedalDef): PedalState {
  * então tem menos valores que o pedal hoje. Insere `value` na 4ª posição (as chaves andam uma casa) e completa
  * o resto com os padrões. O resultado sempre tem todos os valores, então nunca é convertido de novo.
  */
-function insertKnob(p: number[], d: PedalDef, value: number): number[] {
+function insertKnob(p: number[], d: PedalDef, value: number, oldMax = pedalDefaults(d).length - 1): number[] {
   const full = pedalDefaults(d);
-  if (p.length >= full.length) return p;
+  // `oldMax`: quantos valores o formato antigo tinha no máximo (padrão: um a menos que hoje)
+  if (p.length > oldMax) return p;
   const fixed = [...p.slice(0, 3), value, ...p.slice(3)];
   return full.map((v, i) => fixed[i] ?? v);
 }
@@ -877,8 +1029,8 @@ function phasedWave(ctx: BaseAudioContext, phase: number, triangle: boolean) {
  * Chorus de três vozes: cada voz é um atraso curto (base diferente para não se alinharem) varrido por um
  * LFO defasado 120° dos outros, então a soma não "pulsa" junto como num chorus de uma voz. Estéreo:
  * uma voz em cada lado e uma no centro, o som direto no meio (o efeito abre sem perder o centro).
- * Analógico: LFO triangular, vozes escuras (filtro como o dos chips BBD) e um leve arredondamento;
- * Digital: LFO senoidal e vozes com o agudo inteiro.
+ * O Tipo (CHORUS_KINDS em rt/pedalMath.ts) escolhe a forma do LFO, os atrasos, a profundidade e o corte das vozes:
+ * Analógico: LFO triangular e vozes escuras (filtro como o dos chips BBD); Digital: LFO senoidal e o agudo inteiro.
  */
 function chorusPedal(ctx: BaseAudioContext, put: Put): Fx {
   const inp = ctx.createGain(), out = ctx.createGain(), wet = ctx.createGain();
@@ -886,7 +1038,7 @@ function chorusPedal(ctx: BaseAudioContext, put: Put): Fx {
   wet.connect(out);
   const bases = [0.0072, 0.0094, 0.0118]; // bases diferentes: as vozes nunca se alinham
   const pans = [-1, 1, 0];
-  // as duas redes (analógica e digital) existem juntas; a chave só troca qual delas soa
+  // as duas redes (LFO triangular e senoidal) existem juntas; o tipo escolhe qual soa e ajusta atrasos e corte
   const nets = [true, false].map((analog) => {
     const g = ctx.createGain();
     g.gain.value = 0;
@@ -902,7 +1054,7 @@ function chorusPedal(ctx: BaseAudioContext, put: Put): Fx {
       const tone = filter(ctx, 'lowpass', analog ? 5500 : 16000, 0.6); // analógico: escuro como o BBD
       const pan = ctx.createStereoPanner();
       inp.connect(d).connect(tone).connect(pan).connect(g);
-      return { o, depth, pan };
+      return { o, depth, pan, d, tone };
     });
     return { g, voices };
   });
@@ -911,15 +1063,17 @@ function chorusPedal(ctx: BaseAudioContext, put: Put): Fx {
     out,
     oscs: nets.flatMap((n) => n.voices.map((v) => v.o)),
     set: ([rate, depth, mix, kind, side]) => {
-      const analog = (kind ?? 0) < 0.5;
+      const ck = chorusKind(kind);
       const stereo = (side ?? 1) >= 0.5;
-      const f = expMap(rate ?? 0.3, 0.08, 6);
-      const amt = 0.0004 + (depth ?? 0.5) * 0.0035;
+      const f = expMap(rate ?? 0.3, 0.08, 6) * ck.rate;
+      const amt = (0.0004 + (depth ?? 0.5) * 0.0035) * ck.depth;
       nets.forEach((n, i) => {
-        put(n.g.gain, (i === 0) === analog ? 0.5 : 0);
+        put(n.g.gain, (i === 0) === ck.tri ? 0.5 : 0);
         n.voices.forEach((v, k) => {
           put(v.o.frequency, f);
           put(v.depth.gain, amt);
+          put(v.d.delayTime, ck.bases[k]);
+          put(v.tone.frequency, ck.tone);
           put(v.pan.pan, stereo ? pans[k] : 0);
         });
       });
@@ -1038,7 +1192,9 @@ function rotaryPedal(ctx: BaseAudioContext, put: Put): RotaryFx {
     const level = ctx.createGain();
     satOut.connect(x1).connect(x2).connect(level);
     // a corneta não reproduz o agudo extremo
-    const src: AudioNode = name === 'horn' ? level.connect(filter(ctx, 'lowpass', 6500)) : level;
+    const hornLp = name === 'horn' ? filter(ctx, 'lowpass', 6500) : null;
+    const src: AudioNode = hornLp ? level.connect(hornLp) : level;
+    const mod: { dep: GainNode; vca: GainNode; amG: GainNode }[] = [];
     const rotorOscs: OscillatorNode[] = [];
     const osc = (phase: number) => {
       const o = ctx.createOscillator();
@@ -1064,9 +1220,13 @@ function rotaryPedal(ctx: BaseAudioContext, put: Put): RotaryFx {
       amG.gain.value = r.am / 2;
       osc(ph + 0.25).connect(amG).connect(vca.gain);
       src.connect(d).connect(vca).connect(merge, 0, side);
+      mod.push({ dep, vca, amG });
     });
-    return { name, r, level, oscs: rotorOscs };
+    return { name, r, level, oscs: rotorOscs, x: [x1, x2], hornLp, mod };
   });
+  /** tipo de caixa em uso (ROTARY_KINDS) */
+  let kind = ROTARY_KINDS[0];
+  const spec = (name: keyof typeof ROTORS) => kind[name];
   /** última velocidade pedida (null = ainda não ajustada; undefined = a automação mexeu, não se sabe) */
   let fast: boolean | null | undefined = null;
   let over: SpeedOverride;
@@ -1076,9 +1236,10 @@ function rotaryPedal(ctx: BaseAudioContext, put: Put): RotaryFx {
   /** leva os rotores para a velocidade com a inércia de cada um, a partir de `t` */
   const rampTo = (want: boolean, t: number) => {
     for (const rt of rotors) {
-      const f = (want ? rt.r.fast : rt.r.slow) * mult;
+      const s = spec(rt.name);
+      const f = (want ? s.fast : s.slow) * mult;
       // todos os osciladores do rotor recebem a mesma curva: continuam travados nas fases deles
-      for (const o of rt.oscs) o.frequency.setTargetAtTime(f, t, rt.r.tau);
+      for (const o of rt.oscs) o.frequency.setTargetAtTime(f, t, s.tau);
     }
   };
   const fx: RotaryFx = {
@@ -1104,13 +1265,26 @@ function rotaryPedal(ctx: BaseAudioContext, put: Put): RotaryFx {
     },
     set: (p) => {
       last = p;
-      const [drv, bal, mix, speed, knob] = p;
+      const [drv, bal, mix, speed, knob, type] = p;
+      const nextKind = rotaryKind(type);
+      const kindChanged = nextKind !== kind;
+      kind = nextKind;
+      for (const rt of rotors) {
+        const s = spec(rt.name);
+        for (const x of rt.x) put(x.frequency, s.xf);
+        if (rt.hornLp) put(rt.hornLp.frequency, kind.hornLp);
+        for (const m of rt.mod) {
+          put(m.dep.gain, s.doppler);
+          put(m.vca.gain, 1 - s.am / 2);
+          put(m.amG.gain, s.am / 2);
+        }
+      }
       // a curva soft amplifica ~2,5x os sinais baixos: a saída compensa, então o Drive muda o caráter e não o volume
       const dg = 0.4 + (drv ?? 0.2) * 6;
       put(drive.gain, dg);
       put(satOut.gain, 1 / (dg * 2.5));
       const b = bal ?? 0.5;
-      for (const rt of rotors) put(rt.level.gain, rt.name === 'horn' ? Math.min(1, 2 * b) : Math.min(1, 2 * (1 - b)));
+      for (const rt of rotors) put(rt.level.gain, spec(rt.name).gain * (rt.name === 'horn' ? Math.min(1, 2 * b) : Math.min(1, 2 * (1 - b))));
       const m = mix ?? 1;
       put(dry.gain, 1 - m);
       put(wet.gain, m * 0.9);
@@ -1120,12 +1294,12 @@ function rotaryPedal(ctx: BaseAudioContext, put: Put): RotaryFx {
       mult = nextMult;
       if (over === 'scheduled') return;
       const want = (typeof over === 'number' ? over : knob ?? 0) >= 0.5;
-      // mudou a chave ou o botão Velocidade: os rotores vão para a nova velocidade com a inércia deles
-      if (want === fast && !multChanged) return;
+      // mudou a chave, o botão Velocidade ou o tipo: os rotores vão para a nova velocidade com a inércia deles
+      if (want === fast && !multChanged && !kindChanged) return;
       const first = fast === null;
       fast = want;
       if (first) {
-        for (const rt of rotors) for (const o of rt.oscs) o.frequency.value = (want ? rt.r.fast : rt.r.slow) * mult;
+        for (const rt of rotors) for (const o of rt.oscs) o.frequency.value = (want ? spec(rt.name).fast : spec(rt.name).slow) * mult;
         return;
       }
       const now = ctx.currentTime;
@@ -1234,7 +1408,11 @@ function phaserPedal(ctx: BaseAudioContext, put: Put): Fx {
       put(param('depth'), depth ?? 0.6);
       const feedback = (fb ?? 0.3) * 0.85;
       put(param('feedback'), feedback);
-      param('stages').value = (stages ?? 0) >= 0.5 ? 8 : 4; // número de estágios não pode passar por valores intermediários
+      const pk = phaserKind(stages);
+      // estágios e faixa mudam de uma vez (o número de estágios não pode passar por valores intermediários)
+      param('stages').value = pk.stages;
+      param('fmin').value = pk.fMin;
+      param('span').value = pk.span;
       param('stereo').value = (side ?? 1) >= 0.5 ? 1 : 0;
       const m = amt ?? 0.6;
       put(wet.gain, m * (1 - feedback * 0.7)); // a ressonância sobe o volume do defasado: compensa
@@ -1245,15 +1423,23 @@ function phaserPedal(ctx: BaseAudioContext, put: Put): Fx {
 
 // ---------- Tremolo ----------
 
-const tremCurves = new Map<number, Float32Array<ArrayBuffer>>();
-/** Curva que deforma a senoide do LFO: passo 0 = senoide pura, passo 20 = quase quadrada (corte seco). */
-function tremCurve(step: number) {
-  let c = tremCurves.get(step);
+const tremCurves = new Map<string, Float32Array<ArrayBuffer>>();
+/** Curva que deforma a onda do LFO: passo 0 = sem mudança, passo 20 = quase quadrada (corte seco); `opto`: pulso óptico. */
+function tremCurve(step: number, opto = false) {
+  const key = `${step}|${opto}`;
+  let c = tremCurves.get(key);
   if (!c) {
-    c = sampleCurve(tremCurveFn(step), 1024);
-    tremCurves.set(step, c);
+    c = sampleCurve(tremCurveFn(step, opto), 1024);
+    tremCurves.set(key, c);
   }
   return c;
+}
+
+/** Onda da rampa do Tremolo (mesmos harmônicos de tremRampTable em rt/pedalMath.ts): `dir` 1 = descendo, -1 = subindo. */
+function tremRampWave(ctx: BaseAudioContext, dir: number) {
+  const real = new Float32Array(TREM_RAMP_HARMONICS + 1), imag = new Float32Array(TREM_RAMP_HARMONICS + 1);
+  for (let k = 1; k <= TREM_RAMP_HARMONICS; k++) imag[k] = dir / k;
+  return ctx.createPeriodicWave(real, imag, { disableNormalization: false });
 }
 
 /**
@@ -1291,20 +1477,27 @@ function tremoloPedal(ctx: BaseAudioContext, put: Put): Fx {
     src.connect(vca).connect(merge, 0, ch);
     return { vca, pol, ch, band };
   });
-  let step = 3;
+  let step = 3, opto = false, ramp = 0;
   return {
     in: inp,
     out: merge,
     oscs: [o],
     set: ([rate, dep, form, mode, side]) => {
-      const harmonic = (mode ?? 0) >= 0.5;
+      const tk = tremKind(mode);
+      const harmonic = tk.harmonic;
       const stereo = (side ?? 0) >= 0.5;
       const d = dep ?? 0.5;
       put(o.frequency, 1 + (rate ?? 0.4) * 11);
+      if (tk.ramp !== ramp) {
+        ramp = tk.ramp;
+        if (ramp) o.setPeriodicWave(tremRampWave(ctx, ramp));
+        else o.type = 'sine';
+      }
       const st = Math.round((form ?? 0.15) * 20);
-      if (st !== step) {
+      if (st !== step || tk.opto !== opto) {
         step = st;
-        shape.curve = tremCurve(st);
+        opto = tk.opto;
+        shape.curve = tremCurve(st, opto);
       }
       put(depth.gain, d / 2);
       put(classic.gain, harmonic ? 0 : 1);
@@ -1583,6 +1776,102 @@ function concertIR(sr: number, seconds: number): Float32Array[] {
   });
 }
 
+/**
+ * Câmara de eco (a sala de azulejos dos estúdios dos anos 50/60, com um alto-falante e um microfone): reflexões
+ * densas logo de cara, cauda lisa e o som centrado nos médios (o falante e as paredes duras cortam grave e agudo).
+ */
+function chamberIR(sr: number, seconds: number): Float32Array[] {
+  const len = Math.ceil(sr * (seconds + 0.02));
+  const pre = Math.round(0.008 * sr);
+  const rnd = noiseGen(41);
+  return [0, 1].map((c) => {
+    const out = new Float32Array(len);
+    for (let n = pre; n < len; n++) {
+      const t = (n - pre) / sr;
+      out[n] = rnd() * (1 - Math.exp(-t / 0.006)) * Math.exp((-6.9 * t) / seconds);
+    }
+    const er = c ? [[5, 0.5], [9, -0.4], [14, 0.35], [19, -0.3], [26, 0.22]] : [[4, 0.55], [8, -0.38], [12, 0.33], [17, -0.28], [23, 0.24]];
+    for (const [ms, g] of er) out[pre + Math.round((ms / 1000) * sr)] += g * 3;
+    biquad(out, 'highpass', 250, sr);
+    biquad(out, 'peaking', 1200, sr, 0.8, 4);
+    biquad(out, 'lowpass', 6000, sr);
+    return out;
+  });
+}
+
+/**
+ * Gated (anos 80): uma sala grande e brilhante cortada por um noise gate. A cauda fica cheia e parada até o
+ * fim (`seconds` é o tempo do gate, não o decaimento) e some de uma vez, com 15 ms de fechamento.
+ */
+function gatedIR(sr: number, seconds: number): Float32Array[] {
+  const fall = Math.round(0.015 * sr);
+  const len = Math.ceil(sr * seconds) + fall;
+  const rnd = noiseGen(53);
+  return [0, 1].map(() => {
+    const out = new Float32Array(len);
+    for (let n = 0; n < len; n++) {
+      const t = n / sr;
+      const gate = n < len - fall ? 1 : (len - n) / fall;
+      // sobe rápido e cai pouco (o gate corta antes da sala decair)
+      out[n] = rnd() * (1 - Math.exp(-t / 0.004)) * Math.exp(-t / (seconds * 2.5)) * gate;
+    }
+    biquad(out, 'highpass', 200, sr);
+    biquad(out, 'peaking', 3000, sr, 0.9, 3);
+    biquad(out, 'lowpass', 10000, sr);
+    return out;
+  });
+}
+
+/**
+ * Catedral: pré-atraso longo (60 ms), poucas reflexões grandes e distantes, cauda que cresce bem devagar e fica
+ * escura (pedra e muito ar absorvendo os agudos). Muito longa: boa para notas soltas e ambientes.
+ */
+function cathedralIR(sr: number, seconds: number): Float32Array[] {
+  const len = Math.ceil(sr * (seconds + 0.1));
+  const pre = Math.round(0.06 * sr);
+  const rnd = noiseGen(67);
+  return [0, 1].map((c) => {
+    const mid = new Float32Array(len), lo = new Float32Array(len);
+    for (let n = pre; n < len; n++) {
+      const t = (n - pre) / sr;
+      const build = 1 - Math.exp(-t / 0.12);
+      mid[n] = rnd() * build * Math.exp((-6.9 * t) / (seconds * 0.5));
+      lo[n] = rnd() * build * Math.exp((-6.9 * t) / seconds);
+    }
+    biquad(mid, 'lowpass', 2500, sr);
+    biquad(lo, 'lowpass', 700, sr);
+    const out = new Float32Array(len);
+    for (let n = 0; n < len; n++) out[n] = 0.7 * mid[n] + lo[n];
+    const er = c ? [[28, 0.4], [61, -0.3], [97, 0.25], [140, -0.18]] : [[22, 0.42], [55, -0.32], [104, 0.24], [151, -0.17]];
+    for (const [ms, g] of er) out[pre + Math.round((ms / 1000) * sr)] += g * 4;
+    biquad(out, 'highpass', 70, sr);
+    return out;
+  });
+}
+
+/**
+ * Ambiente: quase só as primeiras reflexões de uma sala pequena e uma cauda curtinha. Não soa como "reverb",
+ * só tira o som seco e o abre no estéreo (canais bem diferentes).
+ */
+function ambienceIR(sr: number, seconds: number): Float32Array[] {
+  const len = Math.ceil(sr * (seconds + 0.02));
+  const rnd = noiseGen(79);
+  return [0, 1].map((c) => {
+    const out = new Float32Array(len);
+    for (let n = 0; n < len; n++) {
+      const t = n / sr;
+      out[n] = 0.35 * rnd() * (1 - Math.exp(-t / 0.003)) * Math.exp((-6.9 * t) / seconds);
+    }
+    const er = c
+      ? [[3, 0.7], [7, -0.5], [11, 0.45], [16, -0.35], [22, 0.3], [29, -0.22], [37, 0.15]]
+      : [[2, 0.75], [6, -0.48], [9, 0.42], [14, -0.38], [19, 0.28], [25, -0.24], [33, 0.17]];
+    for (const [ms, g] of er) out[Math.round((ms / 1000) * sr)] += g * 2;
+    biquad(out, 'highpass', 150, sr);
+    biquad(out, 'lowpass', 9000, sr);
+    return out;
+  });
+}
+
 const reverbCache = new WeakMap<BaseAudioContext, Map<string, AudioBuffer>>();
 /** IR do reverb (em cache): `type` = tipo; `step` = tempo quantizado (0..15) para não recalcular a cada movimento. */
 export function reverbIR(ctx: BaseAudioContext, type: ReverbType, step: number): AudioBuffer {
@@ -1598,6 +1887,10 @@ export function reverbIR(ctx: BaseAudioContext, type: ReverbType, step: number):
       type === 'spring' ? springIR(sr, seconds)
       : type === 'plate' ? plateIR(sr, seconds)
       : type === 'room' ? hallIR(sr, seconds)
+      : type === 'chamber' ? chamberIR(sr, seconds)
+      : type === 'gated' ? gatedIR(sr, seconds)
+      : type === 'cathedral' ? cathedralIR(sr, seconds)
+      : type === 'ambience' ? ambienceIR(sr, seconds)
       : concertIR(sr, seconds); // hall e shimmer (o shimmer soma a oitava acima no laço, ver reverbPedal)
     buf = ctx.createBuffer(2, chans[0].length, ctx.sampleRate);
     chans.forEach((d, c) => buf!.getChannelData(c).set(d));
@@ -1682,16 +1975,17 @@ interface DelayNet {
  * variação de velocidade (wow lento + flutter rápido). Digital: repetições limpas e iguais.
  * Estéreo: ping-pong, a 1ª repetição na esquerda, a seguinte na direita e assim por diante.
  */
-function delayNet(ctx: BaseAudioContext, tape: boolean, stereo: boolean): DelayNet {
+function delayNet(ctx: BaseAudioContext, kind: DelayKind, stereo: boolean): DelayNet {
+  const tape = kind.sat, wow = kind.wow;
   const input = ctx.createGain(), output = ctx.createGain();
   const oscs: OscillatorNode[] = [];
   const line = () => {
     const d = ctx.createDelay(2.5);
-    const hp = filter(ctx, 'highpass', tape ? 140 : 20);
-    const lp = filter(ctx, 'lowpass', tape ? 2600 : 12000);
+    const hp = filter(ctx, 'highpass', kind.hp);
+    const lp = filter(ctx, 'lowpass', kind.lp);
     const fb = ctx.createGain();
     let node: AudioNode = d.connect(hp).connect(lp);
-    if (tape) node = node.connect(shaper(ctx, 'tape')); // a fita satura e comprime as repetições
+    if (tape) node = node.connect(shaper(ctx, 'tape')); // a fita (e o BBD) satura e comprime as repetições
     return { d, out: node, fb };
   };
   const lines = stereo ? [line(), line()] : [line()];
@@ -1727,7 +2021,7 @@ function delayNet(ctx: BaseAudioContext, tape: boolean, stereo: boolean): DelayN
   oscs.push(modOsc);
   // fita: wow (0,5 Hz) e flutter (6 Hz) mexem no tempo do delay → leve oscilação de afinação
   const wowDepth = ctx.createGain(), flutDepth = ctx.createGain();
-  if (tape) {
+  if (wow) {
     for (const [f, g] of [[0.5, wowDepth], [6.2, flutDepth]] as const) {
       const o = ctx.createOscillator();
       o.frequency.value = f;
@@ -1743,11 +2037,11 @@ function delayNet(ctx: BaseAudioContext, tape: boolean, stereo: boolean): DelayN
       put(modDepth.gain, mod * 0.0025); // até ±2,5 ms
       for (const l of lines) {
         put(l.d.delayTime, t);
-        put(l.fb.gain, rep * (tape ? 0.95 : 0.85)); // a saturação da fita segura o laço, então dá para ir mais longe
+        put(l.fb.gain, rep * kind.fb); // a saturação segura o laço, então dá para ir mais longe
       }
-      if (tape) {
-        put(wowDepth.gain, 0.0012 + t * 0.002);
-        put(flutDepth.gain, 0.00015);
+      if (wow) {
+        put(wowDepth.gain, (0.0012 + t * 0.002) * wow);
+        put(flutDepth.gain, 0.00015 * wow);
       }
     },
   };
@@ -1759,7 +2053,7 @@ function delayNet(ctx: BaseAudioContext, tape: boolean, stereo: boolean): DelayN
  * cai para o delay comum.
  */
 function reverseNet(ctx: BaseAudioContext, tape: boolean, stereo: boolean): DelayNet {
-  if (!workletsReady(ctx)) return delayNet(ctx, tape, stereo);
+  if (!workletsReady(ctx)) return delayNet(ctx, DELAY_KINDS[tape ? 0 : 1], stereo);
   const input = ctx.createGain(), output = ctx.createGain();
   const node = new AudioWorkletNode(ctx, 'mm-reverse', { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [1] });
   let tail: AudioNode = input.connect(node);
@@ -1800,13 +2094,14 @@ function delayPedal(ctx: BaseAudioContext, put: Put): Fx {
     },
     set: ([time, rep, mix, mod, kind, side, dir, sync]) => {
       put(wet.gain, mix);
-      const tape = (kind ?? 0) < 0.5;
+      const dk = delayKind(kind);
       const stereo = (side ?? 0) >= 0.5;
       const reverse = (dir ?? 0) >= 0.5;
-      const k = `${tape}|${stereo}|${reverse}`;
+      // no reverso, os tipos que saturam usam a cor da fita
+      const k = `${reverse ? dk.sat : dk.id}|${stereo}|${reverse}`;
       if (k !== key) {
         key = k;
-        const net = reverse ? reverseNet(ctx, tape, stereo) : delayNet(ctx, tape, stereo);
+        const net = reverse ? reverseNet(ctx, dk.sat, stereo) : delayNet(ctx, dk, stereo);
         const g = ctx.createGain();
         inp.connect(net.input);
         net.output.connect(g).connect(wet);
@@ -1973,27 +2268,28 @@ function wahPedal(ctx: BaseAudioContext, put: Put): WahFx {
   let last: number[] = [];
   let over: WahOverride;
   let autoMode = false;
+  let kind: number | undefined;
   const fx: WahFx = {
     in: inp,
     out,
     oscs: [base],
     freq: base.offset,
-    toHz: (pos) => wahFreq(pos, autoMode),
+    toHz: (pos) => wahFreq(pos, autoMode, kind),
     override: (v) => {
       over = v;
       fx.set(last);
     },
     set: (p) => {
       last = p;
-      const [pos, sens, res, mode] = p;
-      const auto = (autoMode = (mode ?? 0) >= 0.5);
+      const s = wahSettings(p);
+      autoMode = s.auto;
+      kind = p[4];
       // automação tocando: a curva agendada manda na frequência (um put aqui brigaria com ela)
-      if (over !== 'scheduled') put(base.offset, wahFreq(typeof over === 'number' ? over : pos ?? 0.5, auto));
-      put(amount.gain, auto ? (sens ?? 0.5) * 9000 : 0);
-      const q = 2 + (res ?? 0.5) * 8;
-      put(bp.Q, q);
-      put(wet.gain, 0.9 + q * 0.18); // o passa-banda estreito tira volume: compensa
-      put(dry.gain, 0.12);
+      if (over !== 'scheduled') put(base.offset, typeof over === 'number' ? wahFreq(over, s.auto, kind) : s.base);
+      put(amount.gain, s.amount);
+      put(bp.Q, s.q);
+      put(wet.gain, s.wet);
+      put(dry.gain, s.dry);
     },
   };
   return fx;
@@ -2305,6 +2601,13 @@ function makePedal(ctx: BaseAudioContext, id: string, put: Put): Fx {
     case 'fuzzMuff': return muffFuzz(ctx, put);
     case 'fuzzGerm': return germFuzz(ctx, put);
     case 'fuzz': return drivePedal(ctx, put, 60, 600, 'asym', 700, 6000, 0.25);
+    // os modelos abaixo reaproveitam circuitos (os mesmos números em rt/pre.ts)
+    case 'boostTreble': return drivePedal(ctx, put, ...TREBLE_BOOST);
+    case 'odBlue': return feedbackDrive(ctx, put, OD_BLUE);
+    case 'odWhite': return feedbackDrive(ctx, put, OD_WHITE);
+    case 'distOrange': return drivePedal(ctx, put, ...DIST_ORANGE);
+    case 'fuzzBender': return drivePedal(ctx, put, ...FUZZ_BENDER);
+    case 'bdOd': return feedbackDrive(ctx, put, BASS_OD);
     case 'chorus': return chorusWithEnsemble(ctx, put);
     case 'rotary': return rotaryPedal(ctx, put);
     case 'univibe': return univibePedal(ctx, put);
@@ -2337,6 +2640,7 @@ function makePedal(ctx: BaseAudioContext, id: string, put: Put): Fx {
       const inp = ctx.createGain(), out = ctx.createGain(), wet = ctx.createGain(), fb = ctx.createGain();
       const d = ctx.createDelay(0.02);
       const dc = filter(ctx, 'highpass', 30); // o laço de realimentação não acumula grave/DC
+      // (o Tipo só muda números: ver FLANGER_KINDS e flangerSettings em rt/pedalMath.ts)
       const l = lfo(ctx);
       l.depth.connect(d.delayTime);
       inp.connect(out);
@@ -2345,31 +2649,54 @@ function makePedal(ctx: BaseAudioContext, id: string, put: Put): Fx {
       d.connect(dc).connect(fb).connect(d);
       return {
         in: inp, out, oscs: [l.o],
-        set: ([rate, depth, regen]) => {
-          const sweep = 0.0005 + depth * 0.0035; // meia excursão do atraso
-          put(l.o.frequency, 0.05 + rate * 2);
-          put(d.delayTime, 0.003 + sweep);
-          put(l.depth.gain, sweep);
-          put(fb.gain, regen * 0.85);
+        set: (p) => {
+          const s = flangerSettings(p);
+          put(l.o.frequency, s.rate);
+          put(d.delayTime, s.base);
+          put(l.depth.gain, s.sweep); // meia excursão do atraso
+          put(fb.gain, s.fb);
           put(wet.gain, 0.8);
-          put(out.gain, 0.75 * (1 - regen * 0.3)); // segura o volume quando a realimentação sobe
+          put(out.gain, s.out); // segura o volume quando a realimentação sobe
         },
       };
     }
     case 'vibrato': {
-      // atraso varrido por um LFO, 100% molhado: a afinação sobe e desce. A profundidade fixa o desvio
-      // de afinação (até ~±1 semitom); o quanto o atraso varia depende da velocidade (desvio = 2π·f·A).
-      const d = ctx.createDelay(0.06);
-      const l = lfo(ctx);
-      l.depth.connect(d.delayTime);
+      // atraso varrido por um LFO, 100% molhado: a afinação sobe e desce (números em vibratoSettings,
+      // rt/pedalMath.ts). Um atraso por lado: no Estéreo o direito ondula ao contrário. A entrada vira estéreo
+      // (um sinal mono vai igual para os dois lados).
+      const inp = ctx.createGain();
+      inp.channelCount = 2;
+      inp.channelCountMode = 'explicit';
+      inp.channelInterpretation = 'speakers';
+      const split = ctx.createChannelSplitter(2), merge = ctx.createChannelMerger(2);
+      const dl = ctx.createDelay(0.06), dr = ctx.createDelay(0.06);
+      inp.connect(split);
+      split.connect(dl, 0).connect(merge, 0, 0);
+      split.connect(dr, 1).connect(merge, 0, 1);
+      const main = lfo(ctx), slow = lfo(ctx);
+      const polR = ctx.createGain();
+      for (const l of [main, slow]) {
+        l.depth.connect(dl.delayTime);
+        l.depth.connect(polR);
+      }
+      polR.connect(dr.delayTime);
+      let tri = false;
       return {
-        in: d, out: d, oscs: [l.o],
-        set: ([rate, depth]) => {
-          const f = expMap(rate, 0.5, 10);
-          const amp = ((depth * 0.06) / (2 * Math.PI * f)); // segundos
-          put(l.o.frequency, f);
-          put(l.depth.gain, amp);
-          put(d.delayTime, 0.001 + amp);
+        in: inp, out: merge, oscs: [main.o, slow.o],
+        set: (p) => {
+          const s = vibratoSettings(p);
+          if (s.kind.tri !== tri) {
+            tri = s.kind.tri;
+            if (tri) main.o.setPeriodicWave(phasedWave(ctx, 0, true));
+            else main.o.type = 'sine';
+          }
+          put(main.o.frequency, s.f);
+          put(slow.o.frequency, s.f2);
+          put(main.depth.gain, s.amp1);
+          put(slow.depth.gain, s.amp2);
+          put(polR.gain, s.kind.stereo ? -1 : 1);
+          put(dl.delayTime, s.base);
+          put(dr.delayTime, s.base);
         },
       };
     }

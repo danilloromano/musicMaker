@@ -208,12 +208,14 @@ class PhaserProcessor extends AudioWorkletProcessor {
       { name: 'feedback', defaultValue: 0, minValue: 0, maxValue: 0.95, automationRate: 'k-rate' },
       { name: 'stages', defaultValue: 4, minValue: 2, maxValue: 12, automationRate: 'k-rate' },
       { name: 'stereo', defaultValue: 1, minValue: 0, maxValue: 1, automationRate: 'k-rate' },
+      { name: 'fmin', defaultValue: 180, minValue: 20, maxValue: 2000, automationRate: 'k-rate' },
+      { name: 'span', defaultValue: 5, minValue: 0.5, maxValue: 8, automationRate: 'k-rate' },
     ];
   }
   private core = new PhaserCore(sampleRate);
   process(inputs: Float32Array[][], outputs: Float32Array[][], params: Record<string, Float32Array>) {
     const n = outputs[0][0].length;
-    this.core.process(mono(inputs[0], n), outputs[0], n, params.rate[0], params.depth[0], params.feedback[0], params.stages[0], params.stereo[0]);
+    this.core.process(mono(inputs[0], n), outputs[0], n, params.rate[0], params.depth[0], params.feedback[0], params.stages[0], params.stereo[0], params.fmin[0], params.span[0]);
     return true;
   }
 }

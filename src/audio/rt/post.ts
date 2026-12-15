@@ -6,7 +6,7 @@ import type { BuildScheduler } from './dsp';
 import { PhaserCore, ReverseCore } from './cores';
 import { RigEnv, clipTable, f32, num, table } from './base';
 import { sampleCurve } from './curves';
-import { ENSEMBLE, ROTORS, delaySeconds, ensembleSettings, expMap, lfoHarmonics, reverbStep, reverbType, rotarySpeed, tremCurveFn } from './pedalMath';
+import { rotaryKind, ROTARY_KINDS, vibratoSettings, chorusKind, flangerSettings, phaserKind, DELAY_KINDS, DelayKind, ENSEMBLE, REVERB_TYPES, delayKind, ROTORS, delaySeconds, ensembleSettings, expMap, lfoHarmonics, reverbStep, reverbType, rotarySpeed, tremCurveFn, tremKind, tremRampTable } from './pedalMath';
 
 /** Efeito estéreo: processa L e R no lugar; `set` recebe os botões (0..1). */
 export abstract class StereoFx {
@@ -62,9 +62,11 @@ const lfoAt = (t: Float32Array, ph: number) => {
 
 // ---------- Chorus ----------
 
-/** Chorus de três vozes defasadas 120°, abertas no estéreo; Analógico (triangular, escuro) ou Digital. */
+/** Chorus de três vozes defasadas 120°, abertas no estéreo; o Tipo (CHORUS_KINDS) dá o LFO, os atrasos e o corte. */
 class Chorus extends StereoFx {
-  private bases = [0.0072, 0.0094, 0.0118];
+  /** atraso de base de cada voz (suavizado: trocar de tipo não estala, como o put do app) */
+  private bases = [0.0072, 0.0094, 0.0118].map((b) => this.p(b));
+  private tone = 5500;
   private pans = [-1, 1, 0];
   // os dois lados passam pelas vozes (diferem quando a caixa usa um IR estéreo)
   private lines = [new DelayLine(this.sr * 0.05), new DelayLine(this.sr * 0.05)];
@@ -89,7 +91,7 @@ class Chorus extends StereoFx {
       const amt = at(this.amt, i, n), g = at(this.netG, i, n) * at(this.wet, i, n);
       let wl = 0, wr = 0;
       for (let k = 0; k < 3; k++) {
-        const d = (this.bases[k] + amt * lfoAt(waves[k], this.phase)) * sr;
+        const d = (at(this.bases[k], i, n) + amt * lfoAt(waves[k], this.phase)) * sr;
         const vl = this.tones[k][0].tick(this.lines[0].read(d));
         const vr = this.tones[k][1].tick(this.lines[1].read(d));
         const [ll, lr, rl, rr] = this.panG[k];
@@ -105,14 +107,16 @@ class Chorus extends StereoFx {
     }
   }
   set([rate, depth, mix, kind, side]: number[], snap: boolean) {
-    const analog = num(kind, 0) < 0.5;
-    if (analog !== this.analog) {
-      this.analog = analog;
-      for (const t of this.tones) for (const f of t) f.set('lowpass', analog ? 5500 : 16000, 0.6);
+    const ck = chorusKind(num(kind, 0));
+    this.analog = ck.tri;
+    if (ck.tone !== this.tone) {
+      this.tone = ck.tone;
+      for (const t of this.tones) for (const f of t) f.set('lowpass', ck.tone, 0.6);
     }
+    this.bases.forEach((b, k) => b.set(ck.bases[k], snap));
     this.stereo = num(side, 1) >= 0.5;
-    this.rate.set(expMap(num(rate, 0.3), 0.08, 6), snap);
-    this.amt.set(0.0004 + num(depth, 0.5) * 0.0035, snap);
+    this.rate.set(expMap(num(rate, 0.3), 0.08, 6) * ck.rate, snap);
+    this.amt.set((0.0004 + num(depth, 0.5) * 0.0035) * ck.depth, snap);
     const m = num(mix, 0.5);
     this.wet.set(m, snap);
     this.out.set(1 / (1 + m * 0.6), snap);
@@ -251,12 +255,14 @@ class Phaser extends StereoFx {
   private depth = this.p(0.6);
   private fb = this.p(0);
   private stages = 4;
+  private fMin = 180;
+  private span = 5;
   private stereo = 1;
   private wet = this.p(0.5);
   private out = this.p(1);
   run(L: Float64Array, R: Float64Array, n: number) {
     for (let i = 0; i < n; i++) this.mono[i] = (L[i] + R[i]) / 2;
-    this.core.process(this.mono, [this.wl, this.wr], n, f32(this.rate), f32(this.depth), f32(this.fb), this.stages, this.stereo);
+    this.core.process(this.mono, [this.wl, this.wr], n, f32(this.rate), f32(this.depth), f32(this.fb), this.stages, this.stereo, this.fMin, this.span);
     for (let i = 0; i < n; i++) {
       const w = at(this.wet, i, n), o = at(this.out, i, n);
       L[i] = (L[i] + this.wl[i] * w) * o;
@@ -268,7 +274,10 @@ class Phaser extends StereoFx {
     this.depth.set(num(depth, 0.6), snap);
     const feedback = num(fb, 0.3) * 0.85;
     this.fb.set(feedback, snap);
-    this.stages = num(stages, 0) >= 0.5 ? 8 : 4;
+    const pk = phaserKind(num(stages, 0));
+    this.stages = pk.stages;
+    this.fMin = pk.fMin;
+    this.span = pk.span;
     this.stereo = num(side, 1) >= 0.5 ? 1 : 0;
     const m = num(amt, 0.6);
     this.wet.set(m * (1 - feedback * 0.7), snap);
@@ -309,39 +318,55 @@ class Flanger extends StereoFx {
       }
     }
   }
-  set([rate, depth, regen]: number[], snap: boolean) {
-    const sweep = 0.0005 + num(depth, 0.6) * 0.0035;
-    this.rate.set(0.05 + num(rate, 0.25) * 2, snap);
-    this.base.set(0.003 + sweep, snap);
-    this.depth.set(sweep, snap);
-    this.fb.set(num(regen, 0.5) * 0.85, snap);
-    this.out.set(0.75 * (1 - num(regen, 0.5) * 0.3), snap);
+  set(p: number[], snap: boolean) {
+    const s = flangerSettings(p);
+    this.rate.set(s.rate, snap);
+    this.base.set(s.base, snap);
+    this.depth.set(s.sweep, snap);
+    this.fb.set(s.fb, snap);
+    this.out.set(s.out, snap);
   }
 }
 
 /** Vibrato: atraso varrido 100% molhado (a afinação sobe e desce). */
+/** Vibrato (o case 'vibrato' de makePedal em amp.ts): um atraso por lado; números em vibratoSettings. */
 class Vibrato extends StereoFx {
   private lines = [new DelayLine(this.sr * 0.06), new DelayLine(this.sr * 0.06)];
   private phase = 0;
+  private phase2 = 0;
   private rate = this.p(2);
-  private amp = this.p(0.001);
+  private rate2 = this.p(0.6);
+  private amp1 = this.p(0.001);
+  private amp2 = this.p(0);
+  private base = this.p(0.002);
+  private polR = this.p(1);
+  private tri = false;
   run(L: Float64Array, R: Float64Array, n: number) {
     const sr = this.sr;
+    const tri = this.tri ? lfoTable(0, true) : null;
     for (let i = 0; i < n; i++) {
-      const a = at(this.amp, i, n);
-      const d = (0.001 + a + a * Math.sin(2 * Math.PI * this.phase)) * sr;
+      const w = tri ? lfoAt(tri, this.phase) : Math.sin(2 * Math.PI * this.phase);
+      const m = at(this.amp1, i, n) * w + at(this.amp2, i, n) * Math.sin(2 * Math.PI * this.phase2);
+      const b = at(this.base, i, n), pr = at(this.polR, i, n);
       this.phase += at(this.rate, i, n) / sr;
       if (this.phase >= 1) this.phase -= 1;
+      this.phase2 += at(this.rate2, i, n) / sr;
+      if (this.phase2 >= 1) this.phase2 -= 1;
       this.lines[0].write(L[i]);
       this.lines[1].write(R[i]);
-      L[i] = this.lines[0].read(d);
-      R[i] = this.lines[1].read(d);
+      L[i] = this.lines[0].read((b + m) * sr);
+      R[i] = this.lines[1].read((b + pr * m) * sr);
     }
   }
-  set([rate, depth]: number[], snap: boolean) {
-    const f = expMap(num(rate, 0.35), 0.5, 10);
-    this.rate.set(f, snap);
-    this.amp.set((num(depth, 0.35) * 0.06) / (2 * Math.PI * f), snap);
+  set(p: number[], snap: boolean) {
+    const s = vibratoSettings(p);
+    this.tri = s.kind.tri;
+    this.rate.set(s.f, snap);
+    this.rate2.set(s.f2, snap);
+    this.amp1.set(s.amp1, snap);
+    this.amp2.set(s.amp2, snap);
+    this.base.set(s.base, snap);
+    this.polR.set(s.kind.stereo ? -1 : 1, snap);
   }
 }
 
@@ -363,6 +388,8 @@ export class Rotary extends StereoFx {
       x: [this.bq(r.xover, 800), this.bq(r.xover, 800)],
       hornLp: name === 'horn' ? this.bq('lowpass', 6500) : null,
       level: this.p(1),
+      doppler: this.p(r.doppler),
+      am: this.p(r.am),
       freq: r.slow,
       target: r.slow,
       phase: 0,
@@ -392,7 +419,7 @@ export class Rotary extends StereoFx {
       applyGain(s, n, rt.level);
       rt.hornLp?.run(s, n);
       // a velocidade vai para o alvo com a inércia do rotor (setTargetAtTime)
-      const k = 1 - Math.exp(-1 / (rt.r.tau * sr));
+      const k = 1 - Math.exp(-1 / (this.kind[rt.name].tau * sr));
       for (let i = 0; i < n; i++) {
         const ph0 = rt.phase;
         rt.freq += (rt.target - rt.freq) * k;
@@ -402,8 +429,9 @@ export class Rotary extends StereoFx {
           const ph = ph0 + side * rt.r.mics;
           const line = rt.lines[side];
           line.write(s[i]);
-          const d = (0.002 + rt.r.doppler * lfoAt(this.sine, ph % 1)) * sr;
-          const vca = 1 - rt.r.am / 2 + (rt.r.am / 2) * lfoAt(this.sine, (ph + 0.25) % 1);
+          const dop = at(rt.doppler, i, n), am = at(rt.am, i, n);
+          const d = (0.002 + dop * lfoAt(this.sine, ph % 1)) * sr;
+          const vca = 1 - am / 2 + (am / 2) * lfoAt(this.sine, (ph + 0.25) % 1);
           const y = line.read(d) * vca;
           if (side === 0) outL[i] += y;
           else outR[i] += y;
@@ -416,12 +444,22 @@ export class Rotary extends StereoFx {
       R[i] = R[i] * dr + outR[i] * w;
     }
   }
-  set([drv, bal, mix, speed, knob]: number[], snap: boolean) {
+  set([drv, bal, mix, speed, knob, type]: number[], snap: boolean) {
+    const kind = rotaryKind(num(type, 0));
+    this.kindChanged = kind !== this.kind;
+    this.kind = kind;
+    for (const rt of this.rotors) {
+      const s = kind[rt.name];
+      for (const x of rt.x) x.set(rt.r.xover, s.xf);
+      rt.hornLp?.set('lowpass', kind.hornLp);
+      rt.doppler.set(s.doppler, snap);
+      rt.am.set(s.am, snap);
+    }
     const dg = 0.4 + num(drv, 0.2) * 6;
     this.drive.set(dg, snap);
     this.satOut.set(1 / (dg * 2.5), snap);
     const b = num(bal, 0.5);
-    for (const rt of this.rotors) rt.level.set(rt.name === 'horn' ? Math.min(1, 2 * b) : Math.min(1, 2 * (1 - b)), snap);
+    for (const rt of this.rotors) rt.level.set(kind[rt.name].gain * (rt.name === 'horn' ? Math.min(1, 2 * b) : Math.min(1, 2 * (1 - b))), snap);
     const m = num(mix, 1);
     this.dry.set(1 - m, snap);
     this.wet.set(m * 0.9, snap);
@@ -430,6 +468,9 @@ export class Rotary extends StereoFx {
     this.applySpeed();
   }
   private knobFast = false;
+  /** tipo de caixa em uso (ROTARY_KINDS) */
+  private kind = ROTARY_KINDS[0];
+  private kindChanged = false;
   /** multiplicador do botão Velocidade (1 = as velocidades de uma caixa de verdade) */
   private mult = 1;
   private appliedMult = 1;
@@ -442,13 +483,15 @@ export class Rotary extends StereoFx {
   }
   private applySpeed() {
     const want = this.extFast ?? this.knobFast;
-    if (want === this.fast && this.mult === this.appliedMult) return;
+    if (want === this.fast && this.mult === this.appliedMult && !this.kindChanged) return;
     const first = this.fast === null;
     this.fast = want;
     this.appliedMult = this.mult;
-    // troca de velocidade (chave ou botão): os rotores vão para o alvo com a inércia de cada um
+    this.kindChanged = false;
+    // troca de velocidade (chave, botão ou tipo): os rotores vão para o alvo com a inércia de cada um
     for (const rt of this.rotors) {
-      rt.target = (want ? rt.r.fast : rt.r.slow) * this.mult;
+      const s = this.kind[rt.name];
+      rt.target = (want ? s.fast : s.slow) * this.mult;
       if (first) rt.freq = rt.target;
     }
   }
@@ -460,6 +503,9 @@ export class Rotary extends StereoFx {
 class Tremolo extends StereoFx {
   private phase = 0;
   private step = -1;
+  private opto = false;
+  /** onda da rampa (null = senoide) */
+  private ramp: Float32Array | null = null;
   private shape: Shaper | null = null;
   private lp = this.bq('lowpass', 650);
   private rate = this.p(5);
@@ -473,7 +519,8 @@ class Tremolo extends StereoFx {
     for (let i = 0; i < n; i++) {
       // os VCAs do app terminam num ChannelMerger: cada lado recebe a média dos canais da fonte
       const x = (L[i] + R[i]) / 2;
-      const lfo = this.shape!.tick(Math.sin(2 * Math.PI * this.phase)) * at(this.depth, i, n);
+      const w = this.ramp ? lfoAt(this.ramp, this.phase) : Math.sin(2 * Math.PI * this.phase);
+      const lfo = this.shape!.tick(w) * at(this.depth, i, n);
       this.phase += at(this.rate, i, n) / sr;
       if (this.phase >= 1) this.phase -= 1;
       const base = at(this.base, i, n), pr = at(this.polR, i, n);
@@ -485,14 +532,17 @@ class Tremolo extends StereoFx {
     }
   }
   set([rate, dep, form, mode, side]: number[], snap: boolean) {
-    const harmonic = num(mode, 0) >= 0.5;
+    const tk = tremKind(num(mode, 0));
+    const harmonic = tk.harmonic;
     const stereo = num(side, 0) >= 0.5;
     const d = num(dep, 0.5);
     this.rate.set(1 + num(rate, 0.4) * 11, snap);
+    this.ramp = tk.ramp ? table(`tremRamp:${tk.ramp}`, () => tremRampTable(tk.ramp)) : null;
     const st = Math.round(num(form, 0.15) * 20);
-    if (st !== this.step) {
+    if (st !== this.step || tk.opto !== this.opto) {
       this.step = st;
-      this.shape = new Shaper(table(`trem:${st}`, () => sampleCurve(tremCurveFn(st), 1024)), this.sr);
+      this.opto = tk.opto;
+      this.shape = new Shaper(table(`trem:${st}:${tk.opto}`, () => sampleCurve(tremCurveFn(st, tk.opto), 1024)), this.sr);
     }
     this.depth.set(d / 2, snap);
     this.base.set(1 - d / 2, snap);
@@ -529,11 +579,11 @@ class DelayLineFx {
     this.back.write(y);
     return f;
   }
-  constructor(sr: number, tape: boolean) {
+  constructor(sr: number, kind: DelayKind) {
     this.line = new DelayLine(sr * 2.6 + OS4_LATENCY);
-    this.hp = new Biquad(sr, 'highpass', tape ? 140 : 20);
-    this.lp = new Biquad(sr, 'lowpass', tape ? 2600 : 12000);
-    this.tape = tape ? new Shaper(clipTable('tape'), sr, true) : null;
+    this.hp = new Biquad(sr, 'highpass', kind.hp);
+    this.lp = new Biquad(sr, 'lowpass', kind.lp);
+    this.tape = kind.sat ? new Shaper(clipTable('tape'), sr, true) : null;
   }
   /** saída do eco de `d` amostras atrás (chamada antes de gravar a entrada desta amostra) */
   tickOut(d: number) {
@@ -551,7 +601,7 @@ class DelayLineFx {
 }
 
 class Delay extends StereoFx {
-  private nets: { key: string; lines: DelayLineFx[]; tape: boolean; stereo: boolean; reverse: boolean; rev?: ReverseCore[]; revTone?: Biquad[]; revTape?: Shaper[]; revDelay?: DelayLine } | null = null;
+  private nets: { key: string; lines: DelayLineFx[]; tape: boolean; wow: number; stereo: boolean; reverse: boolean; rev?: ReverseCore[]; revTone?: Biquad[]; revTape?: Shaper[]; revDelay?: DelayLine } | null = null;
   private mix = this.p(0.3);
   private time = this.p(0.4);
   private fb = this.p(0.3);
@@ -567,8 +617,8 @@ class Delay extends StereoFx {
     if (net.reverse) return this.runReverse(L, R, n);
     for (let i = 0; i < n; i++) {
       const mod = at(this.mod, i, n) * 0.0025 * Math.sin(2 * Math.PI * this.ph[0]);
-      const tapeMod = net.tape
-        ? at(this.wow, i, n) * Math.sin(2 * Math.PI * this.ph[1]) + 0.00015 * Math.sin(2 * Math.PI * this.ph[2])
+      const tapeMod = net.wow
+        ? (at(this.wow, i, n) * Math.sin(2 * Math.PI * this.ph[1]) + 0.00015 * Math.sin(2 * Math.PI * this.ph[2])) * net.wow
         : 0;
       this.ph[0] = (this.ph[0] + 0.7 / sr) % 1;
       this.ph[1] = (this.ph[1] + 0.5 / sr) % 1;
@@ -620,26 +670,28 @@ class Delay extends StereoFx {
     }
   }
   set([time, rep, mix, mod, kind, side, dir, sync]: number[], snap: boolean) {
-    const tape = num(kind, 0) < 0.5;
+    const dk = delayKind(num(kind, 0));
+    const tape = dk.sat;
     const stereo = num(side, 0) >= 0.5;
     const reverse = num(dir, 0) >= 0.5;
-    const key = `${tape}|${stereo}|${reverse}`;
+    // no reverso, os tipos que saturam usam a cor da fita
+    const key = `${reverse ? tape : dk.id}|${stereo}|${reverse}`;
     if (key !== this.nets?.key) {
       this.nets = reverse
         ? {
-            key, tape, stereo, reverse, lines: [],
+            key, tape, wow: 0, stereo, reverse, lines: [],
             rev: [new ReverseCore(this.sr)],
             revTone: [this.bq('lowpass', 3200)],
             revTape: [new Shaper(clipTable('tape'), this.sr, true)],
             revDelay: new DelayLine(this.sr * 0.05),
           }
-        : { key, tape, stereo, reverse, lines: [new DelayLineFx(this.sr, tape), new DelayLineFx(this.sr, tape)] };
+        : { key, tape, wow: dk.wow, stereo, reverse, lines: [new DelayLineFx(this.sr, dk), new DelayLineFx(this.sr, dk)] };
     }
     const r = num(rep, 0.35);
     const seconds = delaySeconds(num(time, 0.35), num(sync, 0) >= 0.5, reverse, this.env.bpm);
     this.mix.set(num(mix, 0.3), snap);
     this.time.set(seconds, snap);
-    this.fb.set(reverse ? r * 0.85 : r * (tape ? 0.95 : 0.85), snap);
+    this.fb.set(reverse ? r * 0.85 : r * dk.fb, snap);
     this.mod.set(num(mod, 0), snap);
     this.wow.set(0.0012 + seconds * 0.002, snap);
   }
@@ -789,7 +841,7 @@ class Reverb extends StereoFx {
   }
 }
 
-const reverbTypeId = (v: number) => (['spring', 'plate', 'shimmer', 'hall', 'room'] as const)[reverbType(v)];
+const reverbTypeId = (v: number) => REVERB_TYPES[reverbType(v)].id;
 
 export function makePostFx(id: string, sr: number, B: number): StereoFx | null {
   switch (id) {

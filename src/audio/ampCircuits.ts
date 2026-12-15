@@ -48,6 +48,16 @@ export const STACKS = {
   tworock: { R1: 100e3, R2: 250e3, R3: 25e3, R4: 250e3, C1: 250e-12, C2: 22e-9, C3: 22e-9 },
   // britânico de graves gordos (estilo dos cabeçotes ingleses dos anos 70): capacitor de graves maior
   thick: { R1: 47e3, R2: 1e6, R3: 25e3, R4: 250e3, C1: 470e-12, C2: 47e-9, C3: 22e-9 },
+  // britânico de palco de muita folga (estilo Hiwatt DR103): o circuito real é diferente; aqui um TMB de médios
+  // presentes e agudos firmes, valores aproximados
+  hiwatt: { R1: 56e3, R2: 1e6, R3: 25e3, R4: 250e3, C1: 330e-12, C2: 22e-9, C3: 22e-9 },
+  // lead californiano (estilo Mesa Mark IIC+): slope grande e capacitor de agudos alto, EQ logo após o 1º triodo;
+  // o EQ gráfico de 5 bandas do real fica de fora, valores aproximados
+  mark: { R1: 100e3, R2: 250e3, R3: 10e3, R4: 250e3, C1: 750e-12, C2: 22e-9, C3: 47e-9 },
+  // alto ganho alemão (estilo Diezel VH4): capacitor de médios maior, médios mais firmes, valores aproximados
+  german: { R1: 33e3, R2: 1e6, R3: 25e3, R4: 250e3, C1: 470e-12, C2: 22e-9, C3: 47e-9 },
+  // baixo hi-fi moderno (estilo dos cabeçotes leves classe D): curva quase plana, valores aproximados
+  hifi: { R1: 100e3, R2: 1e6, R3: 25e3, R4: 250e3, C1: 250e-12, C2: 47e-9, C3: 22e-9 },
 } satisfies Record<string, ToneStackParts>;
 
 /** Potenciômetro logarítmico (curva de áudio), como os de graves e médios dos amps. */
@@ -252,6 +262,26 @@ export const AMPS: AmpModel[] = [
     stack: STACKS.metal, stackPos: 'late', inHp: 150, v1: 2, stages: [16, 12, 8], stageHp: 200, stageLp: 7000, bright: 3, power: 1.3, comp: 0.1, out: 0.363,
   },
   {
+    id: 'plexiMod', name: 'Britânico Modificado', desc: 'Rugido britânico com ganho a mais: crunch quente e solto que vira lead',
+    ref: 'Britânico de 50 W modificado (estilo "brown sound"/hot-rod plexi): um triodo a mais no pré, EQ depois do ganho, potência empurrada',
+    stack: STACKS.plexi, stackPos: 'late', inHp: 80, v1: 1.5, stages: [10, 6], stageHp: 120, stageLp: 8000, bright: 4, power: 1.5, comp: 0.12, out: 0.437,
+  },
+  {
+    id: 'stage', name: 'Britânico de Palco', desc: 'Limpo potente e articulado, muita folga; quebra firme só no talo',
+    ref: 'Cabeçote britânico de palco de 100 W (estilo Hiwatt DR103): pré com pouco ganho, muita folga na potência e agudos firmes',
+    stack: STACKS.hiwatt, stackPos: 'late', inHp: 50, v1: 1.2, stages: [3], stageHp: 50, stageLp: 12000, bright: 3, power: 0.9, comp: 0.65, out: 1.8,
+  },
+  {
+    id: 'mark', name: 'Californiano de Lead', desc: 'Lead encorpado e focado, médios gordos e sustain de violino',
+    ref: 'Lead californiano estilo Mesa Mark IIC+: EQ logo após o 1º triodo e cascata de ganho depois, graves apertados entre estágios',
+    stack: STACKS.mark, stackPos: 'early', inHp: 90, v1: 1.5, stages: [12, 8, 4], stageHp: 140, stageLp: 7000, bright: 2, power: 1.3, postLp: 8000, comp: 0.1, out: 0.389,
+  },
+  {
+    id: 'german', name: 'Alemão de Alto Ganho', desc: 'Alto ganho preciso e encorpado, grave firme e médios na frente',
+    ref: 'Alto ganho alemão estilo Diezel VH4: quatro triodos em cascata, graves bem cortados entre estágios, EQ depois do ganho e médios firmes',
+    stack: STACKS.german, stackPos: 'late', inHp: 160, v1: 2, stages: [15, 10, 6], stageHp: 220, stageLp: 7500, bright: 2, power: 1.2, comp: 0.1, out: 0.442,
+  },
+  {
     id: 'bass', name: 'Baixo Valvulado', desc: 'Grave cheio, quebra suave no talo',
     ref: 'Tone stack Fender 5F6-A Bassman; EQ depois do seguidor de catodo',
     stack: STACKS.bassman, stackPos: 'late', inHp: 20, v1: 1, stages: [2.5], stageHp: 15, stageLp: 10000, bright: 0, power: 1, comp: 0.6, out: 0.815, bass: true,
@@ -265,6 +295,16 @@ export const AMPS: AmpModel[] = [
     id: 'gk', name: 'Baixo Transistorizado', desc: 'Ataque estalado e agudos brilhantes, grave firme, muita folga',
     ref: 'Cabeçote de baixo transistorizado estilo Gallien-Krueger RB: curva em sorriso, muita folga, pouca saturação; as curvas de válvula aqui trabalham quase sempre na região linear',
     stack: STACKS.gk, stackPos: 'late', inHp: 20, v1: 0.6, stages: [2], stageHp: 20, stageLp: 14000, bright: 4, power: 0.7, comp: 0.8, out: 2.99, bass: true,
+  },
+  {
+    id: 'b15', name: 'Baixo Vintage de Estúdio', desc: 'Redondo e quente, agudo macio, quebra cedo: o grave dos discos dos anos 60',
+    ref: 'Combo de baixo valvulado pequeno estilo Ampeg B-15 (flip-top): EQ depois do pré, potência pequena saturando cedo e agudos domados',
+    stack: STACKS.bassman, stackPos: 'late', inHp: 25, v1: 1, stages: [3.5], stageHp: 25, stageLp: 6000, bright: 0, power: 1.6, postLp: 5000, comp: 0.5, out: 0.63, bass: true,
+  },
+  {
+    id: 'hifi', name: 'Baixo Moderno Hi-Fi', desc: 'Transparente e definido, grave profundo e agudo limpo, quase sem saturação',
+    ref: 'Cabeçote de baixo leve e moderno (classe D com pré limpo): curva quase plana, muita folga; as curvas de válvula trabalham na região linear',
+    stack: STACKS.hifi, stackPos: 'late', inHp: 20, v1: 0.5, stages: [1.5], stageHp: 15, stageLp: 16000, bright: 2, power: 0.6, comp: 0.85, out: 5.01, bass: true,
   },
 ];
 

@@ -294,7 +294,7 @@ export class ReverseCore {
 }
 
 /**
- * Phaser: cadeia de filtros passa-tudo de 1ª ordem (4 ou 8 estágios) cuja frequência é varrida por um
+ * Phaser: cadeia de filtros passa-tudo de 1ª ordem (2 a 12 estágios, ver PHASER_KINDS) cuja frequência é varrida por um
  * LFO numa escala logarítmica (cada oitava leva o mesmo tempo, como nos phasers analógicos), com
  * realimentação da saída para a entrada (os vales ficam mais fundos e os picos ressoam). No estéreo o
  * canal direito varre 90° defasado do esquerdo. Saída: só o sinal defasado (o direto é somado fora:
@@ -306,11 +306,11 @@ export class PhaserCore {
   private st = [new Float64Array(24), new Float64Array(24)];
   private last = [0, 0];
   constructor(private sr: number) {}
-  process(x: Buf, outs: Buf[], n: number, rate: number, depth: number, fb: number, stagesParam: number, stereoParam: number) {
+  process(x: Buf, outs: Buf[], n: number, rate: number, depth: number, fb: number, stagesParam: number, stereoParam: number, fMin = 180, span = 5) {
     const sr = this.sr;
-    const stages = Math.round(stagesParam);
+    const stages = Math.min(12, Math.round(stagesParam));
     const stereo = stereoParam >= 0.5;
-    const fMin = 180, octaves = 0.5 + depth * 5; // varre de 180 Hz até 180·2^(0,5..5,5) (até ~8 kHz)
+    const octaves = 0.5 + depth * span; // padrão: varre de 180 Hz até 180·2^(0,5..5,5) (até ~8 kHz)
     for (let i = 0; i < n; i++) {
       this.phase = (this.phase + rate / sr) % 1;
       for (let c = 0; c < outs.length && c < 2; c++) {

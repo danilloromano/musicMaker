@@ -1,7 +1,7 @@
 // Pedais de antes do amp (mono), como os do rack do app (amp.ts): mesmos filtros, curvas e valores.
 import { Curve } from './curves';
 import { Biquad, Highpass1, Shaper, applyGain, tiny } from './dsp';
-import { COMP_REF, EQ_BANDS, HARMONY_DEF, HARMONY_STEPS, compSettings, envFilterSettings, expMap, harmonyKey, harmonyStep, pitchRatio, wahFreq } from './pedalMath';
+import { BASS_OD, COMP_REF, DIST_ORANGE, EQ_BANDS, FUZZ_BENDER, HARMONY_DEF, HARMONY_STEPS, OD_BLUE, OD_WHITE, TREBLE_BOOST, compSettings, envFilterSettings, expMap, harmonyKey, harmonyStep, pitchRatio, wahSettings } from './pedalMath';
 import { HarmonyCore, OctaveCore, PitchCore, UnivibeCore } from './cores';
 import { Fx, add, copy, f32, gateTable, num, scale } from './base';
 
@@ -549,6 +549,12 @@ export function makeFx(id: string, sr: number, B: number): Fx | null {
     case 'fuzz': return new Drive(sr, B, 60, 600, 'asym', 700, 6000, 0.25);
     case 'fuzzMuff': return new MuffFuzz(sr, B);
     case 'fuzzGerm': return new GermFuzz(sr, B);
+    case 'boostTreble': return new Drive(sr, B, ...TREBLE_BOOST);
+    case 'odBlue': return new FeedbackDrive(sr, B, OD_BLUE);
+    case 'odWhite': return new FeedbackDrive(sr, B, OD_WHITE);
+    case 'distOrange': return new Drive(sr, B, ...DIST_ORANGE);
+    case 'fuzzBender': return new Drive(sr, B, ...FUZZ_BENDER);
+    case 'bdOd': return new FeedbackDrive(sr, B, BASS_OD);
     case 'comp': return new Comp(sr, B);
     case 'octave': return new Octave(sr, B);
     case 'pitch': return new Pitch(sr, B);
@@ -567,6 +573,7 @@ export function makeFx(id: string, sr: number, B: number): Fx | null {
 export const RT_PEDALS = new Set([
   'gate', 'eq', 'boostClean', 'boostFet', 'odGreen', 'odYellow', 'odGold',
   'dist', 'distBlack', 'distBrit', 'distMetal', 'fuzz', 'fuzzMuff', 'fuzzGerm',
+  'boostTreble', 'odBlue', 'odWhite', 'distOrange', 'fuzzBender', 'bdOd',
   'comp', 'octave', 'pitch', 'harmony', 'univibe', 'wah', 'bdDi', 'bdModern', 'bdFuzz', 'envfilter',
 ]);
 
@@ -813,6 +820,9 @@ export class Wah extends Fx {
   ext: number | null = null;
   /** modo Auto (a automação converte a posição do pedal em Hz conforme o modo) */
   auto = false;
+  /** valor do menu Tipo (a automação converte a posição em Hz na faixa dele) */
+  kind = 0;
+  private dry = this.p(0.12);
   private rect = new Shaper(gateTable('rect'), this.sr);
   private envLp = this.bq('lowpass', 9);
   private base = this.p(800);
@@ -829,6 +839,7 @@ export class Wah extends Fx {
     const a0 = this.amount.prev, da = (this.amount.value - a0) / n;
     const q0 = this.q.prev, dq = (this.q.value - q0) / n;
     const w0 = this.wet.prev, dw = (this.wet.value - w0) / n;
+    const r0 = this.dry.prev, dr = (this.dry.value - r0) / n;
     let x1 = this.x1, x2 = this.x2, y1 = this.y1, y2 = this.y2;
     for (let i = 0; i < n; i++) {
       const x = b[i];
@@ -840,19 +851,21 @@ export class Wah extends Fx {
       x1 = x;
       y2 = y1;
       y1 = y;
-      b[i] = y * (w0 + dw * (i + 1)) + x * 0.12;
+      b[i] = y * (w0 + dw * (i + 1)) + x * (r0 + dr * (i + 1));
     }
     this.x1 = tiny(x1);
     this.x2 = tiny(x2);
     this.y1 = tiny(y1);
     this.y2 = tiny(y2);
   }
-  set([pos, sens, res, mode]: number[], snap: boolean) {
-    const auto = (this.auto = num(mode, 0) >= 0.5);
-    this.base.set(wahFreq(num(pos, 0.5), auto), snap);
-    this.amount.set(auto ? num(sens, 0.5) * 9000 : 0, snap);
-    const q = 2 + num(res, 0.5) * 8;
-    this.q.set(q, snap);
-    this.wet.set(0.9 + q * 0.18, snap);
+  set(p: number[], snap: boolean) {
+    const s = wahSettings(p);
+    this.auto = s.auto;
+    this.kind = num(p[4], 0);
+    this.base.set(s.base, snap);
+    this.amount.set(s.amount, snap);
+    this.q.set(s.q, snap);
+    this.wet.set(s.wet, snap);
+    this.dry.set(s.dry, snap);
   }
 }

@@ -1,6 +1,7 @@
 // Conversão dos botões dos pedais (0..1) para valores do circuito, sem dependência do navegador: usada pelo
 // rack do app (amp.ts) e pelo motor de baixa latência (rt/rig.ts).
 
+import type { Curve } from './curves';
 export const expMap = (v: number, a: number, b: number) => a * (b / a) ** v;
 
 /** Tons do harmonizador e intervalos (em graus da escala: 2 = terça, 4 = quinta, 7 = oitava). */
@@ -18,18 +19,44 @@ export const pitchSemis = (v: number) => Math.round(v * 24 - 12);
 /** Razão de transposição do pedal de pitch (intervalo + ajuste fino de ±50 cents). */
 export const pitchRatio = (interval: number, fine: number) => 2 ** ((pitchSemis(interval) + (fine - 0.5)) / 12);
 
-/** Tipos do pedal de reverb (ordem do botão Tipo) e a faixa de tempo (s) de cada um. */
+/**
+ * Tipos do pedal de reverb (ordem do botão Tipo) e a faixa de tempo (s) de cada um. O botão guarda i / (n - 1):
+ * os cinco primeiros tipos (Mola, Placa, Shimmer, Hall, Sala) eram 0, 0,25, 0,5, 0,75 e 1 e continuam nesses
+ * valores (índices pares); os novos ficam entre eles. Um tipo novo só entra mantendo isso (n - 1 múltiplo de 8).
+ */
 export const REVERB_TYPES = [
   { id: 'spring', name: 'Mola', min: 0.8, max: 3.5 },
+  { id: 'chamber', name: 'Câmara', min: 0.8, max: 4 },
   { id: 'plate', name: 'Placa', min: 0.6, max: 5 },
+  { id: 'gated', name: 'Gated', min: 0.15, max: 0.7 },
   { id: 'shimmer', name: 'Shimmer', min: 2, max: 9 },
+  { id: 'cathedral', name: 'Catedral', min: 4, max: 12 },
   { id: 'hall', name: 'Hall', min: 1.5, max: 8 },
+  { id: 'ambience', name: 'Ambiente', min: 0.3, max: 1.5 },
   { id: 'room', name: 'Sala', min: 0.8, max: 5 },
 ] as const;
 export type ReverbType = (typeof REVERB_TYPES)[number]['id'];
 export const reverbType = (v: number) => Math.min(REVERB_TYPES.length - 1, Math.round(v * (REVERB_TYPES.length - 1)));
 /** Tempo do reverb quantizado (0..15): cada passo é uma IR (não recalcula a cada movimento do botão). */
 export const reverbStep = (v: number) => Math.round(v * 15);
+
+/**
+ * Tipos do delay (menu Tipo; o valor guardado é o índice, então Fita = 0 e Digital = 1 como na antiga chave
+ * Fita/Digital). hp/lp: filtros de cada repetição; sat: satura e comprime as repetições (curva 'tape', ganho 1 nos
+ * sinais baixos); wow: quanto o tempo oscila (1 = a fita; 0 = parado); fb: realimentação no máximo do Ecos.
+ */
+export const DELAY_KINDS = [
+  { id: 'tape', name: 'Fita', hp: 140, lp: 2600, sat: true, wow: 1, fb: 0.95 },
+  { id: 'digital', name: 'Digital', hp: 20, lp: 12000, sat: false, wow: 0, fb: 0.85 },
+  { id: 'analog', name: 'Analógico', hp: 60, lp: 3200, sat: true, wow: 0, fb: 0.9 },
+  { id: 'lofi', name: 'Lo-fi', hp: 450, lp: 1800, sat: true, wow: 3, fb: 0.9 },
+  // dub: no máximo do Ecos o laço passa de 1 e entra em auto-oscilação; a saturação segura o volume
+  { id: 'dub', name: 'Dub', hp: 250, lp: 1600, sat: true, wow: 1, fb: 1.02 },
+] as const;
+export type DelayKind = (typeof DELAY_KINDS)[number];
+/** Tipo do delay a partir do valor guardado (índice; valores fora da faixa vão para o mais perto). */
+export const delayKind = (v: number | undefined): DelayKind =>
+  DELAY_KINDS[Math.min(DELAY_KINDS.length - 1, Math.max(0, Math.round(typeof v === 'number' && Number.isFinite(v) ? v : 0)))];
 
 /** Figuras do delay sincronizado (em tempos de semínima). */
 export const DELAY_DIVS = [
@@ -53,8 +80,46 @@ export const delaySeconds = (time: number, sync: boolean, reverse: boolean, bpm:
 /** Bandas do equalizador gráfico (uma oitava entre elas, como nos pedais de EQ de 7 bandas). */
 export const EQ_BANDS = [100, 200, 400, 800, 1600, 3200, 6400];
 
-/** Frequência do wah (Hz) para uma posição 0..1 do pedal; no modo Auto a posição é só o ponto de partida. */
-export const wahFreq = (pos: number, auto: boolean) => expMap(pos, 350, 2400) * (auto ? 0.6 : 1);
+/**
+ * Tipos do Wah (menu Tipo, guardado depois da chave Pedal/Auto; projetos de antes do menu ficam no Clássico).
+ * lo/hi: faixa da varredura (Hz, pedal fechado → aberto); q: multiplica a ressonância do botão Resson.;
+ * dry: quanto do sinal direto passa junto (corpo da nota).
+ */
+export const WAH_KINDS = [
+  { id: 'classic', name: 'Clássico', lo: 350, hi: 2400, q: 1, dry: 0.12 },
+  // estilo wah italiano dos anos 60: faixa mais curta e centrada, pico mais "vocal"
+  { id: 'vintage', name: 'Vintage', lo: 450, hi: 2100, q: 1.3, dry: 0.1 },
+  // estilo wah de metal/"cry" moderno: vai mais alto e é mais agressivo
+  { id: 'cry', name: 'Agudo', lo: 500, hi: 3200, q: 1.45, dry: 0.08 },
+  // faixa larga e pico macio: varre do grave ao agudo sem gritar (bom com baixo afinado baixo ou guitarra limpa)
+  { id: 'wide', name: 'Faixa Larga', lo: 220, hi: 3000, q: 0.75, dry: 0.15 },
+] as const;
+/** Tipo do Wah a partir do valor guardado (índice; ausente = Clássico). */
+export const wahKind = (v: number | undefined) =>
+  WAH_KINDS[Math.min(WAH_KINDS.length - 1, Math.max(0, Math.round(typeof v === 'number' && Number.isFinite(v) ? v : 0)))];
+/**
+ * Frequência do wah (Hz) para uma posição 0..1 do pedal; no modo Auto a posição é só o ponto de partida.
+ * `kind`: valor guardado do menu Tipo (ausente = Clássico).
+ */
+export const wahFreq = (pos: number, auto: boolean, kind?: number) => {
+  const k = wahKind(kind);
+  return expMap(pos, k.lo, k.hi) * (auto ? 0.6 : 1);
+};
+/** Ajustes do Wah a partir de [Posição, Sensib., Resson., Pedal/Auto, Tipo] (iguais nos dois motores). */
+export function wahSettings([pos, sens, res, mode, kind]: number[]) {
+  const v = (x: number | undefined, d: number) => (typeof x === 'number' && Number.isFinite(x) ? x : d);
+  const k = wahKind(kind);
+  const auto = v(mode, 0) >= 0.5;
+  const q = (2 + v(res, 0.5) * 8) * k.q;
+  return {
+    auto,
+    base: wahFreq(v(pos, 0.5), auto, kind),
+    amount: auto ? v(sens, 0.5) * 9000 * (k.hi / 2400) : 0,
+    q,
+    wet: 0.9 + q * 0.18, // o passa-banda estreito tira volume: compensa
+    dry: k.dry,
+  };
+}
 
 /**
  * Envelope filter: botões [Sensib., Faixa, Resson., Mix, Passa-baixas/Passa-banda, Sobe/Desce] → frequência
@@ -84,13 +149,91 @@ export function envFilterSettings([sens, range, res, mix, mode, dir]: number[]) 
   };
 }
 
+/**
+ * Tipos do Flanger (menu Tipo; projetos de antes do menu não têm o valor e ficam no Clássico, o som de sempre).
+ * rate e sweep multiplicam a Velocidade e a Profund.; extra: atraso somado (s), longe do "zero" o som fica mais
+ * de chorus; fb multiplica a Realim. (negativo = realimentação invertida: o pente fica oco, os picos vão para
+ * os harmônicos ímpares). |fb| nunca passa de 1: acima de 0,85 de realimentação o laço dispara (medido).
+ */
+export const FLANGER_KINDS = [
+  { id: 'classic', name: 'Clássico', rate: 1, sweep: 1, extra: 0, fb: 1 },
+  { id: 'negative', name: 'Negativo', rate: 1, sweep: 1, extra: 0, fb: -1 },
+  // varredura lenta e funda com bastante realimentação: o avião passando
+  { id: 'jet', name: 'Jato', rate: 0.4, sweep: 1.4, extra: 0, fb: 1 },
+  // quase parado e ressonante: um pente fixo, som de robô/sino (parado, o pente ressoa mais: realimentação
+  // menor para não disparar)
+  { id: 'metal', name: 'Metálico', rate: 0.2, sweep: 0.15, extra: 0, fb: 0.8 },
+  // atraso maior e pouca realimentação: entre o flanger e o chorus
+  { id: 'soft', name: 'Suave', rate: 1, sweep: 1.2, extra: 0.004, fb: 0.4 },
+] as const;
+/** Tipo do Flanger a partir do valor guardado (índice; ausente = Clássico). */
+export const flangerKind = (v: number | undefined) =>
+  FLANGER_KINDS[Math.min(FLANGER_KINDS.length - 1, Math.max(0, Math.round(typeof v === 'number' && Number.isFinite(v) ? v : 0)))];
+/**
+ * Flanger: botões [Velocidade, Profund., Realim., Tipo] → velocidade do LFO (Hz), atraso no meio da varredura e
+ * meia excursão (s), realimentação e ganho de saída (segura o volume quando a realimentação sobe). Os dois motores
+ * usam estes números (o atraso varre de base - sweep a base + sweep, sempre acima de 3 ms).
+ */
+export function flangerSettings([rate, depth, regen, kind]: number[]) {
+  const v = (x: number | undefined, d: number) => (typeof x === 'number' && Number.isFinite(x) ? x : d);
+  const k = flangerKind(kind);
+  const sweep = (0.0005 + v(depth, 0.6) * 0.0035) * k.sweep;
+  const r = v(regen, 0.5);
+  return {
+    rate: (0.05 + v(rate, 0.25) * 2) * k.rate,
+    base: 0.003 + k.extra + sweep,
+    sweep,
+    fb: r * 0.85 * k.fb,
+    out: 0.75 * (1 - r * 0.3 * Math.abs(k.fb)),
+  };
+}
+
+/**
+ * Tipos do Phaser (menu Tipo; o valor guardado é o índice, então 4 estágios = 0 e 8 = 1 como na antiga chave 4/8).
+ * stages: filtros passa-tudo em série; fMin: de onde a varredura parte (Hz); span: oitavas varridas com a
+ * Profund. no máximo (além de meia oitava fixa).
+ */
+export const PHASER_KINDS = [
+  { id: 'p4', name: '4 estágios', stages: 4, fMin: 180, span: 5 },
+  { id: 'p8', name: '8 estágios', stages: 8, fMin: 180, span: 5 },
+  // estilo Phase 45: dois estágios, um vale só, bem sutil
+  { id: 'p2', name: '2 estágios (sutil)', stages: 2, fMin: 250, span: 4 },
+  // estilo Bi-Phase/Phase 100: seis estágios partindo mais de baixo, quente
+  { id: 'p6', name: '6 estágios (vintage)', stages: 6, fMin: 120, span: 4.5 },
+  // doze estágios e varredura larga: muitos vales, o "jato" de um flanger sem o metálico
+  { id: 'p12', name: '12 estágios (jato)', stages: 12, fMin: 150, span: 6 },
+] as const;
+/** Tipo do Phaser a partir do valor guardado (índice; valores fora da faixa vão para o mais perto). */
+export const phaserKind = (v: number | undefined) =>
+  PHASER_KINDS[Math.min(PHASER_KINDS.length - 1, Math.max(0, Math.round(typeof v === 'number' && Number.isFinite(v) ? v : 0)))];
+
+/**
+ * Tipos do Chorus (menu Tipo; o valor guardado é o índice, então Analógico = 0 e Digital = 1 como na antiga chave).
+ * tri: LFO quase-triangular (senão senoidal); tone: corte das vozes (Hz); depth e rate multiplicam a Profund. e a
+ * Velocidade; bases: atraso de base de cada voz (s); dark: o modo Ensemble usa o corte escuro (5 kHz).
+ */
+export const CHORUS_KINDS = [
+  { id: 'analog', name: 'Analógico', tri: true, tone: 5500, depth: 1, rate: 1, bases: [0.0072, 0.0094, 0.0118], dark: true },
+  { id: 'digital', name: 'Digital', tri: false, tone: 16000, depth: 1, rate: 1, bases: [0.0072, 0.0094, 0.0118], dark: false },
+  // estilo Dimension D / DC-2: varredura pequena e lenta, quase sem balanço de afinação, só largura
+  { id: 'dimension', name: 'Dimensão', tri: false, tone: 9000, depth: 0.3, rate: 0.6, bases: [0.0055, 0.0085, 0.0115], dark: false },
+  // chorus "aquático" (estilo Small Clone com a chave de profundidade): varredura funda, escuro
+  { id: 'deep', name: 'Profundo', tri: true, tone: 4200, depth: 1.8, rate: 0.8, bases: [0.008, 0.0105, 0.013], dark: true },
+  // tri-chorus de rack dos anos 80: atrasos maiores, brilhante e bem aberto
+  { id: 'rack', name: 'Rack Anos 80', tri: false, tone: 13000, depth: 1.3, rate: 1, bases: [0.009, 0.0125, 0.016], dark: false },
+] as const;
+export type ChorusKind = (typeof CHORUS_KINDS)[number];
+/** Tipo do Chorus a partir do valor guardado (índice; valores fora da faixa vão para o mais perto). */
+export const chorusKind = (v: number | undefined): ChorusKind =>
+  CHORUS_KINDS[Math.min(CHORUS_KINDS.length - 1, Math.max(0, Math.round(typeof v === 'number' && Number.isFinite(v) ? v : 0)))];
+
 /** Chorus ensemble: atrasos de base das três vozes (s) e o ganho da soma delas. */
 export const ENSEMBLE = { bases: [0.0085, 0.0105, 0.0125], net: 0.45 };
 
 /**
- * Modo Ensemble do Chorus: os botões do Chorus [Velocidade, Profund., Mix, Analógico/Digital, Mono/Estéreo] →
+ * Modo Ensemble do Chorus: os botões do Chorus [Velocidade, Profund., Mix, Tipo, Mono/Estéreo] →
  * as duas velocidades dos LFOs (o rápido anda ~9× o lento, como nos ensembles de cordas), quanto cada um varre
- * do atraso (s), o corte das repetições (Analógico escuro, Digital aberto) e os ganhos de mistura (o mesmo
+ * do atraso (s), o corte das repetições (tipos escuros, como o Analógico, ou abertos) e os ganhos de mistura (o mesmo
  * volume do Chorus).
  */
 export function ensembleSettings([rate, depth, mix, kind, side]: number[]) {
@@ -103,7 +246,7 @@ export function ensembleSettings([rate, depth, mix, kind, side]: number[]) {
     fast: slow * 9,
     slowAmt,
     fastAmt: slowAmt * 0.12,
-    tone: v(kind, 0) < 0.5 ? 5000 : 11000,
+    tone: chorusKind(kind).dark ? 5000 : 11000,
     wet: m,
     out: 1 / (1 + m * 0.6),
     stereo: v(side, 1) >= 0.5,
@@ -111,9 +254,80 @@ export function ensembleSettings([rate, depth, mix, kind, side]: number[]) {
 }
 
 /** Curva que deforma a senoide do LFO do tremolo: passo 0 = senoide pura, passo 20 = quase quadrada. */
-export function tremCurveFn(step: number) {
+export function tremCurveFn(step: number, opto = false) {
   const k = 0.3 + (step / 20) ** 2 * 30;
-  return (x: number) => Math.tanh(k * x) / Math.tanh(k);
+  const f = (x: number) => Math.tanh(k * x) / Math.tanh(k);
+  if (!opto) return f;
+  // óptico: o brilho da lâmpada segue o quadrado da onda e a fotocélula o acompanha; o volume fica mais tempo
+  // embaixo e sobe num pulso mais curto
+  return (x: number) => 2 * ((f(x) + 1) / 2) ** 2 - 1;
+}
+
+/**
+ * Tipos do Vibrato (menu Tipo; projetos de antes do menu não têm o valor e ficam no Clássico, o som de sempre).
+ * tri: onda triangular (afinação sobe e desce em linha reta); stereo: o lado direito ondula ao contrário;
+ * warble: parte da ondulação que vai para uma onda lenta (0,29× a Velocidade), a fita gasta; amp: multiplica a
+ * excursão (a triangular varia a afinação mais devagar que a senoide com a mesma excursão: compensa).
+ */
+export const VIBRATO_KINDS = [
+  { id: 'classic', name: 'Clássico', tri: false, stereo: false, warble: 0, amp: 1 },
+  { id: 'tri', name: 'Triangular', tri: true, stereo: false, warble: 0, amp: 1.4 },
+  { id: 'stereo', name: 'Estéreo', tri: false, stereo: true, warble: 0, amp: 1 },
+  { id: 'warble', name: 'Fita Gasta', tri: false, stereo: false, warble: 0.5, amp: 1 },
+] as const;
+/**
+ * Vibrato: botões [Velocidade, Profund., Tipo] → velocidade das duas ondas (Hz), excursão de cada uma (s) e o atraso
+ * no meio. A Profund. fixa o desvio de afinação (até ~±1 semitom): a excursão depende da velocidade (desvio =
+ * 2π·f·A). O atraso nunca passa de base + excursão = ~55 ms (a linha tem 60 ms).
+ */
+export function vibratoSettings([rate, depth, kind]: number[]) {
+  const v = (x: number | undefined, d: number) => (typeof x === 'number' && Number.isFinite(x) ? x : d);
+  const k = VIBRATO_KINDS[Math.min(VIBRATO_KINDS.length - 1, Math.max(0, Math.round(v(kind, 0))))];
+  const f = expMap(v(rate, 0.35), 0.5, 10);
+  const total = ((v(depth, 0.35) * 0.06) / (2 * Math.PI * f)) * k.amp; // segundos
+  return {
+    kind: k,
+    f,
+    f2: f * 0.29,
+    amp1: total * (1 - k.warble),
+    amp2: total * k.warble,
+    base: 0.001 + total,
+  };
+}
+
+/**
+ * Tipos do Tremolo (menu Tipo; o valor guardado é o índice, então Clássico = 0 e Harmônico = 1 como na antiga chave).
+ * harmonic: graves e agudos alternados; ramp: onda dente de serra (1 = o volume cai e volta de uma vez, -1 = sobe
+ * devagar e cai de uma vez; 0 = senoide); opto: pulso assimétrico de lâmpada e fotocélula.
+ */
+export const TREM_KINDS = [
+  { id: 'classic', name: 'Clássico', harmonic: false, ramp: 0, opto: false },
+  { id: 'harmonic', name: 'Harmônico', harmonic: true, ramp: 0, opto: false },
+  { id: 'rampDown', name: 'Rampa ↓', harmonic: false, ramp: 1, opto: false },
+  { id: 'rampUp', name: 'Rampa ↑', harmonic: false, ramp: -1, opto: false },
+  { id: 'opto', name: 'Óptico', harmonic: false, ramp: 0, opto: true },
+] as const;
+/** Tipo do Tremolo a partir do valor guardado (índice; valores fora da faixa vão para o mais perto). */
+export const tremKind = (v: number | undefined) =>
+  TREM_KINDS[Math.min(TREM_KINDS.length - 1, Math.max(0, Math.round(typeof v === 'number' && Number.isFinite(v) ? v : 0)))];
+/** Harmônicos da rampa (série de Fourier do dente de serra, só os 8 primeiros: sem estalo na volta). */
+export const TREM_RAMP_HARMONICS = 8;
+/**
+ * Um ciclo da rampa, normalizado para pico 1 como o PeriodicWave do Web Audio: `dir` 1 = descendo, -1 = subindo.
+ * Para o motor de baixa latência (o app usa createPeriodicWave com os mesmos harmônicos).
+ */
+export function tremRampTable(dir: number, n = 2048) {
+  const t = new Float32Array(n + 1);
+  let peak = 0;
+  for (let i = 0; i <= n; i++) {
+    const x = (2 * Math.PI * i) / n;
+    let v = 0;
+    for (let k = 1; k <= TREM_RAMP_HARMONICS; k++) v += (dir / k) * Math.sin(k * x);
+    t[i] = v;
+    peak = Math.max(peak, Math.abs(v));
+  }
+  for (let i = 0; i <= n; i++) t[i] /= peak;
+  return t;
 }
 
 /** Velocidades (Hz) e inércia (constante de tempo, s) de cada rotor do rotary: a corneta é leve, o tambor pesado. */
@@ -121,6 +335,30 @@ export const ROTORS = {
   horn: { slow: 0.83, fast: 6.7, tau: 0.35, xover: 'highpass' as const, doppler: 0.00035, am: 0.45, mics: 0.25 },
   drum: { slow: 0.67, fast: 5.8, tau: 1.3, xover: 'lowpass' as const, doppler: 0.00012, am: 0.3, mics: 0.25 },
 };
+type RotorKey = keyof typeof ROTORS;
+/** O que um tipo de caixa muda em cada rotor (o tipo do filtro e as fases dos mics ficam os de ROTORS). */
+export interface RotorSpec { slow: number; fast: number; tau: number; doppler: number; am: number; xf: number; gain: number }
+const rotor = (k: RotorKey, o: Partial<RotorSpec> = {}): RotorSpec => {
+  const r = ROTORS[k];
+  return { slow: r.slow, fast: r.fast, tau: r.tau, doppler: r.doppler, am: r.am, xf: 800, gain: 1, ...o };
+};
+/**
+ * Tipos do Rotary (menu Tipo, guardado depois da chave Lento/Rápido; projetos de antes do menu ficam no Clássico).
+ * Cada rotor: velocidades (Hz), inércia (s), Doppler (s), quanto o volume pulsa, frequência do divisor (Hz) e
+ * ganho (0 = o rotor não soa). hornLp: corte da corneta (Hz).
+ */
+export const ROTARY_KINDS: { id: string; name: string; horn: RotorSpec; drum: RotorSpec; hornLp: number }[] = [
+  { id: 'classic', name: 'Clássico', horn: rotor('horn'), drum: rotor('drum'), hornLp: 6500 },
+  // estilo Fender Vibratone: um falante só atrás de um tambor girando, sem corneta; leve, gira e freia rápido
+  { id: 'compact', name: 'Compacto', horn: rotor('horn', { gain: 0 }), drum: rotor('drum', { slow: 0.9, fast: 6.3, tau: 0.25, doppler: 0.0002, am: 0.5, xf: 6000, gain: 1.15 }), hornLp: 6500 },
+  // gabinete grande de órgão: rotores pesados (aceleram e freiam bem devagar), mais Doppler, um pouco mais lento
+  { id: 'big', name: 'Gabinete Grande', horn: rotor('horn', { slow: 0.7, fast: 6.2, tau: 0.6, doppler: 0.0005 }), drum: rotor('drum', { slow: 0.55, fast: 5.3, tau: 2.2, doppler: 0.00018 }), hornLp: 6000 },
+  // simulação sem inércia, como os pedais baratos: troca de velocidade na hora e corneta mais aberta
+  { id: 'digital', name: 'Digital', horn: rotor('horn', { tau: 0.05 }), drum: rotor('drum', { tau: 0.05 }), hornLp: 9000 },
+];
+/** Tipo do Rotary a partir do valor guardado (índice; ausente = Clássico). */
+export const rotaryKind = (v: number | undefined) =>
+  ROTARY_KINDS[Math.min(ROTARY_KINDS.length - 1, Math.max(0, Math.round(typeof v === 'number' && Number.isFinite(v) ? v : 0)))];
 
 /**
  * Botão Velocidade do rotary → quanto multiplicar as velocidades dos rotores (no lento e no rápido): de 0,4× a
@@ -146,3 +384,23 @@ export function compSettings(sus: number, att: number, studio: boolean) {
     tone: studio ? 20000 : 6500,
   };
 }
+
+// ---------- Modelos de drive que reaproveitam circuitos (os mesmos números nos dois motores) ----------
+
+/** Drive simples: [passa-altas de entrada (Hz), faixa de ganho, curva, tom de (Hz), tom até (Hz), nível de saída] */
+type DriveArgs = [number, number, Curve, number, number, number];
+/** Overdrive com o limpo somado (diodos na realimentação): ver FeedbackDrive em pre.ts */
+interface FeedbackArgs { min: number; range: number; curve: Curve; bassCut: number; hump: [number, number]; toneA: number; toneB: number; out: number }
+
+/** treble booster de germânio (estilo Rangemaster): corta o grave antes e satura de leve */
+export const TREBLE_BOOST: DriveArgs = [700, 18, 'germAsym', 3000, 14000, 0.55];
+/** overdrive aberto sem calombo de médios (estilo Blues Driver) */
+export const OD_BLUE: FeedbackArgs = { min: 6, range: 150, curve: 'hard', bassCut: 1, hump: [1000, 0.5], toneA: 2000, toneB: 11000, out: 0.394 };
+/** overdrive de MOSFET com muito ganho (estilo OCD) */
+export const OD_WHITE: FeedbackArgs = { min: 15, range: 230, curve: 'asym', bassCut: 2, hump: [1400, 2], toneA: 1500, toneB: 9000, out: 0.398 };
+/** distorção de diodos brilhante (estilo DS-1) */
+export const DIST_ORANGE: DriveArgs = [110, 320, 'diode', 1500, 11000, 0.272];
+/** fuzz de três transistores (estilo Tone Bender MkII): grave cortado e médio rasgado */
+export const FUZZ_BENDER: DriveArgs = [220, 500, 'germAsym', 1000, 8000, 0.292];
+/** overdrive de baixo: o clipado sem grave somado ao limpo inteiro */
+export const BASS_OD: FeedbackArgs = { min: 5, range: 80, curve: 'soft', bassCut: 0, hump: [800, 2], toneA: 1500, toneB: 8000, out: 0.151 };
