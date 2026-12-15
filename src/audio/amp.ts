@@ -516,6 +516,14 @@ export const CABS: CabSpec[] = tlAll([
   { id: '4x10t', name: '4x10 Baixo com Tweeter', hp: 40, lp: 9000, lpOrder: 2, peaks: [[70, 4, 1], [800, 1, 1], [2500, -1.5, 1.2], [6000, 4, 0.8]], taps: [[0.6, 0.25], [1.5, -0.15]], bass: true },
   { id: '4x10b', name: '4x10 Baixo', hp: 40, lp: 4000, lpOrder: 2, peaks: [[65, 4, 1], [800, 2, 1], [2500, 2, 1.5]], taps: [[0.6, 0.25], [1.5, -0.15]], bass: true },
   { id: '8x10b', name: '8x10 Baixo', hp: 35, lp: 3000, lpOrder: 3, peaks: [[80, 5, 1], [500, -2, 1]], taps: [[0.5, 0.3], [1.3, -0.2], [2.2, 0.12]], bass: true },
+  // 1x12 compacta: caixinha leve de falante moderno, grave curto mas firme e médio bem definido (ensaio, palco pequeno)
+  { id: '1x12b', name: '1x12 Baixo Compacta', hp: 60, lp: 5000, lpOrder: 2, peaks: [[100, 3, 1.1], [1200, 2.5, 1.2], [3500, 1.5, 1.5]], taps: [[0.4, 0.25], [1, -0.15]], bass: true },
+  // 2x12: meio-termo entre a 15" e a 10": grave encorpado com o ataque ainda na frente
+  { id: '2x12b', name: '2x12 Baixo', hp: 45, lp: 4200, lpOrder: 2, peaks: [[80, 4, 1], [600, 1.5, 1], [2400, 2, 1.4]], taps: [[0.5, 0.28], [1.3, -0.18]], bass: true },
+  // 2x15: muito grave e pouco agudo, o som redondo e gordo do reggae e do dub
+  { id: '2x15b', name: '2x15 Baixo', hp: 30, lp: 2200, lpOrder: 3, peaks: [[55, 6, 0.9], [280, 2, 1], [1200, -3, 1]], taps: [[0.7, 0.3], [1.8, -0.2]], bass: true },
+  // 6x10: "meia geladeira", grave fundo com o soco dos 10" e médios um pouco mais abertos que a 8x10
+  { id: '6x10b', name: '6x10 Baixo', hp: 38, lp: 3500, lpOrder: 3, peaks: [[75, 5, 1], [600, 0.5, 1], [2200, 1.5, 1.4]], taps: [[0.5, 0.3], [1.3, -0.2], [2.2, 0.1]], bass: true },
 ], (x) => `cab.${x.id}`, ['name']);
 
 /**
@@ -803,6 +811,8 @@ export const RIG_PRESETS: { name: string; make: () => AmpRig }[] = tlAll([
   { name: 'Baixo Metal', make: () => preset('bassDrive', { gain: 0.55, bass: 0.6, mid: 0.45, treble: 0.6 }, '4x10t', { gate: [0.5, 0.2] }) },
   // baixo fusion: transistorizado dos anos 70, médios na frente, compressor leve e um pouco de chorus
   { name: 'Baixo Fusion', make: () => preset('bass70s', { gain: 0.35, bass: 0.5, mid: 0.65, treble: 0.45 }, '1x15b', { comp: [0.45, 0.5], chorus: [0.25, 0.3, 0.35, 0, 1] }) },
+  // baixo reggae: grave redondo e gordo, agudo fechado e caixa 2x15
+  { name: 'Baixo Reggae', make: () => preset('bass', { gain: 0.25, bass: 0.7, mid: 0.45, treble: 0.3 }, '2x15b', { comp: [0.4, 0.5] }) },
   { name: 'Baixo Funk', make: () => preset('bass', { gain: 0.2, bass: 0.5, treble: 0.6 }, '4x10b', {
     comp: [0.6, 0.5],
     envfilter: [0.55, 0.3, 0.65, 0.85, 0, 0],

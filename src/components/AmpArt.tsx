@@ -780,6 +780,64 @@ export const CAB_ART: Record<string, { w: number; h: number; draw: (p: string) =
       </>
     ),
   },
+  // 1x12 de baixo compacta: cubinho baixo, tela de metal e um falante só
+  '1x12b': {
+    w: 136, h: 136,
+    draw: (p) => (
+      <>
+        {defs(p)}
+        <rect width="136" height="136" rx="8" fill={`url(#${p}tolex)`} />
+        <rect x="8" y="8" width="120" height="120" rx="5" fill={`url(#${p}perf)`} stroke="#0a0a0a" strokeWidth="1.5" />
+        {speaker(68, 68, 48, 0.35)}
+        <rect x="56" y="120" width="24" height="4" rx="2" fill="#5fa0ff" opacity="0.7" />
+        {corners(136, 136, 12)}
+      </>
+    ),
+  },
+  // 2x12 de baixo: caixa larga, dois falantes lado a lado, rodinhas
+  '2x12b': {
+    w: 196, h: 142,
+    draw: (p) => (
+      <>
+        {defs(p)}
+        <rect width="196" height="134" rx="6" fill={`url(#${p}tolex)`} />
+        <rect x="8" y="8" width="180" height="118" rx="4" fill={`url(#${p}perf)`} stroke="#0a0a0a" strokeWidth="1.5" />
+        {grid(8, 8, 180, 118, 2, 1, 0.35)}
+        {corners(196, 134, 14)}
+        {casters(196, 142)}
+      </>
+    ),
+  },
+  // 2x15 de baixo: torre alta, dois falantes grandes empilhados, rodinhas
+  '2x15b': {
+    w: 140, h: 214,
+    draw: (p) => (
+      <>
+        {defs(p)}
+        <rect width="140" height="206" rx="6" fill={`url(#${p}tolex)`} />
+        <rect x="8" y="8" width="124" height="190" rx="4" fill={`url(#${p}perf)`} stroke="#0a0a0a" strokeWidth="1.5" />
+        {speaker(70, 56, 46, 0.35)}
+        {speaker(70, 150, 46, 0.35)}
+        {corners(140, 206, 12)}
+        {casters(140, 214)}
+      </>
+    ),
+  },
+  // 6x10 de baixo: "meia geladeira", seis falantes em 2x3, alças laterais e rodinhas
+  '6x10b': {
+    w: 124, h: 160,
+    draw: (p) => (
+      <>
+        {defs(p)}
+        <rect width="124" height="152" rx="6" fill={`url(#${p}tolex)`} />
+        <rect x="7" y="7" width="110" height="138" rx="3" fill={`url(#${p}perf)`} stroke="#0a0a0a" strokeWidth="1.5" />
+        {grid(7, 7, 110, 138, 2, 3, 0.3)}
+        <rect x="-4" y="44" width="6" height="30" rx="3" fill="#222" /><rect x="122" y="44" width="6" height="30" rx="3" fill="#222" />
+        {corners(124, 152, 12)}
+        {casters(124, 160)}
+      </>
+    ),
+  },
   // IR do usuário: caixa genérica com etiqueta
   user: {
     w: 190, h: 140,
