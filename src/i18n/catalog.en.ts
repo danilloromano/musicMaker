@@ -625,6 +625,12 @@ export const catalogEn: CatalogTexts = {
     "Vintage: agudo macio e sem chiado, som de baixo antigo": "Vintage: soft highs without hiss, an old-school bass sound",
     "Baixo Synth Anos 80": "80s Synth Bass",
     "Baixo Pré Moderno": "Modern Preamp Bass",
+    "Baixo Jazz": "Jazz Bass",
+    "Baixo Wah Funk": "Wah Funk Bass",
+    "Baixo Dub": "Dub Bass",
+    "Baixo Djent": "Djent Bass",
+    "Baixo Ambiente": "Ambient Bass",
+    "Baixo Gospel": "Gospel Bass",
 
     // ---- instrumentos ----
     "Piano de Cauda": "Grand Piano",

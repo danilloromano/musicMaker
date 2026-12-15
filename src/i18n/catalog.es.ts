@@ -620,6 +620,12 @@ export const catalogEs: CatalogTexts = {
     "Vintage: agudo macio e sem chiado, som de baixo antigo": "Vintage: agudo suave y sin soplido, sonido de bajo antiguo",
     "Baixo Synth Anos 80": "Bajo Synth Años 80",
     "Baixo Pré Moderno": "Bajo Preamp Moderno",
+    "Baixo Jazz": "Bajo Jazz",
+    "Baixo Wah Funk": "Bajo Wah Funk",
+    "Baixo Dub": "Bajo Dub",
+    "Baixo Djent": "Bajo Djent",
+    "Baixo Ambiente": "Bajo Ambiente",
+    "Baixo Gospel": "Bajo Gospel",
 
     // ---- instrumentos ----
     "Piano de Cauda": "Piano de Cola",

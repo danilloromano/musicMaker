@@ -861,6 +861,34 @@ export const RIG_PRESETS: { name: string; make: () => AmpRig }[] = tlAll([
     comp: [0.55, 0.5],
     bassPre: [0.6, 0.55, 0.6, 0.6, 0.5, 1],
   }) },
+  // jazz: combo vintage com agudo fechado, compressor leve e um pouco de sala
+  { name: 'Baixo Jazz', make: () => preset('b15', { gain: 0.25, bass: 0.55, mid: 0.5, treble: 0.3 }, '1x15b', { comp: [0.35, 0.5], reverb: [0.3, 0.35, 0.15, 0] }) },
+  // punk: britânico com médios na cara e o drive valvulado
+  { name: 'Baixo Punk', make: () => preset('bassBrit', { gain: 0.5, bass: 0.55, mid: 0.65, treble: 0.6 }, '4x10b', { bassdrive: { model: 'bdTube', p: [0.5, 0.6, 0.55, 0.5] } }) },
+  // funk com wah: auto-wah no tipo Baixo, compressor firme e caixa com tweeter
+  { name: 'Baixo Wah Funk', make: () => preset('gk', { gain: 0.3, bass: 0.55, mid: 0.5, treble: 0.6 }, '4x10t', { comp: [0.6, 0.8], wah: [0.3, 0.6, 0.5, 1, 4] }) },
+  // psicodélico: fuzz com o limpo por baixo e o pulso do univibe
+  { name: 'Baixo Psicodélico', make: () => preset('bass', { gain: 0.3 }, '8x10b', { bassdrive: { model: 'bdFuzz', p: [0.6, 0.5, 0.5, 0.5] }, univibe: [0.3, 0.65, 0.5] }) },
+  // dub: grave enorme na 2x15, agudo fechado, eco e sala
+  { name: 'Baixo Dub', make: () => preset('bass', { gain: 0.2, bass: 0.7, mid: 0.4, treble: 0.25 }, '2x15b', {
+    comp: [0.45, 0.5],
+    delay: [0.45, 0.45, 0.25, 0, 0, 0, 0, 0],
+    reverb: [0.5, 0.3, 0.2, 0],
+  }) },
+  // djent: drive moderno apertado, pré com contorno e gate firme
+  { name: 'Baixo Djent', make: () => preset('bassDrive', { gain: 0.5, bass: 0.6, mid: 0.45, treble: 0.6 }, '4x10t', {
+    gate: [0.55, 0.15],
+    bassdrive: { model: 'bdModern', p: [0.55, 0.55, 0.5, 0.6, 0.5] },
+    bassPre: [0.55, 0.5, 0.5, 0.6, 0.5, 1],
+  }) },
+  // ambiente: limpo hi-fi com chorus, eco longo e muita sala, para notas longas e acordes
+  { name: 'Baixo Ambiente', make: () => preset('hifi', { gain: 0.25, bass: 0.5, mid: 0.5, treble: 0.55 }, '4x10b', {
+    chorus: [0.2, 0.4, 0.4, 0, 1],
+    delay: [0.55, 0.45, 0.3, 0, 0, 0, 0, 0],
+    reverb: [0.7, 0.4, 0.4, 0],
+  }) },
+  // gospel: limpo e definido com o rotary lento, como o baixo dobrando o órgão
+  { name: 'Baixo Gospel', make: () => preset('hifi', { gain: 0.3, bass: 0.55, mid: 0.55, treble: 0.5 }, '4x10t', { comp: [0.5, 0.5], rotary: [0.1, 0.5, 0.5, 0.5] }) },
 ], (x) => `rigPreset.${x.name}`, ['name']);
 
 // ---------- Impulse responses das caixas (geradas: filtros aplicados a um impulso) ----------
