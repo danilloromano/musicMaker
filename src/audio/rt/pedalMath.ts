@@ -233,8 +233,17 @@ export function wahSettings([pos, sens, res, mode, kind]: number[]) {
  * de partida e quanto o envelope a move (Hz por unidade do envelope; negativo no Desce), ressonância dos dois
  * filtros e o ganho de cada caminho. A frequência é base + envelope × amount.
  */
-export function envFilterSettings([sens, range, res, mix, mode, dir]: number[]) {
+/** Filtros do Envelope Filter (menu; guarda o índice: P.-baixas = 0 e P.-banda = 1 como na antiga chave). */
+export const ENV_FILTER_MODES = ['P.-baixas', 'P.-banda', 'Misto'] as const;
+/** Resposta do envelope (menu; ausente = Normal): corte do seguidor de envelope (Hz), mais alto = abre e fecha mais rápido. */
+export const ENV_FILTER_SPEEDS = [
+  { name: 'Normal', hz: 12 },
+  { name: 'Rápida', hz: 30 },
+  { name: 'Lenta', hz: 4 },
+] as const;
+export function envFilterSettings([sens, range, res, mix, mode, dir, speed]: number[]) {
   const v = (x: number | undefined, d: number) => (typeof x === 'number' && Number.isFinite(x) ? x : d);
+  const idx = (x: number | undefined, n: number) => Math.min(n - 1, Math.max(0, Math.round(v(x, 0))));
   const start = expMap(v(range, 0.35), 100, 800);
   const amt = expMap(v(sens, 0.5), 1500, 30000);
   const down = v(dir, 0) >= 0.5;
@@ -242,7 +251,9 @@ export function envFilterSettings([sens, range, res, mix, mode, dir]: number[]) 
   const qdb = r * 18;
   const q = 1 + r * 9;
   const m = v(mix, 1);
-  const bandpass = v(mode, 0) >= 0.5;
+  const md = idx(mode, ENV_FILTER_MODES.length);
+  // Misto: os dois filtros juntos, o "uau" do passa-baixas com a vogal do passa-banda
+  const lpMix = md === 0 ? 1 : md === 2 ? MIXED_LP : 0, bpMix = md === 1 ? 1 : md === 2 ? MIXED_BP : 0;
   return {
     // Desce: parte de cima e a nota fecha o filtro
     base: down ? start + amt * 0.15 : start,
@@ -250,11 +261,15 @@ export function envFilterSettings([sens, range, res, mix, mode, dir]: number[]) 
     qdb,
     q,
     // a ressonância alta sobe o pico (passa-baixas) ou estreita a banda (passa-banda): compensa o volume
-    lp: bandpass ? 0 : m * 10 ** (-qdb / 80),
-    bp: bandpass ? m * (2 + q * 0.9) : 0,
+    lp: lpMix * m * 10 ** (-qdb / 80),
+    bp: bpMix * m * (2 + q * 0.9),
     dry: 1 - m,
+    /** corte do seguidor de envelope (Hz) */
+    env: ENV_FILTER_SPEEDS[idx(speed, ENV_FILTER_SPEEDS.length)].hz,
   };
 }
+/** ganhos de cada filtro no modo Misto (o volume fica perto do dos outros modos) */
+const MIXED_LP = 0.6, MIXED_BP = 0.5;
 
 /**
  * Tipos do Flanger (menu Tipo; projetos de antes do menu não têm o valor e ficam no Clássico, o som de sempre).

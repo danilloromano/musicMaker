@@ -519,7 +519,7 @@ class BassBlendDrive extends Fx {
  */
 class EnvFilter extends Fx {
   private rect = new Shaper(gateTable('rect'), this.sr);
-  private envLp = this.bq('lowpass', 12);
+  private envLp = this.vb('lowpass', 12);
   private base = this.p(200);
   private amount = this.p(0);
   private qdb = this.p(9);
@@ -537,10 +537,12 @@ class EnvFilter extends Fx {
     const [lg0, dlg] = ramp(this.lpGain), [bg0, dbg] = ramp(this.bpGain), [d0, dd] = ramp(this.dry);
     let l1 = this.l1, l2 = this.l2, m1 = this.m1, m2 = this.m2;
     let p1 = this.p1, p2 = this.p2, n1 = this.n1, n2 = this.n2;
+    const envLp = this.envLp;
+    envLp.update();
     for (let i = 0; i < n; i++) {
       const k = i + 1;
       const x = b[i];
-      const e = this.envLp.tick(this.rect.tick(x));
+      const e = envLp.bq.tick(this.rect.tick(x));
       const f = Math.min(nyq * 0.999, Math.max(1, b0 + db * k + e * (a0 + da * k)));
       const w = (2 * Math.PI * f) / sr, s = Math.sin(w), c = Math.cos(w);
       // passa-baixas (Q em dB, como no BiquadFilterNode)
@@ -566,6 +568,7 @@ class EnvFilter extends Fx {
     this.lpGain.set(s.lp, snap);
     this.bpGain.set(s.bp, snap);
     this.dry.set(s.dry, snap);
+    this.envLp.f.set(s.env, snap);
   }
 }
 

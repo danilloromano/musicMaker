@@ -4,7 +4,7 @@ import { AmpRig, MusicKey, PedalState, RigInstrument } from '../types';
 import { workletsReady } from './master';
 import { Curve, GateCurve, curveFn, gateCurveFn, sampleCurve } from './rt/curves';
 import {
-  CHORUS_KINDS, chorusKind, GATE_KINDS, gateSettings, EQ_KINDS, eqKind, eqDb, UNIVIBE_KINDS, univibeKind, HARMONY_SCALES, harmonyScale, PITCH_KINDS, pitchVoices, OCTAVE_KINDS, COMP_KINDS, ROTARY_KINDS, rotaryKind, VIBRATO_KINDS, vibratoSettings, TREM_KINDS, TREM_RAMP_HARMONICS, tremKind, FLANGER_KINDS, flangerSettings, PHASER_KINDS, phaserKind, COMP_REF, DELAY_KINDS, DelayKind, delayKind, EQ_BANDS, HARMONY_DEF, HARMONY_STEPS, KEY_NAMES, REVERB_TYPES, ROTORS, ReverbType, ENSEMBLE, compSettings, DELAY_DIVS, delayDiv, ensembleSettings, envFilterSettings, delaySeconds,
+  CHORUS_KINDS, chorusKind, ENV_FILTER_MODES, ENV_FILTER_SPEEDS, GATE_KINDS, gateSettings, EQ_KINDS, eqKind, eqDb, UNIVIBE_KINDS, univibeKind, HARMONY_SCALES, harmonyScale, PITCH_KINDS, pitchVoices, OCTAVE_KINDS, COMP_KINDS, ROTARY_KINDS, rotaryKind, VIBRATO_KINDS, vibratoSettings, TREM_KINDS, TREM_RAMP_HARMONICS, tremKind, FLANGER_KINDS, flangerSettings, PHASER_KINDS, phaserKind, COMP_REF, DELAY_KINDS, DelayKind, delayKind, EQ_BANDS, HARMONY_DEF, HARMONY_STEPS, KEY_NAMES, REVERB_TYPES, ROTORS, ReverbType, ENSEMBLE, compSettings, DELAY_DIVS, delayDiv, ensembleSettings, envFilterSettings, delaySeconds,
   BASS_OD, BASS_DIODE, BASS_FUZZ, BASS_OCTAVE, BASS_TUBE, BassDriveArgs, FUZZ_GATED, FUZZ_OCTAVE, FUZZ_SQUARE, DIST_INDUSTRIAL, DIST_LEAD, DIST_VINTAGE, OD_BROWN, OD_PURPLE, OD_RED, BOOST_SILICON, BOOST_TAPE, DIST_ORANGE, FUZZ_BENDER, OD_BLUE, OD_WHITE, TREBLE_BOOST, midBoostSettings,
   expMap, freeDelay, harmonyKey, harmonyStep, lfoHarmonics, pitchSemis, reverbStep, reverbType, rotarySpeed, tremCurveFn, wahFreq, WAH_KINDS, wahSettings,
 } from './rt/pedalMath';
@@ -180,11 +180,22 @@ export const PEDALS: PedalDef[] = [
       },
     ] },
   { id: 'envfilter', name: 'Envelope Filter', color: '#e85d9a', post: false,
-    desc: 'O filtro "funk" do baixo (estilo Mu-Tron): a força da nota abre o filtro · Faixa: de onde ele parte · P.-baixas: o "uau" gordo; P.-banda: mais fino e falado · Desce: a nota fecha o filtro em vez de abrir',
+    desc: 'O filtro "funk" do baixo (estilo Mu-Tron): a força da nota abre o filtro · Faixa: de onde ele parte · P.-baixas: o "uau" gordo; P.-banda: mais fino e falado; Misto: os dois juntos, quase uma vogal · Desce: a nota fecha o filtro em vez de abrir · Resposta: Rápida dá o "quack" seco, Lenta abre devagar como um swell',
     params: [{ label: 'Sensib.', def: 0.5 }, { label: 'Faixa', def: 0.35 }, { label: 'Resson.', def: 0.6 }, { label: 'Mix', def: 1 }],
     toggles: [
-      { labels: ['P.-baixas', 'P.-banda'], titles: ['Passa-baixas ressonante: grave cheio, o clássico do funk', 'Passa-banda: tira o grave e os agudos, som mais "falado"'], def: 0 },
+      {
+        labels: [...ENV_FILTER_MODES],
+        titles: ['Passa-baixas ressonante: grave cheio, o clássico do funk', 'Passa-banda: tira o grave e os agudos, som mais "falado"', 'Misto: passa-baixas e passa-banda juntos, o grave do primeiro com a vogal do segundo'],
+        def: 0,
+        menu: true,
+      },
       { labels: ['Sobe', 'Desce'], titles: ['Sobe: a nota abre o filtro e ele fecha quando ela cai', 'Desce: a nota fecha o filtro e ele abre quando ela cai'], def: 0 },
+      {
+        labels: ENV_FILTER_SPEEDS.map((s) => s.name),
+        titles: ['Resposta normal: abre com a palhetada e acompanha a nota', 'Resposta rápida: abre e fecha num estalo, o "quack" seco do funk', 'Resposta lenta: abre devagar, como um swell, bom para notas longas'],
+        def: 0,
+        menu: true,
+      },
     ] },
   group('boost', 'Booster', [
     { id: 'boostClean', name: 'Clean', color: '#e0b48a', desc: 'Aumento limpo e transparente: empurra o amp ou um drive sem mudar o timbre; Graves e Brilho para ajustar',
@@ -2520,6 +2531,7 @@ function envFilterPedal(ctx: BaseAudioContext, put: Put): Fx {
       put(lg.gain, s.lp);
       put(bg.gain, s.bp);
       put(dry.gain, s.dry);
+      put(env.frequency, s.env);
     },
   };
 }
