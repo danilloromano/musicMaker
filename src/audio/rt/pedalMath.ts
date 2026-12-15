@@ -13,6 +13,28 @@ export const HARMONY_STEPS = [
 export const harmonyKey = (v: number) => Math.min(11, Math.round(v * 11));
 export const harmonyStep = (v: number) => Math.min(HARMONY_STEPS.length - 1, Math.round(v * (HARMONY_STEPS.length - 1)));
 export const HARMONY_DEF = 5 / (HARMONY_STEPS.length - 1); // terça acima
+/**
+ * Escalas do harmonizador (menu Escala; guarda o índice, então Maior = 0 e Menor = 1 como na antiga chave).
+ * Semitons a partir da tônica; todas com 7 notas, para os intervalos (graus) valerem em qualquer uma.
+ */
+export const HARMONY_SCALES = [
+  { id: 'major', name: 'Maior', steps: [0, 2, 4, 5, 7, 9, 11] },
+  { id: 'minor', name: 'Menor', steps: [0, 2, 3, 5, 7, 8, 10] },
+  { id: 'harmMinor', name: 'Menor Harmônica', steps: [0, 2, 3, 5, 7, 8, 11] },
+  { id: 'melMinor', name: 'Menor Melódica', steps: [0, 2, 3, 5, 7, 9, 11] },
+  { id: 'dorian', name: 'Dórico', steps: [0, 2, 3, 5, 7, 9, 10] },
+  { id: 'phrygian', name: 'Frígio', steps: [0, 1, 3, 5, 7, 8, 10] },
+  { id: 'lydian', name: 'Lídio', steps: [0, 2, 4, 6, 7, 9, 11] },
+  { id: 'mixolydian', name: 'Mixolídio', steps: [0, 2, 4, 5, 7, 9, 10] },
+] as const;
+/**
+ * Índice da escala do harmonizador. `v`: valor guardado do menu; `songMinor`: o tom da música, quando o pedal
+ * o segue (aí Maior/Menor vêm da música e as outras escalas usam a tônica dela).
+ */
+export function harmonyScale(v: number | undefined, songMinor?: boolean) {
+  const i = Math.min(HARMONY_SCALES.length - 1, Math.max(0, Math.round(typeof v === 'number' && Number.isFinite(v) ? v : 0)));
+  return songMinor !== undefined && i < 2 ? (songMinor ? 1 : 0) : i;
+}
 
 /** Botão de intervalo do pedal de pitch (0..1) → semitons inteiros de -12 a +12. */
 export const pitchSemis = (v: number) => Math.round(v * 24 - 12);

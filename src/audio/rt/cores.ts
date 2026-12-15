@@ -1,5 +1,5 @@
 // Núcleos de DSP dos pedais que processam amostra a amostra: octaver, harmonizador, delay reverso, phaser,
-import { OCTAVE_KINDS, octaveKind } from './pedalMath';
+import { HARMONY_SCALES, OCTAVE_KINDS, octaveKind } from './pedalMath';
 // univibe e pitch shifter. Sem dependência do navegador: os AudioWorklets do app (dsp/master.worklet.ts) e o
 // motor de baixa latência (rt/rig.ts) usam estas mesmas classes, então soam igual.
 //
@@ -88,15 +88,9 @@ export class OctaveCore {
   }
 }
 
-/** Escalas do harmonizador (semitons a partir da tônica). */
-const SCALES = [
-  [0, 2, 4, 5, 7, 9, 11], // maior
-  [0, 2, 3, 5, 7, 8, 10], // menor natural
-];
-
 /** Semitons da voz de harmonia para a nota `note` (MIDI), `offset` graus acima/abaixo na escala do tom. */
-function harmonySemis(note: number, key: number, minor: boolean, offset: number): number {
-  const scale = SCALES[minor ? 1 : 0];
+function harmonySemis(note: number, key: number, scaleIdx: number, offset: number): number {
+  const scale = (HARMONY_SCALES[scaleIdx] ?? HARMONY_SCALES[0]).steps;
   const pc = (((note - key) % 12) + 12) % 12;
   // grau da escala da nota tocada (nota fora da escala: o grau mais próximo abaixo)
   let i = 6;
@@ -108,7 +102,8 @@ function harmonySemis(note: number, key: number, minor: boolean, offset: number)
 
 export interface HarmonySettings {
   key: number;
-  minor: boolean;
+  /** índice em HARMONY_SCALES (rt/pedalMath.ts) */
+  scale: number;
   offset: number;
 }
 
@@ -121,7 +116,7 @@ export interface HarmonySettings {
  */
 export class HarmonyCore {
   private key = 0;
-  private minor = false;
+  private scale = 0;
   private offset = 2;
   // sinal guardado para as vozes lerem com atraso
   private ring = new Float32Array(16384);
@@ -152,7 +147,7 @@ export class HarmonyCore {
   }
   setKey(m: HarmonySettings) {
     this.key = m.key;
-    this.minor = m.minor;
+    this.scale = m.scale;
     this.offset = m.offset;
     this.updateRatio();
   }
@@ -160,7 +155,7 @@ export class HarmonyCore {
     if (!this.period) return;
     const f = this.sr / this.period;
     const note = Math.round(69 + 12 * Math.log2(f / 440));
-    this.ratio = 2 ** (harmonySemis(note, this.key, this.minor, this.offset) / 12);
+    this.ratio = 2 ** (harmonySemis(note, this.key, this.scale, this.offset) / 12);
   }
   /** YIN sobre o sinal reduzido: devolve o período (amostras na taxa cheia) ou 0 se não há nota clara. */
   private detect(): number {

@@ -1,7 +1,7 @@
 // Pedais de antes do amp (mono), como os do rack do app (amp.ts): mesmos filtros, curvas e valores.
 import { Curve } from './curves';
 import { Biquad, Highpass1, Shaper, applyGain, tiny } from './dsp';
-import { BASS_OD, COMP_REF, DIST_ORANGE, EQ_BANDS, FUZZ_BENDER, HARMONY_DEF, HARMONY_STEPS, OD_BLUE, OD_WHITE, TREBLE_BOOST, compSettings, envFilterSettings, expMap, harmonyKey, harmonyStep, pitchVoices, wahSettings } from './pedalMath';
+import { BASS_OD, COMP_REF, DIST_ORANGE, EQ_BANDS, FUZZ_BENDER, HARMONY_DEF, HARMONY_STEPS, OD_BLUE, OD_WHITE, TREBLE_BOOST, compSettings, envFilterSettings, expMap, harmonyKey, harmonyScale, harmonyStep, pitchVoices, wahSettings } from './pedalMath';
 import { HarmonyCore, OctaveCore, PitchCore, UnivibeCore } from './cores';
 import { Fx, add, copy, f32, gateTable, num, scale } from './base';
 
@@ -795,7 +795,7 @@ class Harmony extends Fx {
     const song = num(manual, 0) < 0.5 ? this.env.song : null;
     const msg = {
       key: song ? song.root : harmonyKey(num(key, 0)),
-      minor: song ? song.minor : num(minor, 0) >= 0.5,
+      scale: harmonyScale(num(minor, 0), song ? song.minor : undefined),
       offset: HARMONY_STEPS[harmonyStep(num(step, HARMONY_DEF))].deg,
     };
     const k = JSON.stringify(msg);

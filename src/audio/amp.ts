@@ -4,7 +4,7 @@ import { AmpRig, MusicKey, PedalState, RigInstrument } from '../types';
 import { workletsReady } from './master';
 import { Curve, GateCurve, curveFn, gateCurveFn, sampleCurve } from './rt/curves';
 import {
-  CHORUS_KINDS, chorusKind, PITCH_KINDS, pitchVoices, OCTAVE_KINDS, COMP_KINDS, ROTARY_KINDS, rotaryKind, VIBRATO_KINDS, vibratoSettings, TREM_KINDS, TREM_RAMP_HARMONICS, tremKind, FLANGER_KINDS, flangerSettings, PHASER_KINDS, phaserKind, COMP_REF, DELAY_KINDS, DelayKind, delayKind, EQ_BANDS, HARMONY_DEF, HARMONY_STEPS, KEY_NAMES, REVERB_TYPES, ROTORS, ReverbType, ENSEMBLE, compSettings, DELAY_DIVS, delayDiv, ensembleSettings, envFilterSettings, delaySeconds,
+  CHORUS_KINDS, chorusKind, HARMONY_SCALES, harmonyScale, PITCH_KINDS, pitchVoices, OCTAVE_KINDS, COMP_KINDS, ROTARY_KINDS, rotaryKind, VIBRATO_KINDS, vibratoSettings, TREM_KINDS, TREM_RAMP_HARMONICS, tremKind, FLANGER_KINDS, flangerSettings, PHASER_KINDS, phaserKind, COMP_REF, DELAY_KINDS, DelayKind, delayKind, EQ_BANDS, HARMONY_DEF, HARMONY_STEPS, KEY_NAMES, REVERB_TYPES, ROTORS, ReverbType, ENSEMBLE, compSettings, DELAY_DIVS, delayDiv, ensembleSettings, envFilterSettings, delaySeconds,
   BASS_OD, DIST_ORANGE, FUZZ_BENDER, OD_BLUE, OD_WHITE, TREBLE_BOOST,
   expMap, freeDelay, harmonyKey, harmonyStep, lfoHarmonics, pitchSemis, reverbStep, reverbType, rotarySpeed, tremCurveFn, wahFreq, WAH_KINDS, wahSettings,
 } from './rt/pedalMath';
@@ -125,14 +125,27 @@ export const PEDALS: PedalDef[] = [
       def: 0,
     }] },
   { id: 'harmony', name: 'Harmonizer', color: '#4fc3a1', post: false, only: 'guitar',
-    desc: 'Segunda voz no intervalo escolhido, dentro da escala do tom (terça maior ou menor conforme a nota). Uma nota por vez · Tom da música: segue o tom escolhido na barra de cima (sem tom escolhido, usa o botão Tom e a chave Maior/Menor) · Manual: usa sempre o botão Tom e a chave',
+    desc: 'Segunda voz no intervalo escolhido, dentro da escala do tom (terça maior ou menor conforme a nota). Uma nota por vez · Tom da música: segue o tom escolhido na barra de cima (sem tom escolhido, usa o botão Tom e a escala do pedal) · Manual: usa sempre o botão Tom e a escala · Escalas: além de Maior e Menor, menores harmônica e melódica e os modos (com o tom da música, usam a tônica dela)',
     params: [
       { label: 'Tom', def: 0, fmt: (v) => translate(`harmonyKey.${harmonyKey(v)}`, KEY_NAMES[harmonyKey(v)]) },
       { label: 'Intervalo', def: HARMONY_DEF, fmt: (v) => HARMONY_STEPS[harmonyStep(v)].name },
       { label: 'Voz', def: 0.6 },
     ],
     toggles: [
-      { labels: ['Maior', 'Menor'], titles: ['Escala maior', 'Escala menor natural'], def: 0 },
+      {
+        labels: HARMONY_SCALES.map((s) => s.name),
+        titles: [
+          'Escala maior', 'Escala menor natural',
+          'Menor harmônica: a menor com a sétima maior, som "espanhol"/neoclássico',
+          'Menor melódica: a menor com sexta e sétima maiores, som de jazz',
+          'Dórico: menor com a sexta maior, o som do funk e do rock de jam',
+          'Frígio: menor com a segunda menor, som flamenco e de metal',
+          'Lídio: maior com a quarta aumentada, som "flutuante" de trilha de filme',
+          'Mixolídio: maior com a sétima menor, o som do blues-rock e do country',
+        ],
+        def: 0,
+        menu: true,
+      },
       { labels: ['Da música', 'Manual'], titles: ['Segue o tom da música escolhido na barra de cima', 'Usa o botão Tom e a chave Maior/Menor do pedal'], def: 0 },
     ] },
   { id: 'wah', name: 'Wah', color: '#9bd94a', post: false, only: 'guitar',
@@ -2431,7 +2444,7 @@ function harmonyPedal(ctx: BaseAudioContext, put: Put): Fx {
       const follow = (manual ?? 0) < 0.5 && song;
       const msg = {
         key: follow ? song!.root : harmonyKey(key ?? 0),
-        minor: follow ? song!.minor : (minor ?? 0) >= 0.5,
+        scale: harmonyScale(minor, follow ? song!.minor : undefined),
         offset: HARMONY_STEPS[harmonyStep(step ?? HARMONY_DEF)].deg,
       };
       const k = JSON.stringify(msg);
