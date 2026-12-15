@@ -216,9 +216,48 @@ export function ensembleSettings([rate, depth, mix, kind, side]: number[]) {
 }
 
 /** Curva que deforma a senoide do LFO do tremolo: passo 0 = senoide pura, passo 20 = quase quadrada. */
-export function tremCurveFn(step: number) {
+export function tremCurveFn(step: number, opto = false) {
   const k = 0.3 + (step / 20) ** 2 * 30;
-  return (x: number) => Math.tanh(k * x) / Math.tanh(k);
+  const f = (x: number) => Math.tanh(k * x) / Math.tanh(k);
+  if (!opto) return f;
+  // óptico: o brilho da lâmpada segue o quadrado da onda e a fotocélula o acompanha; o volume fica mais tempo
+  // embaixo e sobe num pulso mais curto
+  return (x: number) => 2 * ((f(x) + 1) / 2) ** 2 - 1;
+}
+
+/**
+ * Tipos do Tremolo (menu Tipo; o valor guardado é o índice, então Clássico = 0 e Harmônico = 1 como na antiga chave).
+ * harmonic: graves e agudos alternados; ramp: onda dente de serra (1 = o volume cai e volta de uma vez, -1 = sobe
+ * devagar e cai de uma vez; 0 = senoide); opto: pulso assimétrico de lâmpada e fotocélula.
+ */
+export const TREM_KINDS = [
+  { id: 'classic', name: 'Clássico', harmonic: false, ramp: 0, opto: false },
+  { id: 'harmonic', name: 'Harmônico', harmonic: true, ramp: 0, opto: false },
+  { id: 'rampDown', name: 'Rampa ↓', harmonic: false, ramp: 1, opto: false },
+  { id: 'rampUp', name: 'Rampa ↑', harmonic: false, ramp: -1, opto: false },
+  { id: 'opto', name: 'Óptico', harmonic: false, ramp: 0, opto: true },
+] as const;
+/** Tipo do Tremolo a partir do valor guardado (índice; valores fora da faixa vão para o mais perto). */
+export const tremKind = (v: number | undefined) =>
+  TREM_KINDS[Math.min(TREM_KINDS.length - 1, Math.max(0, Math.round(typeof v === 'number' && Number.isFinite(v) ? v : 0)))];
+/** Harmônicos da rampa (série de Fourier do dente de serra, só os 8 primeiros: sem estalo na volta). */
+export const TREM_RAMP_HARMONICS = 8;
+/**
+ * Um ciclo da rampa, normalizado para pico 1 como o PeriodicWave do Web Audio: `dir` 1 = descendo, -1 = subindo.
+ * Para o motor de baixa latência (o app usa createPeriodicWave com os mesmos harmônicos).
+ */
+export function tremRampTable(dir: number, n = 2048) {
+  const t = new Float32Array(n + 1);
+  let peak = 0;
+  for (let i = 0; i <= n; i++) {
+    const x = (2 * Math.PI * i) / n;
+    let v = 0;
+    for (let k = 1; k <= TREM_RAMP_HARMONICS; k++) v += (dir / k) * Math.sin(k * x);
+    t[i] = v;
+    peak = Math.max(peak, Math.abs(v));
+  }
+  for (let i = 0; i <= n; i++) t[i] /= peak;
+  return t;
 }
 
 /** Velocidades (Hz) e inércia (constante de tempo, s) de cada rotor do rotary: a corneta é leve, o tambor pesado. */

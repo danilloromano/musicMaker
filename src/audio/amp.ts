@@ -4,7 +4,7 @@ import { AmpRig, MusicKey, PedalState, RigInstrument } from '../types';
 import { workletsReady } from './master';
 import { Curve, GateCurve, curveFn, gateCurveFn, sampleCurve } from './rt/curves';
 import {
-  CHORUS_KINDS, chorusKind, FLANGER_KINDS, flangerSettings, PHASER_KINDS, phaserKind, COMP_REF, DELAY_KINDS, DelayKind, delayKind, EQ_BANDS, HARMONY_DEF, HARMONY_STEPS, KEY_NAMES, REVERB_TYPES, ROTORS, ReverbType, ENSEMBLE, compSettings, DELAY_DIVS, delayDiv, ensembleSettings, envFilterSettings, delaySeconds,
+  CHORUS_KINDS, chorusKind, TREM_KINDS, TREM_RAMP_HARMONICS, tremKind, FLANGER_KINDS, flangerSettings, PHASER_KINDS, phaserKind, COMP_REF, DELAY_KINDS, DelayKind, delayKind, EQ_BANDS, HARMONY_DEF, HARMONY_STEPS, KEY_NAMES, REVERB_TYPES, ROTORS, ReverbType, ENSEMBLE, compSettings, DELAY_DIVS, delayDiv, ensembleSettings, envFilterSettings, delaySeconds,
   BASS_OD, DIST_ORANGE, FUZZ_BENDER, OD_BLUE, OD_WHITE, TREBLE_BOOST,
   expMap, freeDelay, harmonyKey, harmonyStep, lfoHarmonics, pitchRatio, pitchSemis, reverbStep, reverbType, rotarySpeed, tremCurveFn, wahFreq,
 } from './rt/pedalMath';
@@ -250,11 +250,20 @@ export const PEDALS: PedalDef[] = [
       { label: 'Velocidade', def: 0.5, fmt: (v) => `${tr().num(rotarySpeed(v), 1)}×` },
     ],
     toggles: [{ labels: ['Lento', 'Rápido'], titles: ['Lento (coral): giro calmo, ondulação larga', 'Rápido (tremolo): giro rápido, o som "gira" pela sala'], def: 0 }] },
-  { id: 'tremolo', name: 'Tremolo', color: '#ff5fa2', post: true,
-    desc: 'Forma: de ondulação suave a corte seco (o "helicóptero") · Harmônico: graves e agudos pulsam alternados, como nos amps americanos dos anos 60 · Estéreo: o som passeia de um lado ao outro',
+  { id: 'tremolo', name: 'Tremolo', color: '#ff5fa2', post: true, dropdowns: true,
+    desc: 'Forma: de ondulação suave a corte seco (o "helicóptero") · Harmônico: graves e agudos pulsam alternados, como nos amps americanos dos anos 60 · Rampa: dente de serra, o volume cai e volta de uma vez (ou cresce e corta) · Óptico: pulso de lâmpada e fotocélula, mais tempo embaixo · Estéreo: o som passeia de um lado ao outro',
     params: [{ label: 'Velocidade', def: 0.4 }, { label: 'Profund.', def: 0.5 }, { label: 'Forma', def: 0.15 }],
     toggles: [
-      { labels: ['Clássico', 'Harmônico'], titles: ['Clássico: o volume todo sobe e desce', 'Harmônico: graves e agudos se alternam (som mais "líquido", quase um phaser)'], def: 0 },
+      {
+        labels: TREM_KINDS.map((k) => k.name),
+        titles: [
+          'Clássico: o volume todo sobe e desce', 'Harmônico: graves e agudos se alternam (som mais "líquido", quase um phaser)',
+          'Rampa ↓: o volume cai devagar e volta de uma vez, pulsando no ritmo',
+          'Rampa ↑: o volume cresce devagar e corta de uma vez, como notas tocadas ao contrário',
+          'Óptico: pulso assimétrico de lâmpada e fotocélula, o volume fica mais tempo embaixo',
+        ],
+        def: 0,
+      },
       { labels: ['Mono', 'Estéreo'], titles: ['Mono: os dois lados juntos', 'Estéreo: os lados se alternam (auto-pan)'], def: 0 },
     ] },
   { id: 'delay', name: 'Delay', color: '#a3b1c2', post: true, dropdowns: true, desc: 'Fita: repetições quentes que oscilam e escurecem · Digital: limpas e exatas · Analógico: escuras e macias, sem oscilar · Lo-fi: finas, sujas e tortas · Dub: graves cortados e escuras; com Ecos no máximo entra em auto-oscilação · Estéreo: ping-pong · Reverso: cada trecho volta de trás para frente',
@@ -1355,15 +1364,23 @@ function phaserPedal(ctx: BaseAudioContext, put: Put): Fx {
 
 // ---------- Tremolo ----------
 
-const tremCurves = new Map<number, Float32Array<ArrayBuffer>>();
-/** Curva que deforma a senoide do LFO: passo 0 = senoide pura, passo 20 = quase quadrada (corte seco). */
-function tremCurve(step: number) {
-  let c = tremCurves.get(step);
+const tremCurves = new Map<string, Float32Array<ArrayBuffer>>();
+/** Curva que deforma a onda do LFO: passo 0 = sem mudança, passo 20 = quase quadrada (corte seco); `opto`: pulso óptico. */
+function tremCurve(step: number, opto = false) {
+  const key = `${step}|${opto}`;
+  let c = tremCurves.get(key);
   if (!c) {
-    c = sampleCurve(tremCurveFn(step), 1024);
-    tremCurves.set(step, c);
+    c = sampleCurve(tremCurveFn(step, opto), 1024);
+    tremCurves.set(key, c);
   }
   return c;
+}
+
+/** Onda da rampa do Tremolo (mesmos harmônicos de tremRampTable em rt/pedalMath.ts): `dir` 1 = descendo, -1 = subindo. */
+function tremRampWave(ctx: BaseAudioContext, dir: number) {
+  const real = new Float32Array(TREM_RAMP_HARMONICS + 1), imag = new Float32Array(TREM_RAMP_HARMONICS + 1);
+  for (let k = 1; k <= TREM_RAMP_HARMONICS; k++) imag[k] = dir / k;
+  return ctx.createPeriodicWave(real, imag, { disableNormalization: false });
 }
 
 /**
@@ -1401,20 +1418,27 @@ function tremoloPedal(ctx: BaseAudioContext, put: Put): Fx {
     src.connect(vca).connect(merge, 0, ch);
     return { vca, pol, ch, band };
   });
-  let step = 3;
+  let step = 3, opto = false, ramp = 0;
   return {
     in: inp,
     out: merge,
     oscs: [o],
     set: ([rate, dep, form, mode, side]) => {
-      const harmonic = (mode ?? 0) >= 0.5;
+      const tk = tremKind(mode);
+      const harmonic = tk.harmonic;
       const stereo = (side ?? 0) >= 0.5;
       const d = dep ?? 0.5;
       put(o.frequency, 1 + (rate ?? 0.4) * 11);
+      if (tk.ramp !== ramp) {
+        ramp = tk.ramp;
+        if (ramp) o.setPeriodicWave(tremRampWave(ctx, ramp));
+        else o.type = 'sine';
+      }
       const st = Math.round((form ?? 0.15) * 20);
-      if (st !== step) {
+      if (st !== step || tk.opto !== opto) {
         step = st;
-        shape.curve = tremCurve(st);
+        opto = tk.opto;
+        shape.curve = tremCurve(st, opto);
       }
       put(depth.gain, d / 2);
       put(classic.gain, harmonic ? 0 : 1);

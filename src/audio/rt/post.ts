@@ -6,7 +6,7 @@ import type { BuildScheduler } from './dsp';
 import { PhaserCore, ReverseCore } from './cores';
 import { RigEnv, clipTable, f32, num, table } from './base';
 import { sampleCurve } from './curves';
-import { chorusKind, flangerSettings, phaserKind, DELAY_KINDS, DelayKind, ENSEMBLE, REVERB_TYPES, delayKind, ROTORS, delaySeconds, ensembleSettings, expMap, lfoHarmonics, reverbStep, reverbType, rotarySpeed, tremCurveFn } from './pedalMath';
+import { chorusKind, flangerSettings, phaserKind, DELAY_KINDS, DelayKind, ENSEMBLE, REVERB_TYPES, delayKind, ROTORS, delaySeconds, ensembleSettings, expMap, lfoHarmonics, reverbStep, reverbType, rotarySpeed, tremCurveFn, tremKind, tremRampTable } from './pedalMath';
 
 /** Efeito estéreo: processa L e R no lugar; `set` recebe os botões (0..1). */
 export abstract class StereoFx {
@@ -469,6 +469,9 @@ export class Rotary extends StereoFx {
 class Tremolo extends StereoFx {
   private phase = 0;
   private step = -1;
+  private opto = false;
+  /** onda da rampa (null = senoide) */
+  private ramp: Float32Array | null = null;
   private shape: Shaper | null = null;
   private lp = this.bq('lowpass', 650);
   private rate = this.p(5);
@@ -482,7 +485,8 @@ class Tremolo extends StereoFx {
     for (let i = 0; i < n; i++) {
       // os VCAs do app terminam num ChannelMerger: cada lado recebe a média dos canais da fonte
       const x = (L[i] + R[i]) / 2;
-      const lfo = this.shape!.tick(Math.sin(2 * Math.PI * this.phase)) * at(this.depth, i, n);
+      const w = this.ramp ? lfoAt(this.ramp, this.phase) : Math.sin(2 * Math.PI * this.phase);
+      const lfo = this.shape!.tick(w) * at(this.depth, i, n);
       this.phase += at(this.rate, i, n) / sr;
       if (this.phase >= 1) this.phase -= 1;
       const base = at(this.base, i, n), pr = at(this.polR, i, n);
@@ -494,14 +498,17 @@ class Tremolo extends StereoFx {
     }
   }
   set([rate, dep, form, mode, side]: number[], snap: boolean) {
-    const harmonic = num(mode, 0) >= 0.5;
+    const tk = tremKind(num(mode, 0));
+    const harmonic = tk.harmonic;
     const stereo = num(side, 0) >= 0.5;
     const d = num(dep, 0.5);
     this.rate.set(1 + num(rate, 0.4) * 11, snap);
+    this.ramp = tk.ramp ? table(`tremRamp:${tk.ramp}`, () => tremRampTable(tk.ramp)) : null;
     const st = Math.round(num(form, 0.15) * 20);
-    if (st !== this.step) {
+    if (st !== this.step || tk.opto !== this.opto) {
       this.step = st;
-      this.shape = new Shaper(table(`trem:${st}`, () => sampleCurve(tremCurveFn(st), 1024)), this.sr);
+      this.opto = tk.opto;
+      this.shape = new Shaper(table(`trem:${st}:${tk.opto}`, () => sampleCurve(tremCurveFn(st, tk.opto), 1024)), this.sr);
     }
     this.depth.set(d / 2, snap);
     this.base.set(1 - d / 2, snap);
