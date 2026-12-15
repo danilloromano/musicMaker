@@ -162,8 +162,8 @@ export const PEDALS: PedalDef[] = [
       },
       { labels: ['Da música', 'Manual'], titles: ['Segue o tom da música escolhido na barra de cima', 'Usa o botão Tom e a chave Maior/Menor do pedal'], def: 0 },
     ] },
-  { id: 'wah', name: 'Wah', color: '#9bd94a', post: false, only: 'guitar',
-    desc: 'Pedal: o filtro fica parado na posição escolhida · Auto: abre sozinho com a força da palhetada · Tipo: Vintage (mais vocal), Agudo (grita mais) ou Faixa Larga (do grave ao agudo, macio)',
+  { id: 'wah', name: 'Wah', color: '#9bd94a', post: false,
+    desc: 'Pedal: o filtro fica parado na posição escolhida · Auto: abre sozinho com a força da palhetada · Tipo: Vintage (mais vocal), Agudo (grita mais), Faixa Larga (do grave ao agudo, macio) ou Baixo (faixa grave, com o grave da nota por baixo)',
     params: [{ label: 'Posição', def: 0.5 }, { label: 'Sensib.', def: 0.5 }, { label: 'Resson.', def: 0.5 }],
     toggles: [
       { labels: ['Pedal', 'Auto'], titles: ['Wah parado na posição do botão (como o pedal meio aberto)', 'Auto-wah: a palhetada abre o filtro e ele fecha quando a nota cai'], def: 0 },
@@ -174,6 +174,7 @@ export const PEDALS: PedalDef[] = [
           'Vintage: faixa mais curta e pico mais "vocal", como os wahs italianos dos anos 60',
           'Agudo: vai mais alto e grita mais, o wah do rock pesado',
           'Faixa Larga: varre do grave ao agudo com pico macio, sem gritar',
+          'Baixo: varre mais embaixo, de 120 Hz a 1,2 kHz, e deixa passar mais do sinal direto para o grave não sumir',
         ],
         def: 0,
         menu: true,
@@ -320,7 +321,7 @@ export const PEDALS: PedalDef[] = [
     { id: 'fuzzSquare', name: 'Quadrado', color: '#3a8ad2', desc: 'Fuzz de onda quadrada: grosso, compacto e quase de sintetizador, todo o sustain do mundo',
       params: [{ label: 'Fuzz', def: 0.6 }, { label: 'Tom', def: 0.5 }, { label: 'Nível', def: 0.5 }] },
   ], 'guitar'),
-  { id: 'univibe', name: 'Univibe', color: '#8a6e4b', post: false, only: 'guitar', dropdowns: true,
+  { id: 'univibe', name: 'Univibe', color: '#8a6e4b', post: false, dropdowns: true,
     desc: 'O pulso "latejante" do fim dos anos 60: quatro fases em frequências diferentes varridas por uma lâmpada, com o redemoinho do chorus e a afinação balançando do vibrato ao mesmo tempo · Vibrato: só a afinação balançando, sem o redemoinho · Brilhante: varre mais alto e mais rápido · Lâmpada Lenta: pulso escuro e arrastado',
     params: [{ label: 'Velocidade', def: 0.35 }, { label: 'Intens.', def: 0.65 }, { label: 'Volume', def: 0.5 }],
     toggles: [{
@@ -402,7 +403,7 @@ export const PEDALS: PedalDef[] = [
       ],
       def: 0,
     }] },
-  { id: 'vibrato', name: 'Vibrato', color: '#e8a33c', post: true, only: 'guitar', dropdowns: true,
+  { id: 'vibrato', name: 'Vibrato', color: '#e8a33c', post: true, dropdowns: true,
     desc: 'Ondula a afinação (não o volume, como o tremolo): só o sinal modulado, sem o direto · Triangular: sobe e desce em linha reta · Estéreo: cada lado ondula ao contrário, o som abre · Fita Gasta: ondulação lenta e irregular, como fita velha',
     params: [{ label: 'Velocidade', def: 0.35 }, { label: 'Profund.', def: 0.35 }],
     toggles: [{
@@ -415,7 +416,7 @@ export const PEDALS: PedalDef[] = [
       ],
       def: 0,
     }] },
-  { id: 'rotary', name: 'Rotary', color: '#a0522d', post: true, only: 'guitar',
+  { id: 'rotary', name: 'Rotary', color: '#a0522d', post: true,
     desc: 'Caixa rotativa: corneta (agudos) e tambor (graves) girando · Lento/Rápido acelera e freia aos poucos, como a de verdade · Velocidade: gira mais devagar ou mais rápido nos dois modos (no meio, a velocidade de uma caixa de verdade) · Tipo: Compacto (só um tambor, sem corneta), Gabinete Grande (rotores pesados) ou Digital (sem inércia)',
     params: [
       { label: 'Drive', def: 0.2 },
