@@ -1,7 +1,7 @@
 // Pedais de antes do amp (mono), como os do rack do app (amp.ts): mesmos filtros, curvas e valores.
 import { Curve } from './curves';
 import { Biquad, Highpass1, Shaper, applyGain, tiny } from './dsp';
-import { BASS_OD, COMP_REF, DIST_ORANGE, EQ_BANDS, FUZZ_BENDER, HARMONY_DEF, HARMONY_STEPS, OD_BLUE, OD_WHITE, TREBLE_BOOST, compSettings, envFilterSettings, expMap, harmonyKey, harmonyScale, harmonyStep, pitchVoices, univibeKind, wahSettings } from './pedalMath';
+import { BASS_OD, COMP_REF, DIST_ORANGE, EQ_BANDS, eqDb, eqKind, FUZZ_BENDER, HARMONY_DEF, HARMONY_STEPS, OD_BLUE, OD_WHITE, TREBLE_BOOST, compSettings, envFilterSettings, expMap, harmonyKey, harmonyScale, harmonyStep, pitchVoices, univibeKind, wahSettings } from './pedalMath';
 import { HarmonyCore, OctaveCore, PitchCore, UnivibeCore } from './cores';
 import { Fx, add, copy, f32, gateTable, num, scale } from './base';
 
@@ -307,7 +307,13 @@ class GraphicEq extends Fx {
     applyGain(b, n, this.level);
   }
   set(p: number[], snap: boolean) {
-    this.bands.forEach((x, i) => x.db.set((num(p[i], 0.5) - 0.5) * 30, snap));
+    const kind = p[EQ_BANDS.length + 1];
+    const k = eqKind(kind);
+    this.bands.forEach((x, i) => {
+      x.f.set(k.bands[i], snap);
+      x.setQ(k.q);
+      x.db.set(eqDb(p[i], kind), snap);
+    });
     this.level.set(10 ** (((num(p[EQ_BANDS.length], 0.5) - 0.5) * 30) / 20), snap);
   }
 }

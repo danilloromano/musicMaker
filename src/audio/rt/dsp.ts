@@ -145,6 +145,12 @@ export class VarBiquad {
   params() {
     return [this.f, this.db];
   }
+  /** Troca a largura (Q) sem rampa: vale a partir do próximo bloco. */
+  setQ(q: number) {
+    if (q === this.q) return;
+    this.q = q;
+    this.lastF = NaN;
+  }
   private lastF: number;
   private lastDb: number;
   /** Atualiza os coeficientes se a frequência ou o ganho mudaram desde o último bloco. */

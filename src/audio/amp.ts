@@ -4,7 +4,7 @@ import { AmpRig, MusicKey, PedalState, RigInstrument } from '../types';
 import { workletsReady } from './master';
 import { Curve, GateCurve, curveFn, gateCurveFn, sampleCurve } from './rt/curves';
 import {
-  CHORUS_KINDS, chorusKind, UNIVIBE_KINDS, univibeKind, HARMONY_SCALES, harmonyScale, PITCH_KINDS, pitchVoices, OCTAVE_KINDS, COMP_KINDS, ROTARY_KINDS, rotaryKind, VIBRATO_KINDS, vibratoSettings, TREM_KINDS, TREM_RAMP_HARMONICS, tremKind, FLANGER_KINDS, flangerSettings, PHASER_KINDS, phaserKind, COMP_REF, DELAY_KINDS, DelayKind, delayKind, EQ_BANDS, HARMONY_DEF, HARMONY_STEPS, KEY_NAMES, REVERB_TYPES, ROTORS, ReverbType, ENSEMBLE, compSettings, DELAY_DIVS, delayDiv, ensembleSettings, envFilterSettings, delaySeconds,
+  CHORUS_KINDS, chorusKind, EQ_KINDS, eqKind, eqDb, UNIVIBE_KINDS, univibeKind, HARMONY_SCALES, harmonyScale, PITCH_KINDS, pitchVoices, OCTAVE_KINDS, COMP_KINDS, ROTARY_KINDS, rotaryKind, VIBRATO_KINDS, vibratoSettings, TREM_KINDS, TREM_RAMP_HARMONICS, tremKind, FLANGER_KINDS, flangerSettings, PHASER_KINDS, phaserKind, COMP_REF, DELAY_KINDS, DelayKind, delayKind, EQ_BANDS, HARMONY_DEF, HARMONY_STEPS, KEY_NAMES, REVERB_TYPES, ROTORS, ReverbType, ENSEMBLE, compSettings, DELAY_DIVS, delayDiv, ensembleSettings, envFilterSettings, delaySeconds,
   BASS_OD, DIST_ORANGE, FUZZ_BENDER, OD_BLUE, OD_WHITE, TREBLE_BOOST,
   expMap, freeDelay, harmonyKey, harmonyStep, lfoHarmonics, pitchSemis, reverbStep, reverbType, rotarySpeed, tremCurveFn, wahFreq, WAH_KINDS, wahSettings,
 } from './rt/pedalMath';
@@ -29,6 +29,8 @@ export interface PedalDef {
     def: number;
     fmt?: (v: number, all: number[]) => string;
     short?: string;
+    /** nome curto que depende dos outros valores (ex.: a frequência do fader conforme o tipo do Equalizador) */
+    shortOf?: (all: number[]) => string;
     /** botão de escolha (ex.: tipo do reverb): vira um menu com estas opções; a opção i vale i / (n - 1) */
     options?: () => string[];
   }[];
@@ -253,11 +255,27 @@ export const PEDALS: PedalDef[] = [
       def: 0,
     }] },
   { id: 'eq', name: 'Equalizador', color: '#e9e9e4', post: false, faders: true,
-    desc: 'Equalizador gráfico de 7 bandas (±15 dB) e volume: depois dos drives, molda o timbre antes do amp (ex.: médios para solos, graves cortados para limpar)',
+    desc: 'Equalizador gráfico de 7 bandas (±15 dB) e volume: depois dos drives, molda o timbre antes do amp (ex.: médios para solos, graves cortados para limpar) · Tipo: Baixo (faixas do baixo), Musical (bandas largas, ±12 dB), Cirúrgico (bandas estreitas) ou Médios (tudo nos médios)',
     params: [
-      ...EQ_BANDS.map((f) => ({ label: `${fmtHz(f)}Hz`, short: fmtHz(f), def: 0.5, fmt: (v: number) => fmtDb((v - 0.5) * 30) })),
+      ...EQ_BANDS.map((f, i) => ({
+        label: `${fmtHz(f)}Hz`, short: fmtHz(f), def: 0.5,
+        fmt: (v: number, all: number[]) => fmtDb(eqDb(v, all[EQ_BANDS.length + 1])),
+        shortOf: (all: number[]) => fmtHz(eqKind(all[EQ_BANDS.length + 1]).bands[i]),
+      })),
       { label: 'Nível', short: 'Nív', def: 0.5, fmt: (v: number) => fmtDb((v - 0.5) * 30) },
-    ] },
+    ],
+    toggles: [{
+      labels: EQ_KINDS.map((k) => k.name),
+      titles: [
+        'Guitarra: 7 bandas de 100 Hz a 6,4 kHz, uma oitava cada',
+        'Baixo: 7 bandas de 40 Hz a 5 kHz, do subgrave ao estalo das cordas',
+        'Musical: bandas largas e ±12 dB, curvas suaves que dificilmente soam mal',
+        'Cirúrgico: bandas estreitas, para tirar ou realçar um ponto só (ressonância, chiado, microfonia)',
+        'Médios: 7 bandas de 250 Hz a 4 kHz, onde a guitarra aparece na mixagem',
+      ],
+      def: 0,
+      menu: true,
+    }] },
   { id: 'chorus', name: 'Chorus', color: '#5fb4ff', post: true, dropdowns: true,
     desc: 'Três vozes defasadas, abertas no estéreo · Analógico: quente e escuro como os chips BBD · Digital: brilhante e cristalino · Dimensão: só largura, quase sem balanço · Profundo: varredura funda e escura, "aquática" · Rack Anos 80: brilhante, largo e bem marcado · Ensemble: como o dos teclados de cordas e o CE-1, cada voz balança em dois ritmos ao mesmo tempo (lento e rápido) e o som fica largo e "coral"',
     params: [{ label: 'Velocidade', def: 0.3 }, { label: 'Profund.', def: 0.5 }, { label: 'Mix', def: 0.5 }],
@@ -2612,6 +2630,7 @@ function makePedal(ctx: BaseAudioContext, id: string, put: Put): Fx {
     case 'eq': {
       // uma banda de pico por fader (largura de ~1 oitava, como os EQs gráficos) e o volume no fim
       const bands = EQ_BANDS.map((f) => filter(ctx, 'peaking', f, 1.4));
+      // frequências e larguras conforme o tipo (EQ_KINDS em rt/pedalMath.ts)
       const level = ctx.createGain();
       for (let i = 1; i < bands.length; i++) bands[i - 1].connect(bands[i]);
       bands[bands.length - 1].connect(level);
@@ -2619,7 +2638,13 @@ function makePedal(ctx: BaseAudioContext, id: string, put: Put): Fx {
         in: bands[0],
         out: level,
         set: (p) => {
-          bands.forEach((b, i) => put(b.gain, ((p[i] ?? 0.5) - 0.5) * 30));
+          const kind = p[EQ_BANDS.length + 1];
+          const k = eqKind(kind);
+          bands.forEach((b, i) => {
+            put(b.frequency, k.bands[i]);
+            put(b.Q, k.q);
+            put(b.gain, eqDb(p[i], kind));
+          });
           put(level.gain, 10 ** ((((p[EQ_BANDS.length] ?? 0.5) - 0.5) * 30) / 20));
         },
       };

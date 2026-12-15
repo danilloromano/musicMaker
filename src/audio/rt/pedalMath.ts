@@ -137,6 +137,27 @@ export const delaySeconds = (time: number, sync: boolean, reverse: boolean, bpm:
 
 /** Bandas do equalizador gráfico (uma oitava entre elas, como nos pedais de EQ de 7 bandas). */
 export const EQ_BANDS = [100, 200, 400, 800, 1600, 3200, 6400];
+/**
+ * Tipos do Equalizador (menu Tipo, guardado depois do Nível; projetos de antes do menu ficam no Guitarra).
+ * bands: frequência de cada fader (Hz); q: largura das bandas (maior = mais estreita); range: ± dB de cada fader.
+ */
+export const EQ_KINDS = [
+  { id: 'guitar', name: 'Guitarra', bands: EQ_BANDS, q: 1.4, range: 15 },
+  // faixas do baixo: do subgrave ao estalo das cordas
+  { id: 'bass', name: 'Baixo', bands: [40, 100, 250, 500, 1000, 2500, 5000], q: 1.2, range: 15 },
+  // bandas largas e menos curso: curvas suaves, difícil de soar mal
+  { id: 'musical', name: 'Musical', bands: EQ_BANDS, q: 0.7, range: 12 },
+  // bandas estreitas: tira ou realça um ponto só (ressonância, chiado, microfonia)
+  { id: 'surgical', name: 'Cirúrgico', bands: EQ_BANDS, q: 3.5, range: 15 },
+  // tudo nos médios, onde a guitarra aparece na mixagem
+  { id: 'mids', name: 'Médios', bands: [250, 400, 630, 1000, 1600, 2500, 4000], q: 1.8, range: 15 },
+] as const;
+/** Tipo do Equalizador a partir do valor guardado (índice; ausente = Guitarra). */
+export const eqKind = (v: number | undefined) =>
+  EQ_KINDS[Math.min(EQ_KINDS.length - 1, Math.max(0, Math.round(typeof v === 'number' && Number.isFinite(v) ? v : 0)))];
+/** Ganho (dB) de um fader do Equalizador no tipo `kind` (valor guardado do menu). */
+export const eqDb = (v: number | undefined, kind: number | undefined) =>
+  ((typeof v === 'number' && Number.isFinite(v) ? v : 0.5) - 0.5) * 2 * eqKind(kind).range;
 
 /**
  * Tipos do Wah (menu Tipo, guardado depois da chave Pedal/Auto; projetos de antes do menu ficam no Clássico).
