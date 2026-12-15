@@ -579,6 +579,19 @@ export const FUZZ_OCTAVE: DriveArgs = [120, 10, 'octUp', 1500, 9000, 0.92];
 export const FUZZ_GATED: DriveArgs = [80, 400, 'gated', 1000, 7000, 0.25];
 /** fuzz de onda quadrada: grosso, quase sintetizador */
 export const FUZZ_SQUARE: DriveArgs = [60, 900, 'square', 800, 5000, 0.25];
+/**
+ * Drive de baixo com o limpo misturado (Blend): passa-altas de entrada (Hz), ganho antes da clipagem (min + botão ×
+ * range), curva, tom de/até (Hz) e o nível do caminho sujo (scale). Os botões são [Drive, Blend, Tom, Nível].
+ */
+export interface BassDriveArgs { hp: number; min: number; range: number; curve: Curve; toneA: number; toneB: number; scale: number }
+/** o Fuzz de baixo de sempre */
+export const BASS_FUZZ: BassDriveArgs = { hp: 60, min: 2, range: 150, curve: 'hard', toneA: 800, toneB: 8000, scale: 0.15 };
+/** pré valvulado de baixo (estilo SVT num pedal): saturação de fita/válvula macia, encorpa sem ficar áspero */
+export const BASS_TUBE: BassDriveArgs = { hp: 40, min: 1, range: 12, curve: 'tape', toneA: 1500, toneB: 9000, scale: 0.29 };
+/** distorção de diodos no baixo (o pedal de distorção de guitarra mais usado no baixo): rasgada e com ataque */
+export const BASS_DIODE: BassDriveArgs = { hp: 150, min: 3, range: 200, curve: 'diode', toneA: 1500, toneB: 10000, scale: 0.2 };
+/** fuzz oitavado de baixo: a parte suja sobe uma oitava, o limpo segura o grave (som de sintetizador de baixo) */
+export const BASS_OCTAVE: BassDriveArgs = { hp: 200, min: 1, range: 10, curve: 'octUp', toneA: 1200, toneB: 8000, scale: 0.85 };
 /** overdrive aberto sem calombo de médios (estilo Blues Driver) */
 export const OD_BLUE: FeedbackArgs = { min: 6, range: 150, curve: 'hard', bassCut: 1, hump: [1000, 0.5], toneA: 2000, toneB: 11000, out: 0.394 };
 /** overdrive de MOSFET com muito ganho (estilo OCD) */

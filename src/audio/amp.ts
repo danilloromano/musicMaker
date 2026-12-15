@@ -5,7 +5,7 @@ import { workletsReady } from './master';
 import { Curve, GateCurve, curveFn, gateCurveFn, sampleCurve } from './rt/curves';
 import {
   CHORUS_KINDS, chorusKind, GATE_KINDS, gateSettings, EQ_KINDS, eqKind, eqDb, UNIVIBE_KINDS, univibeKind, HARMONY_SCALES, harmonyScale, PITCH_KINDS, pitchVoices, OCTAVE_KINDS, COMP_KINDS, ROTARY_KINDS, rotaryKind, VIBRATO_KINDS, vibratoSettings, TREM_KINDS, TREM_RAMP_HARMONICS, tremKind, FLANGER_KINDS, flangerSettings, PHASER_KINDS, phaserKind, COMP_REF, DELAY_KINDS, DelayKind, delayKind, EQ_BANDS, HARMONY_DEF, HARMONY_STEPS, KEY_NAMES, REVERB_TYPES, ROTORS, ReverbType, ENSEMBLE, compSettings, DELAY_DIVS, delayDiv, ensembleSettings, envFilterSettings, delaySeconds,
-  BASS_OD, FUZZ_GATED, FUZZ_OCTAVE, FUZZ_SQUARE, DIST_INDUSTRIAL, DIST_LEAD, DIST_VINTAGE, OD_BROWN, OD_PURPLE, OD_RED, BOOST_SILICON, BOOST_TAPE, DIST_ORANGE, FUZZ_BENDER, OD_BLUE, OD_WHITE, TREBLE_BOOST, midBoostSettings,
+  BASS_OD, BASS_DIODE, BASS_FUZZ, BASS_OCTAVE, BASS_TUBE, BassDriveArgs, FUZZ_GATED, FUZZ_OCTAVE, FUZZ_SQUARE, DIST_INDUSTRIAL, DIST_LEAD, DIST_VINTAGE, OD_BROWN, OD_PURPLE, OD_RED, BOOST_SILICON, BOOST_TAPE, DIST_ORANGE, FUZZ_BENDER, OD_BLUE, OD_WHITE, TREBLE_BOOST, midBoostSettings,
   expMap, freeDelay, harmonyKey, harmonyStep, lfoHarmonics, pitchSemis, reverbStep, reverbType, rotarySpeed, tremCurveFn, wahFreq, WAH_KINDS, wahSettings,
 } from './rt/pedalMath';
 export { pitchSemis };
@@ -223,6 +223,12 @@ export const PEDALS: PedalDef[] = [
       params: [{ label: 'Fuzz', def: 0.6 }, { label: 'Blend', def: 0.5 }, { label: 'Tom', def: 0.5 }, { label: 'Nível', def: 0.5 }] },
     { id: 'bdOd', name: 'Overdrive', color: '#c07a2a', desc: 'Overdrive valvulado de baixo: só a parte de cima satura, o grave passa inteiro e limpo',
       params: [{ label: 'Drive', def: 0.4 }, { label: 'Tom', def: 0.5 }, { label: 'Nível', def: 0.5 }] },
+    { id: 'bdTube', name: 'Válvula', color: '#7a5a3a', desc: 'Pré valvulado de amp de baixo num pedal: encorpa e arredonda, saturação macia que nunca fica áspera · Blend mistura o baixo limpo',
+      params: [{ label: 'Drive', def: 0.4 }, { label: 'Blend', def: 0.7 }, { label: 'Tom', def: 0.5 }, { label: 'Nível', def: 0.5 }] },
+    { id: 'bdDiode', name: 'Diodo', color: '#2a2a2e', desc: 'Distorção de diodos no baixo: rasgada e com ataque, o som do rock alternativo e do noise; o Blend segura o grave',
+      params: [{ label: 'Distorção', def: 0.5 }, { label: 'Blend', def: 0.5 }, { label: 'Tom', def: 0.5 }, { label: 'Nível', def: 0.5 }] },
+    { id: 'bdOctave', name: 'Fuzz Oitavado', color: '#8a3a8a', desc: 'A parte suja sobe uma oitava e o limpo segura o grave: som de sintetizador de baixo',
+      params: [{ label: 'Fuzz', def: 0.5 }, { label: 'Blend', def: 0.5 }, { label: 'Tom', def: 0.5 }, { label: 'Nível', def: 0.5 }] },
   ], 'bass'),
   // Overdrive, distorção e fuzz: um pedal de cada, com vários circuitos clássicos dentro (os nomes na tela
   // são genéricos de propósito). Dourado ≈ Klon Centaur, Verde ≈ Ibanez TS808, Amarelo ≈ Boss SD-1;
@@ -2459,6 +2465,24 @@ function bassBlend(ctx: BaseAudioContext, put: Put, chain: AudioNode[]) {
   };
 }
 
+/** Drive de baixo com Blend (o BassBlendDrive de rt/pre.ts): [Drive, Blend, Tom, Nível]; números em BassDriveArgs. */
+function bassBlendDrive(ctx: BaseAudioContext, put: Put, a: BassDriveArgs): Fx {
+  const pre = ctx.createGain(), tone = filter(ctx, 'lowpass', 3000, 0.6);
+  const b = bassBlend(ctx, put, [highpass1(ctx, a.hp), pre, shaper(ctx, a.curve), filter(ctx, 'highpass', 30), tone]);
+  const out = ctx.createGain();
+  b.sum.connect(out);
+  return {
+    in: b.in,
+    out,
+    set: ([drive, blend, t, level]) => {
+      b.set(blend ?? 0.5, a.scale);
+      put(pre.gain, a.min + (drive ?? 0.6) * a.range);
+      put(tone.frequency, expMap(t ?? 0.5, a.toneA, a.toneB));
+      put(out.gain, (level ?? 0.5) * 2);
+    },
+  };
+}
+
 /**
  * Envelope filter (o EnvFilter de rt/pre.ts com nós): passa-baixas e passa-banda com a mesma frequência,
  * base (fonte constante) + envelope da nota × amount; a chave escolhe qual dos dois soa.
@@ -2662,22 +2686,10 @@ function makePedal(ctx: BaseAudioContext, id: string, put: Put): Fx {
         },
       };
     }
-    case 'bdFuzz': {
-      const pre = ctx.createGain(), tone = filter(ctx, 'lowpass', 3000, 0.6);
-      const b = bassBlend(ctx, put, [highpass1(ctx, 60), pre, shaper(ctx, 'hard'), filter(ctx, 'highpass', 30), tone]);
-      const out = ctx.createGain();
-      b.sum.connect(out);
-      return {
-        in: b.in,
-        out,
-        set: ([fuzz, blend, t, level]) => {
-          b.set(blend ?? 0.5, 0.15);
-          put(pre.gain, 2 + (fuzz ?? 0.6) * 150);
-          put(tone.frequency, expMap(t ?? 0.5, 800, 8000));
-          put(out.gain, (level ?? 0.5) * 2);
-        },
-      };
-    }
+    case 'bdFuzz': return bassBlendDrive(ctx, put, BASS_FUZZ);
+    case 'bdTube': return bassBlendDrive(ctx, put, BASS_TUBE);
+    case 'bdDiode': return bassBlendDrive(ctx, put, BASS_DIODE);
+    case 'bdOctave': return bassBlendDrive(ctx, put, BASS_OCTAVE);
     case 'eq': {
       // uma banda de pico por fader (largura de ~1 oitava, como os EQs gráficos) e o volume no fim
       const bands = EQ_BANDS.map((f) => filter(ctx, 'peaking', f, 1.4));

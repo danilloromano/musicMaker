@@ -1,7 +1,7 @@
 // Pedais de antes do amp (mono), como os do rack do app (amp.ts): mesmos filtros, curvas e valores.
 import { Curve } from './curves';
 import { Biquad, Highpass1, Shaper, applyGain, tiny } from './dsp';
-import { BASS_OD, FUZZ_GATED, FUZZ_OCTAVE, FUZZ_SQUARE, DIST_INDUSTRIAL, DIST_LEAD, DIST_VINTAGE, OD_BROWN, OD_PURPLE, OD_RED, BOOST_SILICON, BOOST_TAPE, midBoostSettings, COMP_REF, DIST_ORANGE, EQ_BANDS, eqDb, eqKind, FUZZ_BENDER, HARMONY_DEF, HARMONY_STEPS, OD_BLUE, OD_WHITE, TREBLE_BOOST, compSettings, envFilterSettings, expMap, harmonyKey, harmonyScale, harmonyStep, gateSettings, pitchVoices, univibeKind, wahSettings } from './pedalMath';
+import { BASS_OD, BASS_DIODE, BASS_FUZZ, BASS_OCTAVE, BASS_TUBE, BassDriveArgs, FUZZ_GATED, FUZZ_OCTAVE, FUZZ_SQUARE, DIST_INDUSTRIAL, DIST_LEAD, DIST_VINTAGE, OD_BROWN, OD_PURPLE, OD_RED, BOOST_SILICON, BOOST_TAPE, midBoostSettings, COMP_REF, DIST_ORANGE, EQ_BANDS, eqDb, eqKind, FUZZ_BENDER, HARMONY_DEF, HARMONY_STEPS, OD_BLUE, OD_WHITE, TREBLE_BOOST, compSettings, envFilterSettings, expMap, harmonyKey, harmonyScale, harmonyStep, gateSettings, pitchVoices, univibeKind, wahSettings } from './pedalMath';
 import { HarmonyCore, OctaveCore, PitchCore, UnivibeCore } from './cores';
 import { Fx, add, copy, f32, gateTable, num, scale } from './base';
 
@@ -472,12 +472,18 @@ class BassModern extends Fx {
 }
 
 /** Fuzz de baixo: clipagem dura e tom, com o limpo misturado por baixo para o grave não sumir. */
-class BassFuzz extends Fx {
+/** Drive de baixo com Blend (bassBlendDrive em amp.ts): [Drive, Blend, Tom, Nível]; números em BassDriveArgs. */
+class BassBlendDrive extends Fx {
   private dryBuf = this.buf();
   private dry = this.p(0.5);
-  private hp = new Highpass1(this.sr, 60);
+  private hp: Highpass1;
   private pre = this.p();
-  private sh = this.clip('hard');
+  private sh: ReturnType<Fx['clip']>;
+  constructor(sr: number, B: number, private a: BassDriveArgs) {
+    super(sr, B);
+    this.hp = new Highpass1(this.sr, a.hp);
+    this.sh = this.clip(a.curve);
+  }
   private dc = this.bq('highpass', 30);
   private tone = this.vb('lowpass', 3000, 0.6);
   private wet = this.p();
@@ -494,12 +500,13 @@ class BassFuzz extends Fx {
     add(b, this.dryBuf, n);
     applyGain(b, n, this.out);
   }
-  set([fuzz, blend, t, level]: number[], snap: boolean) {
-    const g = blendGains(num(blend, 0.5), 0.15);
+  set([drive, blend, t, level]: number[], snap: boolean) {
+    const a = this.a;
+    const g = blendGains(num(blend, 0.5), a.scale);
     this.dry.set(g.dry, snap);
     this.wet.set(g.wet, snap);
-    this.pre.set(2 + num(fuzz, 0.6) * 150, snap);
-    this.tone.f.set(expMap(num(t, 0.5), 800, 8000), snap);
+    this.pre.set(a.min + num(drive, 0.6) * a.range, snap);
+    this.tone.f.set(expMap(num(t, 0.5), a.toneA, a.toneB), snap);
     this.out.set(num(level, 0.5) * 2, snap);
   }
 }
@@ -604,7 +611,10 @@ export function makeFx(id: string, sr: number, B: number): Fx | null {
     case 'wah': return new Wah(sr, B);
     case 'bdDi': return new BassDi(sr, B);
     case 'bdModern': return new BassModern(sr, B);
-    case 'bdFuzz': return new BassFuzz(sr, B);
+    case 'bdFuzz': return new BassBlendDrive(sr, B, BASS_FUZZ);
+    case 'bdTube': return new BassBlendDrive(sr, B, BASS_TUBE);
+    case 'bdDiode': return new BassBlendDrive(sr, B, BASS_DIODE);
+    case 'bdOctave': return new BassBlendDrive(sr, B, BASS_OCTAVE);
     case 'envfilter': return new EnvFilter(sr, B);
     default: return null;
   }
@@ -615,7 +625,7 @@ export const RT_PEDALS = new Set([
   'gate', 'eq', 'boostClean', 'boostFet', 'odGreen', 'odYellow', 'odGold',
   'dist', 'distBlack', 'distBrit', 'distMetal', 'fuzz', 'fuzzMuff', 'fuzzGerm',
   'boostTreble', 'boostTape', 'boostSilicon', 'boostMid', 'odPurple', 'odRed', 'odBrown', 'odBlue', 'odWhite', 'distOrange', 'distVintage', 'distLead', 'distIndustrial', 'fuzzBender', 'fuzzOctave', 'fuzzGated', 'fuzzSquare', 'bdOd',
-  'comp', 'octave', 'pitch', 'harmony', 'univibe', 'wah', 'bdDi', 'bdModern', 'bdFuzz', 'envfilter',
+  'comp', 'octave', 'pitch', 'harmony', 'univibe', 'wah', 'bdDi', 'bdModern', 'bdFuzz', 'bdTube', 'bdDiode', 'bdOctave', 'envfilter',
 ]);
 
 
