@@ -162,8 +162,8 @@ export const PEDALS: PedalDef[] = [
       },
       { labels: ['Da música', 'Manual'], titles: ['Segue o tom da música escolhido na barra de cima', 'Usa o botão Tom e a chave Maior/Menor do pedal'], def: 0 },
     ] },
-  { id: 'wah', name: 'Wah', color: '#9bd94a', post: false, only: 'guitar',
-    desc: 'Pedal: o filtro fica parado na posição escolhida · Auto: abre sozinho com a força da palhetada · Tipo: Vintage (mais vocal), Agudo (grita mais) ou Faixa Larga (do grave ao agudo, macio)',
+  { id: 'wah', name: 'Wah', color: '#9bd94a', post: false,
+    desc: 'Pedal: o filtro fica parado na posição escolhida · Auto: abre sozinho com a força da palhetada · Tipo: Vintage (mais vocal), Agudo (grita mais), Faixa Larga (do grave ao agudo, macio) ou Baixo (faixa grave, com o grave da nota por baixo)',
     params: [{ label: 'Posição', def: 0.5 }, { label: 'Sensib.', def: 0.5 }, { label: 'Resson.', def: 0.5 }],
     toggles: [
       { labels: ['Pedal', 'Auto'], titles: ['Wah parado na posição do botão (como o pedal meio aberto)', 'Auto-wah: a palhetada abre o filtro e ele fecha quando a nota cai'], def: 0 },
@@ -174,6 +174,7 @@ export const PEDALS: PedalDef[] = [
           'Vintage: faixa mais curta e pico mais "vocal", como os wahs italianos dos anos 60',
           'Agudo: vai mais alto e grita mais, o wah do rock pesado',
           'Faixa Larga: varre do grave ao agudo com pico macio, sem gritar',
+          'Baixo: varre mais embaixo, de 120 Hz a 1,2 kHz, e deixa passar mais do sinal direto para o grave não sumir',
         ],
         def: 0,
         menu: true,
@@ -320,7 +321,7 @@ export const PEDALS: PedalDef[] = [
     { id: 'fuzzSquare', name: 'Quadrado', color: '#3a8ad2', desc: 'Fuzz de onda quadrada: grosso, compacto e quase de sintetizador, todo o sustain do mundo',
       params: [{ label: 'Fuzz', def: 0.6 }, { label: 'Tom', def: 0.5 }, { label: 'Nível', def: 0.5 }] },
   ], 'guitar'),
-  { id: 'univibe', name: 'Univibe', color: '#8a6e4b', post: false, only: 'guitar', dropdowns: true,
+  { id: 'univibe', name: 'Univibe', color: '#8a6e4b', post: false, dropdowns: true,
     desc: 'O pulso "latejante" do fim dos anos 60: quatro fases em frequências diferentes varridas por uma lâmpada, com o redemoinho do chorus e a afinação balançando do vibrato ao mesmo tempo · Vibrato: só a afinação balançando, sem o redemoinho · Brilhante: varre mais alto e mais rápido · Lâmpada Lenta: pulso escuro e arrastado',
     params: [{ label: 'Velocidade', def: 0.35 }, { label: 'Intens.', def: 0.65 }, { label: 'Volume', def: 0.5 }],
     toggles: [{
@@ -402,7 +403,7 @@ export const PEDALS: PedalDef[] = [
       ],
       def: 0,
     }] },
-  { id: 'vibrato', name: 'Vibrato', color: '#e8a33c', post: true, only: 'guitar', dropdowns: true,
+  { id: 'vibrato', name: 'Vibrato', color: '#e8a33c', post: true, dropdowns: true,
     desc: 'Ondula a afinação (não o volume, como o tremolo): só o sinal modulado, sem o direto · Triangular: sobe e desce em linha reta · Estéreo: cada lado ondula ao contrário, o som abre · Fita Gasta: ondulação lenta e irregular, como fita velha',
     params: [{ label: 'Velocidade', def: 0.35 }, { label: 'Profund.', def: 0.35 }],
     toggles: [{
@@ -415,7 +416,7 @@ export const PEDALS: PedalDef[] = [
       ],
       def: 0,
     }] },
-  { id: 'rotary', name: 'Rotary', color: '#a0522d', post: true, only: 'guitar',
+  { id: 'rotary', name: 'Rotary', color: '#a0522d', post: true,
     desc: 'Caixa rotativa: corneta (agudos) e tambor (graves) girando · Lento/Rápido acelera e freia aos poucos, como a de verdade · Velocidade: gira mais devagar ou mais rápido nos dois modos (no meio, a velocidade de uma caixa de verdade) · Tipo: Compacto (só um tambor, sem corneta), Gabinete Grande (rotores pesados) ou Digital (sem inércia)',
     params: [
       { label: 'Drive', def: 0.2 },
@@ -860,6 +861,34 @@ export const RIG_PRESETS: { name: string; make: () => AmpRig }[] = tlAll([
     comp: [0.55, 0.5],
     bassPre: [0.6, 0.55, 0.6, 0.6, 0.5, 1],
   }) },
+  // jazz: combo vintage com agudo fechado, compressor leve e um pouco de sala
+  { name: 'Baixo Jazz', make: () => preset('b15', { gain: 0.25, bass: 0.55, mid: 0.5, treble: 0.3 }, '1x15b', { comp: [0.35, 0.5], reverb: [0.3, 0.35, 0.15, 0] }) },
+  // punk: britânico com médios na cara e o drive valvulado
+  { name: 'Baixo Punk', make: () => preset('bassBrit', { gain: 0.5, bass: 0.55, mid: 0.65, treble: 0.6 }, '4x10b', { bassdrive: { model: 'bdTube', p: [0.5, 0.6, 0.55, 0.5] } }) },
+  // funk com wah: auto-wah no tipo Baixo, compressor firme e caixa com tweeter
+  { name: 'Baixo Wah Funk', make: () => preset('gk', { gain: 0.3, bass: 0.55, mid: 0.5, treble: 0.6 }, '4x10t', { comp: [0.6, 0.8], wah: [0.3, 0.6, 0.5, 1, 4] }) },
+  // psicodélico: fuzz com o limpo por baixo e o pulso do univibe
+  { name: 'Baixo Psicodélico', make: () => preset('bass', { gain: 0.3 }, '8x10b', { bassdrive: { model: 'bdFuzz', p: [0.6, 0.5, 0.5, 0.5] }, univibe: [0.3, 0.65, 0.5] }) },
+  // dub: grave enorme na 2x15, agudo fechado, eco e sala
+  { name: 'Baixo Dub', make: () => preset('bass', { gain: 0.2, bass: 0.7, mid: 0.4, treble: 0.25 }, '2x15b', {
+    comp: [0.45, 0.5],
+    delay: [0.45, 0.45, 0.25, 0, 0, 0, 0, 0],
+    reverb: [0.5, 0.3, 0.2, 0],
+  }) },
+  // djent: drive moderno apertado, pré com contorno e gate firme
+  { name: 'Baixo Djent', make: () => preset('bassDrive', { gain: 0.5, bass: 0.6, mid: 0.45, treble: 0.6 }, '4x10t', {
+    gate: [0.55, 0.15],
+    bassdrive: { model: 'bdModern', p: [0.55, 0.55, 0.5, 0.6, 0.5] },
+    bassPre: [0.55, 0.5, 0.5, 0.6, 0.5, 1],
+  }) },
+  // ambiente: limpo hi-fi com chorus, eco longo e muita sala, para notas longas e acordes
+  { name: 'Baixo Ambiente', make: () => preset('hifi', { gain: 0.25, bass: 0.5, mid: 0.5, treble: 0.55 }, '4x10b', {
+    chorus: [0.2, 0.4, 0.4, 0, 1],
+    delay: [0.55, 0.45, 0.3, 0, 0, 0, 0, 0],
+    reverb: [0.7, 0.4, 0.4, 0],
+  }) },
+  // gospel: limpo e definido com o rotary lento, como o baixo dobrando o órgão
+  { name: 'Baixo Gospel', make: () => preset('hifi', { gain: 0.3, bass: 0.55, mid: 0.55, treble: 0.5 }, '4x10t', { comp: [0.5, 0.5], rotary: [0.1, 0.5, 0.5, 0.5] }) },
 ], (x) => `rigPreset.${x.name}`, ['name']);
 
 // ---------- Impulse responses das caixas (geradas: filtros aplicados a um impulso) ----------

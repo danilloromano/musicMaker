@@ -200,6 +200,8 @@ export const WAH_KINDS = [
   { id: 'cry', name: 'Agudo', lo: 500, hi: 3200, q: 1.45, dry: 0.08 },
   // faixa larga e pico macio: varre do grave ao agudo sem gritar (bom com baixo afinado baixo ou guitarra limpa)
   { id: 'wide', name: 'Faixa Larga', lo: 220, hi: 3000, q: 0.75, dry: 0.15 },
+  // wah de baixo: faixa mais grave e mais direto por baixo (o passa-banda sozinho tira o grave da nota)
+  { id: 'bass', name: 'Baixo', lo: 120, hi: 1200, q: 0.8, dry: 0.6 },
 ] as const;
 /** Tipo do Wah a partir do valor guardado (índice; ausente = Clássico). */
 export const wahKind = (v: number | undefined) =>

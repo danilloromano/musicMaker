@@ -170,7 +170,8 @@ export const catalogEn: CatalogTexts = {
     "Segue o tom da música escolhido na barra de cima": "Follows the song key chosen in the top bar",
     "Usa o botão Tom e a chave Maior/Menor do pedal": "Uses the pedal's Key knob and Major/Minor switch",
     "Wah": "Wah",
-    "Pedal: o filtro fica parado na posição escolhida · Auto: abre sozinho com a força da palhetada · Tipo: Vintage (mais vocal), Agudo (grita mais) ou Faixa Larga (do grave ao agudo, macio)": "Pedal: the filter stays at the chosen position · Auto: opens by itself with the strength of the pick · Type: Vintage (more vocal), Screamer (screams more) or Wide Range (lows to highs, smooth)",
+    "Pedal: o filtro fica parado na posição escolhida · Auto: abre sozinho com a força da palhetada · Tipo: Vintage (mais vocal), Agudo (grita mais), Faixa Larga (do grave ao agudo, macio) ou Baixo (faixa grave, com o grave da nota por baixo)": "Pedal: the filter stays at the chosen position · Auto: opens by itself with the strength of the pick · Type: Vintage (more vocal), Screamer (screams more), Wide Range (lows to highs, smooth) or Bass (low range, with the note's low end underneath)",
+    "Baixo: varre mais embaixo, de 120 Hz a 1,2 kHz, e deixa passar mais do sinal direto para o grave não sumir": "Bass: sweeps lower, from 120 Hz to 1.2 kHz, and lets more of the direct signal through so the low end doesn't disappear",
     "Vintage": "Vintage",
     "Agudo": "Screamer",
     "Faixa Larga": "Wide Range",
@@ -624,6 +625,12 @@ export const catalogEn: CatalogTexts = {
     "Vintage: agudo macio e sem chiado, som de baixo antigo": "Vintage: soft highs without hiss, an old-school bass sound",
     "Baixo Synth Anos 80": "80s Synth Bass",
     "Baixo Pré Moderno": "Modern Preamp Bass",
+    "Baixo Jazz": "Jazz Bass",
+    "Baixo Wah Funk": "Wah Funk Bass",
+    "Baixo Dub": "Dub Bass",
+    "Baixo Djent": "Djent Bass",
+    "Baixo Ambiente": "Ambient Bass",
+    "Baixo Gospel": "Gospel Bass",
 
     // ---- instrumentos ----
     "Piano de Cauda": "Grand Piano",
