@@ -6,7 +6,7 @@ import { Curve, GateCurve, curveFn, gateCurveFn, sampleCurve } from './rt/curves
 import {
   CHORUS_KINDS, chorusKind, ROTARY_KINDS, rotaryKind, VIBRATO_KINDS, vibratoSettings, TREM_KINDS, TREM_RAMP_HARMONICS, tremKind, FLANGER_KINDS, flangerSettings, PHASER_KINDS, phaserKind, COMP_REF, DELAY_KINDS, DelayKind, delayKind, EQ_BANDS, HARMONY_DEF, HARMONY_STEPS, KEY_NAMES, REVERB_TYPES, ROTORS, ReverbType, ENSEMBLE, compSettings, DELAY_DIVS, delayDiv, ensembleSettings, envFilterSettings, delaySeconds,
   BASS_OD, DIST_ORANGE, FUZZ_BENDER, OD_BLUE, OD_WHITE, TREBLE_BOOST,
-  expMap, freeDelay, harmonyKey, harmonyStep, lfoHarmonics, pitchRatio, pitchSemis, reverbStep, reverbType, rotarySpeed, tremCurveFn, wahFreq,
+  expMap, freeDelay, harmonyKey, harmonyStep, lfoHarmonics, pitchRatio, pitchSemis, reverbStep, reverbType, rotarySpeed, tremCurveFn, wahFreq, WAH_KINDS, wahSettings,
 } from './rt/pedalMath';
 export { pitchSemis };
 import { AMPS, AmpModel, ToneStackParts, gainPot, magnitude, outGain, powerDrive, powerTube, toneStackZ, triode } from './ampCircuits';
@@ -106,9 +106,22 @@ export const PEDALS: PedalDef[] = [
       { labels: ['Da música', 'Manual'], titles: ['Segue o tom da música escolhido na barra de cima', 'Usa o botão Tom e a chave Maior/Menor do pedal'], def: 0 },
     ] },
   { id: 'wah', name: 'Wah', color: '#9bd94a', post: false, only: 'guitar',
-    desc: 'Pedal: o filtro fica parado na posição escolhida · Auto: abre sozinho com a força da palhetada',
+    desc: 'Pedal: o filtro fica parado na posição escolhida · Auto: abre sozinho com a força da palhetada · Tipo: Vintage (mais vocal), Agudo (grita mais) ou Faixa Larga (do grave ao agudo, macio)',
     params: [{ label: 'Posição', def: 0.5 }, { label: 'Sensib.', def: 0.5 }, { label: 'Resson.', def: 0.5 }],
-    toggles: [{ labels: ['Pedal', 'Auto'], titles: ['Wah parado na posição do botão (como o pedal meio aberto)', 'Auto-wah: a palhetada abre o filtro e ele fecha quando a nota cai'], def: 0 }] },
+    toggles: [
+      { labels: ['Pedal', 'Auto'], titles: ['Wah parado na posição do botão (como o pedal meio aberto)', 'Auto-wah: a palhetada abre o filtro e ele fecha quando a nota cai'], def: 0 },
+      {
+        labels: WAH_KINDS.map((k) => k.name),
+        titles: [
+          'Clássico: o wah de sempre, do "abafado" ao "quack"',
+          'Vintage: faixa mais curta e pico mais "vocal", como os wahs italianos dos anos 60',
+          'Agudo: vai mais alto e grita mais, o wah do rock pesado',
+          'Faixa Larga: varre do grave ao agudo com pico macio, sem gritar',
+        ],
+        def: 0,
+        menu: true,
+      },
+    ] },
   { id: 'envfilter', name: 'Envelope Filter', color: '#e85d9a', post: false,
     desc: 'O filtro "funk" do baixo (estilo Mu-Tron): a força da nota abre o filtro · Faixa: de onde ele parte · P.-baixas: o "uau" gordo; P.-banda: mais fino e falado · Desce: a nota fecha o filtro em vez de abrir',
     params: [{ label: 'Sensib.', def: 0.5 }, { label: 'Faixa', def: 0.35 }, { label: 'Resson.', def: 0.6 }, { label: 'Mix', def: 1 }],
@@ -2255,27 +2268,28 @@ function wahPedal(ctx: BaseAudioContext, put: Put): WahFx {
   let last: number[] = [];
   let over: WahOverride;
   let autoMode = false;
+  let kind: number | undefined;
   const fx: WahFx = {
     in: inp,
     out,
     oscs: [base],
     freq: base.offset,
-    toHz: (pos) => wahFreq(pos, autoMode),
+    toHz: (pos) => wahFreq(pos, autoMode, kind),
     override: (v) => {
       over = v;
       fx.set(last);
     },
     set: (p) => {
       last = p;
-      const [pos, sens, res, mode] = p;
-      const auto = (autoMode = (mode ?? 0) >= 0.5);
+      const s = wahSettings(p);
+      autoMode = s.auto;
+      kind = p[4];
       // automação tocando: a curva agendada manda na frequência (um put aqui brigaria com ela)
-      if (over !== 'scheduled') put(base.offset, wahFreq(typeof over === 'number' ? over : pos ?? 0.5, auto));
-      put(amount.gain, auto ? (sens ?? 0.5) * 9000 : 0);
-      const q = 2 + (res ?? 0.5) * 8;
-      put(bp.Q, q);
-      put(wet.gain, 0.9 + q * 0.18); // o passa-banda estreito tira volume: compensa
-      put(dry.gain, 0.12);
+      if (over !== 'scheduled') put(base.offset, typeof over === 'number' ? wahFreq(over, s.auto, kind) : s.base);
+      put(amount.gain, s.amount);
+      put(bp.Q, s.q);
+      put(wet.gain, s.wet);
+      put(dry.gain, s.dry);
     },
   };
   return fx;

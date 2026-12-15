@@ -17,6 +17,8 @@ export class WorkletRig implements RigLike {
   private sent = '';
   private reverbKey: string | null = null;
   private auto = false;
+  /** menu Tipo do wah (faixa da conversão posição → Hz) */
+  private wahKind: number | undefined;
   private wahOver: WahOverride;
   private rotOver: SpeedOverride;
   private getBuffer: (id: string) => AudioBuffer | undefined;
@@ -60,12 +62,12 @@ export class WorkletRig implements RigLike {
     const rotParam = this.node.parameters.get('rotary')!;
     this.wah = {
       freq: wahParam,
-      toHz: (pos) => wahFreq(pos, this.auto),
+      toHz: (pos) => wahFreq(pos, this.auto, this.wahKind),
       override: (v) => {
         this.wahOver = v;
         if (typeof v === 'number') {
           wahParam.cancelScheduledValues(0);
-          wahParam.value = wahFreq(v, this.auto);
+          wahParam.value = wahFreq(v, this.auto, this.wahKind);
         }
         this.sendExt();
       },
@@ -94,6 +96,7 @@ export class WorkletRig implements RigLike {
   }
   private wahAuto(rt: RtRig) {
     const w = rt.pedals.find((p) => p.id === 'wah');
+    this.wahKind = w?.p[4];
     return (w?.p[3] ?? 0) >= 0.5;
   }
   private post(m: RigWorkletMessage) {

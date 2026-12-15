@@ -80,8 +80,46 @@ export const delaySeconds = (time: number, sync: boolean, reverse: boolean, bpm:
 /** Bandas do equalizador gráfico (uma oitava entre elas, como nos pedais de EQ de 7 bandas). */
 export const EQ_BANDS = [100, 200, 400, 800, 1600, 3200, 6400];
 
-/** Frequência do wah (Hz) para uma posição 0..1 do pedal; no modo Auto a posição é só o ponto de partida. */
-export const wahFreq = (pos: number, auto: boolean) => expMap(pos, 350, 2400) * (auto ? 0.6 : 1);
+/**
+ * Tipos do Wah (menu Tipo, guardado depois da chave Pedal/Auto; projetos de antes do menu ficam no Clássico).
+ * lo/hi: faixa da varredura (Hz, pedal fechado → aberto); q: multiplica a ressonância do botão Resson.;
+ * dry: quanto do sinal direto passa junto (corpo da nota).
+ */
+export const WAH_KINDS = [
+  { id: 'classic', name: 'Clássico', lo: 350, hi: 2400, q: 1, dry: 0.12 },
+  // estilo wah italiano dos anos 60: faixa mais curta e centrada, pico mais "vocal"
+  { id: 'vintage', name: 'Vintage', lo: 450, hi: 2100, q: 1.3, dry: 0.1 },
+  // estilo wah de metal/"cry" moderno: vai mais alto e é mais agressivo
+  { id: 'cry', name: 'Agudo', lo: 500, hi: 3200, q: 1.45, dry: 0.08 },
+  // faixa larga e pico macio: varre do grave ao agudo sem gritar (bom com baixo afinado baixo ou guitarra limpa)
+  { id: 'wide', name: 'Faixa Larga', lo: 220, hi: 3000, q: 0.75, dry: 0.15 },
+] as const;
+/** Tipo do Wah a partir do valor guardado (índice; ausente = Clássico). */
+export const wahKind = (v: number | undefined) =>
+  WAH_KINDS[Math.min(WAH_KINDS.length - 1, Math.max(0, Math.round(typeof v === 'number' && Number.isFinite(v) ? v : 0)))];
+/**
+ * Frequência do wah (Hz) para uma posição 0..1 do pedal; no modo Auto a posição é só o ponto de partida.
+ * `kind`: valor guardado do menu Tipo (ausente = Clássico).
+ */
+export const wahFreq = (pos: number, auto: boolean, kind?: number) => {
+  const k = wahKind(kind);
+  return expMap(pos, k.lo, k.hi) * (auto ? 0.6 : 1);
+};
+/** Ajustes do Wah a partir de [Posição, Sensib., Resson., Pedal/Auto, Tipo] (iguais nos dois motores). */
+export function wahSettings([pos, sens, res, mode, kind]: number[]) {
+  const v = (x: number | undefined, d: number) => (typeof x === 'number' && Number.isFinite(x) ? x : d);
+  const k = wahKind(kind);
+  const auto = v(mode, 0) >= 0.5;
+  const q = (2 + v(res, 0.5) * 8) * k.q;
+  return {
+    auto,
+    base: wahFreq(v(pos, 0.5), auto, kind),
+    amount: auto ? v(sens, 0.5) * 9000 * (k.hi / 2400) : 0,
+    q,
+    wet: 0.9 + q * 0.18, // o passa-banda estreito tira volume: compensa
+    dry: k.dry,
+  };
+}
 
 /**
  * Envelope filter: botões [Sensib., Faixa, Resson., Mix, Passa-baixas/Passa-banda, Sobe/Desce] → frequência
