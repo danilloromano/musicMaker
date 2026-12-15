@@ -398,6 +398,15 @@ body.resizing-v, body.resizing-v * { cursor: ns-resize !important; user-select: 
 .rack-bar { display: flex; align-items: center; gap: 10px; padding: 6px 10px; border-bottom: 1px solid var(--line); flex: none; min-width: 0; }
 .rack-bar .presets { flex-wrap: nowrap; overflow-x: auto; min-width: 0; }
 .rack-bar .presets button { white-space: nowrap; padding: 3px 9px; font-size: 12px; }
+.rack-bar .my-presets { flex-shrink: 0; max-width: 35%; }
+.my-preset { display: inline-flex; }
+.rack-bar .my-presets .my-preset > button:first-child { border-top-right-radius: 0; border-bottom-right-radius: 0; border-color: var(--accent); }
+.rack-bar .my-presets .my-preset-del { border-top-left-radius: 0; border-bottom-left-radius: 0; border-left: none; padding: 3px 6px; color: var(--dim); border-color: var(--accent); }
+.rack-bar .my-presets .my-preset-del:hover { color: var(--accent); }
+.rack-bar .preset-save { white-space: nowrap; padding: 3px 9px; font-size: 12px; flex-shrink: 0; }
+.preset-save-form { display: flex; gap: 4px; align-items: center; flex-shrink: 0; }
+.preset-save-form input { width: 150px; padding: 3px 6px; font-size: 12px; }
+.preset-save-form button { padding: 3px 9px; font-size: 12px; white-space: nowrap; }
 .rack-bar .hint { flex: 0 1 auto; min-width: 0; }
 /* guitarra | baixo */
 .rack-inst { display: flex; flex: none; }

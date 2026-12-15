@@ -6,12 +6,16 @@ import { AmpRig, RigInstrument, Track } from '../types';
 import { AmpHead, CabView } from './AmpVisuals';
 import { RotaryKnob } from './RotaryKnob';
 import { IrLibraryModal } from './IrLibraryModal';
+import { applyUserPreset, deleteUserPreset, loadUserPresets, saveUserPreset } from '../audio/userPresets';
 import { useT } from '../i18n';
 
 /** Pedaleira + amplificador + caixa (impulse response) da trilha selecionada. */
 export function AmpRack({ track: t }: { track: Track }) {
   const st = useStore.getState();
   const [irLib, setIrLib] = useState(false);
+  const [mine, setMine] = useState(loadUserPresets);
+  /** nome do timbre sendo salvo (null = campo fechado) */
+  const [saving, setSaving] = useState<string | null>(null);
   const T = useT();
   const rig = t.amp;
 
@@ -49,6 +53,14 @@ export function AmpRack({ track: t }: { track: Track }) {
   // pedais do instrumento; um do outro que esteja ligado (projeto antigo) continua aparecendo, para dar para desligar
   const shown = (d: PedalDef) => pedalFor(d, inst) || pedalState(d).on;
   const presets = RIG_PRESETS.filter((p) => rigInstrument(p.make()) === inst);
+  const myPresets = mine.filter((p) => p.instrument === inst);
+  const savePreset = () => {
+    const name = (saving ?? '').trim();
+    if (!name) return;
+    if (myPresets.some((p) => p.name === name) && !confirm(T.rack.presetOverwrite(name))) return;
+    setMine(saveUserPreset(name, current()));
+    setSaving(null);
+  };
   const chooseInstrument = (i: RigInstrument) => {
     if (i !== inst) set(switchInstrument(current(), i), true);
   };
@@ -226,6 +238,56 @@ export function AmpRack({ track: t }: { track: Track }) {
             </button>
           ))}
         </div>
+        {myPresets.length > 0 && (
+          <>
+            <span className="rack-lbl">{T.rack.myPresets}</span>
+            <div className="presets my-presets">
+              {myPresets.map((p) => (
+                <span key={p.name} className="my-preset">
+                  <button onClick={() => st.updateTrack(t.id, { amp: applyUserPreset(p, current()) })} title={T.rack.myPresetTitle(p.name)}>
+                    {p.name}
+                  </button>
+                  <button
+                    className="my-preset-del"
+                    title={T.rack.presetDelete(p.name)}
+                    aria-label={T.rack.presetDelete(p.name)}
+                    onClick={() => confirm(T.rack.presetDeleteConfirm(p.name)) && setMine(deleteUserPreset(p.name, inst))}
+                  >
+                    ×
+                  </button>
+                </span>
+              ))}
+            </div>
+          </>
+        )}
+        {saving === null ? (
+          <button className="preset-save" onClick={() => setSaving('')} title={T.rack.presetSaveTitle}>
+            {T.rack.presetSave}
+          </button>
+        ) : (
+          <form
+            className="preset-save-form"
+            onSubmit={(e) => {
+              e.preventDefault();
+              savePreset();
+            }}
+          >
+            <input
+              autoFocus
+              maxLength={40}
+              value={saving}
+              placeholder={T.rack.presetName}
+              aria-label={T.rack.presetName}
+              onChange={(e) => setSaving(e.target.value)}
+              onKeyDown={(e) => {
+                e.stopPropagation();
+                if (e.key === 'Escape') setSaving(null);
+              }}
+            />
+            <button type="submit" className="primary" disabled={!saving.trim()}>{T.rack.save}</button>
+            <button type="button" onClick={() => setSaving(null)}>{T.rack.cancel}</button>
+          </form>
+        )}
         <span className="rack-lbl">{T.rack.presets}</span>
         <div className="presets">
           {presets.map((p) => (
