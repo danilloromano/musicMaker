@@ -4,7 +4,7 @@ import { AmpRig, MusicKey, PedalState, RigInstrument } from '../types';
 import { workletsReady } from './master';
 import { Curve, GateCurve, curveFn, gateCurveFn, sampleCurve } from './rt/curves';
 import {
-  CHORUS_KINDS, chorusKind, TREM_KINDS, TREM_RAMP_HARMONICS, tremKind, FLANGER_KINDS, flangerSettings, PHASER_KINDS, phaserKind, COMP_REF, DELAY_KINDS, DelayKind, delayKind, EQ_BANDS, HARMONY_DEF, HARMONY_STEPS, KEY_NAMES, REVERB_TYPES, ROTORS, ReverbType, ENSEMBLE, compSettings, DELAY_DIVS, delayDiv, ensembleSettings, envFilterSettings, delaySeconds,
+  CHORUS_KINDS, chorusKind, VIBRATO_KINDS, vibratoSettings, TREM_KINDS, TREM_RAMP_HARMONICS, tremKind, FLANGER_KINDS, flangerSettings, PHASER_KINDS, phaserKind, COMP_REF, DELAY_KINDS, DelayKind, delayKind, EQ_BANDS, HARMONY_DEF, HARMONY_STEPS, KEY_NAMES, REVERB_TYPES, ROTORS, ReverbType, ENSEMBLE, compSettings, DELAY_DIVS, delayDiv, ensembleSettings, envFilterSettings, delaySeconds,
   BASS_OD, DIST_ORANGE, FUZZ_BENDER, OD_BLUE, OD_WHITE, TREBLE_BOOST,
   expMap, freeDelay, harmonyKey, harmonyStep, lfoHarmonics, pitchRatio, pitchSemis, reverbStep, reverbType, rotarySpeed, tremCurveFn, wahFreq,
 } from './rt/pedalMath';
@@ -239,8 +239,19 @@ export const PEDALS: PedalDef[] = [
       ],
       def: 0,
     }] },
-  { id: 'vibrato', name: 'Vibrato', color: '#e8a33c', post: true, only: 'guitar', desc: 'Ondula a afinação (não o volume, como o tremolo): só o sinal modulado, sem o direto',
-    params: [{ label: 'Velocidade', def: 0.35 }, { label: 'Profund.', def: 0.35 }] },
+  { id: 'vibrato', name: 'Vibrato', color: '#e8a33c', post: true, only: 'guitar', dropdowns: true,
+    desc: 'Ondula a afinação (não o volume, como o tremolo): só o sinal modulado, sem o direto · Triangular: sobe e desce em linha reta · Estéreo: cada lado ondula ao contrário, o som abre · Fita Gasta: ondulação lenta e irregular, como fita velha',
+    params: [{ label: 'Velocidade', def: 0.35 }, { label: 'Profund.', def: 0.35 }],
+    toggles: [{
+      labels: VIBRATO_KINDS.map((k) => k.name),
+      titles: [
+        'Clássico: a afinação ondula suave (senoide)',
+        'Triangular: a afinação sobe e desce em linha reta, mais "nervoso"',
+        'Estéreo: o lado direito ondula ao contrário do esquerdo, o som abre como um chorus',
+        'Fita Gasta: soma uma ondulação lenta, a afinação fica irregular como numa fita velha',
+      ],
+      def: 0,
+    }] },
   { id: 'rotary', name: 'Rotary', color: '#a0522d', post: true, only: 'guitar',
     desc: 'Caixa rotativa: corneta (agudos) e tambor (graves) girando · Lento/Rápido acelera e freia aos poucos, como a de verdade · Velocidade: gira mais devagar ou mais rápido nos dois modos (no meio, a velocidade de uma caixa de verdade)',
     params: [
@@ -2601,19 +2612,42 @@ function makePedal(ctx: BaseAudioContext, id: string, put: Put): Fx {
       };
     }
     case 'vibrato': {
-      // atraso varrido por um LFO, 100% molhado: a afinação sobe e desce. A profundidade fixa o desvio
-      // de afinação (até ~±1 semitom); o quanto o atraso varia depende da velocidade (desvio = 2π·f·A).
-      const d = ctx.createDelay(0.06);
-      const l = lfo(ctx);
-      l.depth.connect(d.delayTime);
+      // atraso varrido por um LFO, 100% molhado: a afinação sobe e desce (números em vibratoSettings,
+      // rt/pedalMath.ts). Um atraso por lado: no Estéreo o direito ondula ao contrário. A entrada vira estéreo
+      // (um sinal mono vai igual para os dois lados).
+      const inp = ctx.createGain();
+      inp.channelCount = 2;
+      inp.channelCountMode = 'explicit';
+      inp.channelInterpretation = 'speakers';
+      const split = ctx.createChannelSplitter(2), merge = ctx.createChannelMerger(2);
+      const dl = ctx.createDelay(0.06), dr = ctx.createDelay(0.06);
+      inp.connect(split);
+      split.connect(dl, 0).connect(merge, 0, 0);
+      split.connect(dr, 1).connect(merge, 0, 1);
+      const main = lfo(ctx), slow = lfo(ctx);
+      const polR = ctx.createGain();
+      for (const l of [main, slow]) {
+        l.depth.connect(dl.delayTime);
+        l.depth.connect(polR);
+      }
+      polR.connect(dr.delayTime);
+      let tri = false;
       return {
-        in: d, out: d, oscs: [l.o],
-        set: ([rate, depth]) => {
-          const f = expMap(rate, 0.5, 10);
-          const amp = ((depth * 0.06) / (2 * Math.PI * f)); // segundos
-          put(l.o.frequency, f);
-          put(l.depth.gain, amp);
-          put(d.delayTime, 0.001 + amp);
+        in: inp, out: merge, oscs: [main.o, slow.o],
+        set: (p) => {
+          const s = vibratoSettings(p);
+          if (s.kind.tri !== tri) {
+            tri = s.kind.tri;
+            if (tri) main.o.setPeriodicWave(phasedWave(ctx, 0, true));
+            else main.o.type = 'sine';
+          }
+          put(main.o.frequency, s.f);
+          put(slow.o.frequency, s.f2);
+          put(main.depth.gain, s.amp1);
+          put(slow.depth.gain, s.amp2);
+          put(polR.gain, s.kind.stereo ? -1 : 1);
+          put(dl.delayTime, s.base);
+          put(dr.delayTime, s.base);
         },
       };
     }

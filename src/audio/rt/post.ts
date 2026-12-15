@@ -6,7 +6,7 @@ import type { BuildScheduler } from './dsp';
 import { PhaserCore, ReverseCore } from './cores';
 import { RigEnv, clipTable, f32, num, table } from './base';
 import { sampleCurve } from './curves';
-import { chorusKind, flangerSettings, phaserKind, DELAY_KINDS, DelayKind, ENSEMBLE, REVERB_TYPES, delayKind, ROTORS, delaySeconds, ensembleSettings, expMap, lfoHarmonics, reverbStep, reverbType, rotarySpeed, tremCurveFn, tremKind, tremRampTable } from './pedalMath';
+import { vibratoSettings, chorusKind, flangerSettings, phaserKind, DELAY_KINDS, DelayKind, ENSEMBLE, REVERB_TYPES, delayKind, ROTORS, delaySeconds, ensembleSettings, expMap, lfoHarmonics, reverbStep, reverbType, rotarySpeed, tremCurveFn, tremKind, tremRampTable } from './pedalMath';
 
 /** Efeito estéreo: processa L e R no lugar; `set` recebe os botões (0..1). */
 export abstract class StereoFx {
@@ -329,28 +329,44 @@ class Flanger extends StereoFx {
 }
 
 /** Vibrato: atraso varrido 100% molhado (a afinação sobe e desce). */
+/** Vibrato (o case 'vibrato' de makePedal em amp.ts): um atraso por lado; números em vibratoSettings. */
 class Vibrato extends StereoFx {
   private lines = [new DelayLine(this.sr * 0.06), new DelayLine(this.sr * 0.06)];
   private phase = 0;
+  private phase2 = 0;
   private rate = this.p(2);
-  private amp = this.p(0.001);
+  private rate2 = this.p(0.6);
+  private amp1 = this.p(0.001);
+  private amp2 = this.p(0);
+  private base = this.p(0.002);
+  private polR = this.p(1);
+  private tri = false;
   run(L: Float64Array, R: Float64Array, n: number) {
     const sr = this.sr;
+    const tri = this.tri ? lfoTable(0, true) : null;
     for (let i = 0; i < n; i++) {
-      const a = at(this.amp, i, n);
-      const d = (0.001 + a + a * Math.sin(2 * Math.PI * this.phase)) * sr;
+      const w = tri ? lfoAt(tri, this.phase) : Math.sin(2 * Math.PI * this.phase);
+      const m = at(this.amp1, i, n) * w + at(this.amp2, i, n) * Math.sin(2 * Math.PI * this.phase2);
+      const b = at(this.base, i, n), pr = at(this.polR, i, n);
       this.phase += at(this.rate, i, n) / sr;
       if (this.phase >= 1) this.phase -= 1;
+      this.phase2 += at(this.rate2, i, n) / sr;
+      if (this.phase2 >= 1) this.phase2 -= 1;
       this.lines[0].write(L[i]);
       this.lines[1].write(R[i]);
-      L[i] = this.lines[0].read(d);
-      R[i] = this.lines[1].read(d);
+      L[i] = this.lines[0].read((b + m) * sr);
+      R[i] = this.lines[1].read((b + pr * m) * sr);
     }
   }
-  set([rate, depth]: number[], snap: boolean) {
-    const f = expMap(num(rate, 0.35), 0.5, 10);
-    this.rate.set(f, snap);
-    this.amp.set((num(depth, 0.35) * 0.06) / (2 * Math.PI * f), snap);
+  set(p: number[], snap: boolean) {
+    const s = vibratoSettings(p);
+    this.tri = s.kind.tri;
+    this.rate.set(s.f, snap);
+    this.rate2.set(s.f2, snap);
+    this.amp1.set(s.amp1, snap);
+    this.amp2.set(s.amp2, snap);
+    this.base.set(s.base, snap);
+    this.polR.set(s.kind.stereo ? -1 : 1, snap);
   }
 }
 

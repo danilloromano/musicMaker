@@ -226,6 +226,38 @@ export function tremCurveFn(step: number, opto = false) {
 }
 
 /**
+ * Tipos do Vibrato (menu Tipo; projetos de antes do menu não têm o valor e ficam no Clássico, o som de sempre).
+ * tri: onda triangular (afinação sobe e desce em linha reta); stereo: o lado direito ondula ao contrário;
+ * warble: parte da ondulação que vai para uma onda lenta (0,29× a Velocidade), a fita gasta; amp: multiplica a
+ * excursão (a triangular varia a afinação mais devagar que a senoide com a mesma excursão: compensa).
+ */
+export const VIBRATO_KINDS = [
+  { id: 'classic', name: 'Clássico', tri: false, stereo: false, warble: 0, amp: 1 },
+  { id: 'tri', name: 'Triangular', tri: true, stereo: false, warble: 0, amp: 1.4 },
+  { id: 'stereo', name: 'Estéreo', tri: false, stereo: true, warble: 0, amp: 1 },
+  { id: 'warble', name: 'Fita Gasta', tri: false, stereo: false, warble: 0.5, amp: 1 },
+] as const;
+/**
+ * Vibrato: botões [Velocidade, Profund., Tipo] → velocidade das duas ondas (Hz), excursão de cada uma (s) e o atraso
+ * no meio. A Profund. fixa o desvio de afinação (até ~±1 semitom): a excursão depende da velocidade (desvio =
+ * 2π·f·A). O atraso nunca passa de base + excursão = ~55 ms (a linha tem 60 ms).
+ */
+export function vibratoSettings([rate, depth, kind]: number[]) {
+  const v = (x: number | undefined, d: number) => (typeof x === 'number' && Number.isFinite(x) ? x : d);
+  const k = VIBRATO_KINDS[Math.min(VIBRATO_KINDS.length - 1, Math.max(0, Math.round(v(kind, 0))))];
+  const f = expMap(v(rate, 0.35), 0.5, 10);
+  const total = ((v(depth, 0.35) * 0.06) / (2 * Math.PI * f)) * k.amp; // segundos
+  return {
+    kind: k,
+    f,
+    f2: f * 0.29,
+    amp1: total * (1 - k.warble),
+    amp2: total * k.warble,
+    base: 0.001 + total,
+  };
+}
+
+/**
  * Tipos do Tremolo (menu Tipo; o valor guardado é o índice, então Clássico = 0 e Harmônico = 1 como na antiga chave).
  * harmonic: graves e agudos alternados; ramp: onda dente de serra (1 = o volume cai e volta de uma vez, -1 = sobe
  * devagar e cai de uma vez; 0 = senoide); opto: pulso assimétrico de lâmpada e fotocélula.
