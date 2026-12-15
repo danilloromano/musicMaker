@@ -6,7 +6,7 @@ import type { BuildScheduler } from './dsp';
 import { PhaserCore, ReverseCore } from './cores';
 import { RigEnv, clipTable, f32, num, table } from './base';
 import { sampleCurve } from './curves';
-import { vibratoSettings, chorusKind, flangerSettings, phaserKind, DELAY_KINDS, DelayKind, ENSEMBLE, REVERB_TYPES, delayKind, ROTORS, delaySeconds, ensembleSettings, expMap, lfoHarmonics, reverbStep, reverbType, rotarySpeed, tremCurveFn, tremKind, tremRampTable } from './pedalMath';
+import { rotaryKind, ROTARY_KINDS, vibratoSettings, chorusKind, flangerSettings, phaserKind, DELAY_KINDS, DelayKind, ENSEMBLE, REVERB_TYPES, delayKind, ROTORS, delaySeconds, ensembleSettings, expMap, lfoHarmonics, reverbStep, reverbType, rotarySpeed, tremCurveFn, tremKind, tremRampTable } from './pedalMath';
 
 /** Efeito estéreo: processa L e R no lugar; `set` recebe os botões (0..1). */
 export abstract class StereoFx {
@@ -388,6 +388,8 @@ export class Rotary extends StereoFx {
       x: [this.bq(r.xover, 800), this.bq(r.xover, 800)],
       hornLp: name === 'horn' ? this.bq('lowpass', 6500) : null,
       level: this.p(1),
+      doppler: this.p(r.doppler),
+      am: this.p(r.am),
       freq: r.slow,
       target: r.slow,
       phase: 0,
@@ -417,7 +419,7 @@ export class Rotary extends StereoFx {
       applyGain(s, n, rt.level);
       rt.hornLp?.run(s, n);
       // a velocidade vai para o alvo com a inércia do rotor (setTargetAtTime)
-      const k = 1 - Math.exp(-1 / (rt.r.tau * sr));
+      const k = 1 - Math.exp(-1 / (this.kind[rt.name].tau * sr));
       for (let i = 0; i < n; i++) {
         const ph0 = rt.phase;
         rt.freq += (rt.target - rt.freq) * k;
@@ -427,8 +429,9 @@ export class Rotary extends StereoFx {
           const ph = ph0 + side * rt.r.mics;
           const line = rt.lines[side];
           line.write(s[i]);
-          const d = (0.002 + rt.r.doppler * lfoAt(this.sine, ph % 1)) * sr;
-          const vca = 1 - rt.r.am / 2 + (rt.r.am / 2) * lfoAt(this.sine, (ph + 0.25) % 1);
+          const dop = at(rt.doppler, i, n), am = at(rt.am, i, n);
+          const d = (0.002 + dop * lfoAt(this.sine, ph % 1)) * sr;
+          const vca = 1 - am / 2 + (am / 2) * lfoAt(this.sine, (ph + 0.25) % 1);
           const y = line.read(d) * vca;
           if (side === 0) outL[i] += y;
           else outR[i] += y;
@@ -441,12 +444,22 @@ export class Rotary extends StereoFx {
       R[i] = R[i] * dr + outR[i] * w;
     }
   }
-  set([drv, bal, mix, speed, knob]: number[], snap: boolean) {
+  set([drv, bal, mix, speed, knob, type]: number[], snap: boolean) {
+    const kind = rotaryKind(num(type, 0));
+    this.kindChanged = kind !== this.kind;
+    this.kind = kind;
+    for (const rt of this.rotors) {
+      const s = kind[rt.name];
+      for (const x of rt.x) x.set(rt.r.xover, s.xf);
+      rt.hornLp?.set('lowpass', kind.hornLp);
+      rt.doppler.set(s.doppler, snap);
+      rt.am.set(s.am, snap);
+    }
     const dg = 0.4 + num(drv, 0.2) * 6;
     this.drive.set(dg, snap);
     this.satOut.set(1 / (dg * 2.5), snap);
     const b = num(bal, 0.5);
-    for (const rt of this.rotors) rt.level.set(rt.name === 'horn' ? Math.min(1, 2 * b) : Math.min(1, 2 * (1 - b)), snap);
+    for (const rt of this.rotors) rt.level.set(kind[rt.name].gain * (rt.name === 'horn' ? Math.min(1, 2 * b) : Math.min(1, 2 * (1 - b))), snap);
     const m = num(mix, 1);
     this.dry.set(1 - m, snap);
     this.wet.set(m * 0.9, snap);
@@ -455,6 +468,9 @@ export class Rotary extends StereoFx {
     this.applySpeed();
   }
   private knobFast = false;
+  /** tipo de caixa em uso (ROTARY_KINDS) */
+  private kind = ROTARY_KINDS[0];
+  private kindChanged = false;
   /** multiplicador do botão Velocidade (1 = as velocidades de uma caixa de verdade) */
   private mult = 1;
   private appliedMult = 1;
@@ -467,13 +483,15 @@ export class Rotary extends StereoFx {
   }
   private applySpeed() {
     const want = this.extFast ?? this.knobFast;
-    if (want === this.fast && this.mult === this.appliedMult) return;
+    if (want === this.fast && this.mult === this.appliedMult && !this.kindChanged) return;
     const first = this.fast === null;
     this.fast = want;
     this.appliedMult = this.mult;
-    // troca de velocidade (chave ou botão): os rotores vão para o alvo com a inércia de cada um
+    this.kindChanged = false;
+    // troca de velocidade (chave, botão ou tipo): os rotores vão para o alvo com a inércia de cada um
     for (const rt of this.rotors) {
-      rt.target = (want ? rt.r.fast : rt.r.slow) * this.mult;
+      const s = this.kind[rt.name];
+      rt.target = (want ? s.fast : s.slow) * this.mult;
       if (first) rt.freq = rt.target;
     }
   }

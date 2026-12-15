@@ -297,6 +297,30 @@ export const ROTORS = {
   horn: { slow: 0.83, fast: 6.7, tau: 0.35, xover: 'highpass' as const, doppler: 0.00035, am: 0.45, mics: 0.25 },
   drum: { slow: 0.67, fast: 5.8, tau: 1.3, xover: 'lowpass' as const, doppler: 0.00012, am: 0.3, mics: 0.25 },
 };
+type RotorKey = keyof typeof ROTORS;
+/** O que um tipo de caixa muda em cada rotor (o tipo do filtro e as fases dos mics ficam os de ROTORS). */
+export interface RotorSpec { slow: number; fast: number; tau: number; doppler: number; am: number; xf: number; gain: number }
+const rotor = (k: RotorKey, o: Partial<RotorSpec> = {}): RotorSpec => {
+  const r = ROTORS[k];
+  return { slow: r.slow, fast: r.fast, tau: r.tau, doppler: r.doppler, am: r.am, xf: 800, gain: 1, ...o };
+};
+/**
+ * Tipos do Rotary (menu Tipo, guardado depois da chave Lento/Rápido; projetos de antes do menu ficam no Clássico).
+ * Cada rotor: velocidades (Hz), inércia (s), Doppler (s), quanto o volume pulsa, frequência do divisor (Hz) e
+ * ganho (0 = o rotor não soa). hornLp: corte da corneta (Hz).
+ */
+export const ROTARY_KINDS: { id: string; name: string; horn: RotorSpec; drum: RotorSpec; hornLp: number }[] = [
+  { id: 'classic', name: 'Clássico', horn: rotor('horn'), drum: rotor('drum'), hornLp: 6500 },
+  // estilo Fender Vibratone: um falante só atrás de um tambor girando, sem corneta; leve, gira e freia rápido
+  { id: 'compact', name: 'Compacto', horn: rotor('horn', { gain: 0 }), drum: rotor('drum', { slow: 0.9, fast: 6.3, tau: 0.25, doppler: 0.0002, am: 0.5, xf: 6000, gain: 1.15 }), hornLp: 6500 },
+  // gabinete grande de órgão: rotores pesados (aceleram e freiam bem devagar), mais Doppler, um pouco mais lento
+  { id: 'big', name: 'Gabinete Grande', horn: rotor('horn', { slow: 0.7, fast: 6.2, tau: 0.6, doppler: 0.0005 }), drum: rotor('drum', { slow: 0.55, fast: 5.3, tau: 2.2, doppler: 0.00018 }), hornLp: 6000 },
+  // simulação sem inércia, como os pedais baratos: troca de velocidade na hora e corneta mais aberta
+  { id: 'digital', name: 'Digital', horn: rotor('horn', { tau: 0.05 }), drum: rotor('drum', { tau: 0.05 }), hornLp: 9000 },
+];
+/** Tipo do Rotary a partir do valor guardado (índice; ausente = Clássico). */
+export const rotaryKind = (v: number | undefined) =>
+  ROTARY_KINDS[Math.min(ROTARY_KINDS.length - 1, Math.max(0, Math.round(typeof v === 'number' && Number.isFinite(v) ? v : 0)))];
 
 /**
  * Botão Velocidade do rotary → quanto multiplicar as velocidades dos rotores (no lento e no rápido): de 0,4× a

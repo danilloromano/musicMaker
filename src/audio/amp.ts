@@ -4,7 +4,7 @@ import { AmpRig, MusicKey, PedalState, RigInstrument } from '../types';
 import { workletsReady } from './master';
 import { Curve, GateCurve, curveFn, gateCurveFn, sampleCurve } from './rt/curves';
 import {
-  CHORUS_KINDS, chorusKind, VIBRATO_KINDS, vibratoSettings, TREM_KINDS, TREM_RAMP_HARMONICS, tremKind, FLANGER_KINDS, flangerSettings, PHASER_KINDS, phaserKind, COMP_REF, DELAY_KINDS, DelayKind, delayKind, EQ_BANDS, HARMONY_DEF, HARMONY_STEPS, KEY_NAMES, REVERB_TYPES, ROTORS, ReverbType, ENSEMBLE, compSettings, DELAY_DIVS, delayDiv, ensembleSettings, envFilterSettings, delaySeconds,
+  CHORUS_KINDS, chorusKind, ROTARY_KINDS, rotaryKind, VIBRATO_KINDS, vibratoSettings, TREM_KINDS, TREM_RAMP_HARMONICS, tremKind, FLANGER_KINDS, flangerSettings, PHASER_KINDS, phaserKind, COMP_REF, DELAY_KINDS, DelayKind, delayKind, EQ_BANDS, HARMONY_DEF, HARMONY_STEPS, KEY_NAMES, REVERB_TYPES, ROTORS, ReverbType, ENSEMBLE, compSettings, DELAY_DIVS, delayDiv, ensembleSettings, envFilterSettings, delaySeconds,
   BASS_OD, DIST_ORANGE, FUZZ_BENDER, OD_BLUE, OD_WHITE, TREBLE_BOOST,
   expMap, freeDelay, harmonyKey, harmonyStep, lfoHarmonics, pitchRatio, pitchSemis, reverbStep, reverbType, rotarySpeed, tremCurveFn, wahFreq,
 } from './rt/pedalMath';
@@ -34,9 +34,9 @@ export interface PedalDef {
   }[];
   /**
    * chave de dois lados (como as mini-chaves de pedal): guardada como 0/1 logo depois dos botões. Nos pedais com
-   * `dropdowns` uma chave pode ter mais de duas opções: guarda o índice (0, 1, 2…)
+   * `dropdowns` (ou com `menu` na chave) uma chave pode ter mais de duas opções: guarda o índice (0, 1, 2…)
    */
-  toggles?: { labels: string[]; titles: string[]; def: 0 | 1 }[];
+  toggles?: { labels: string[]; titles: string[]; def: 0 | 1; menu?: boolean }[];
   /** pedal com vários circuitos: cada modelo tem nome, cor, descrição e botões próprios (`params` acima = os do 1º) */
   models?: PedalModel[];
   /** desenha os botões como faders verticais (equalizador gráfico), com `short` embaixo de cada um */
@@ -253,14 +253,27 @@ export const PEDALS: PedalDef[] = [
       def: 0,
     }] },
   { id: 'rotary', name: 'Rotary', color: '#a0522d', post: true, only: 'guitar',
-    desc: 'Caixa rotativa: corneta (agudos) e tambor (graves) girando · Lento/Rápido acelera e freia aos poucos, como a de verdade · Velocidade: gira mais devagar ou mais rápido nos dois modos (no meio, a velocidade de uma caixa de verdade)',
+    desc: 'Caixa rotativa: corneta (agudos) e tambor (graves) girando · Lento/Rápido acelera e freia aos poucos, como a de verdade · Velocidade: gira mais devagar ou mais rápido nos dois modos (no meio, a velocidade de uma caixa de verdade) · Tipo: Compacto (só um tambor, sem corneta), Gabinete Grande (rotores pesados) ou Digital (sem inércia)',
     params: [
       { label: 'Drive', def: 0.2 },
       { label: 'Balanço', def: 0.5 },
       { label: 'Mix', def: 1 },
       { label: 'Velocidade', def: 0.5, fmt: (v) => `${tr().num(rotarySpeed(v), 1)}×` },
     ],
-    toggles: [{ labels: ['Lento', 'Rápido'], titles: ['Lento (coral): giro calmo, ondulação larga', 'Rápido (tremolo): giro rápido, o som "gira" pela sala'], def: 0 }] },
+    toggles: [
+      { labels: ['Lento', 'Rápido'], titles: ['Lento (coral): giro calmo, ondulação larga', 'Rápido (tremolo): giro rápido, o som "gira" pela sala'], def: 0 },
+      {
+        labels: ROTARY_KINDS.map((k) => k.name),
+        titles: [
+          'Clássico: a caixa de órgão com corneta e tambor',
+          'Compacto: um tambor girando na frente de um falante só, sem corneta; acelera e freia rápido',
+          'Gabinete Grande: rotores pesados, aceleram e freiam bem devagar, mais balanço de afinação',
+          'Digital: sem inércia, troca de velocidade na hora, como os pedais simples',
+        ],
+        def: 0,
+        menu: true,
+      },
+    ] },
   { id: 'tremolo', name: 'Tremolo', color: '#ff5fa2', post: true, dropdowns: true,
     desc: 'Forma: de ondulação suave a corte seco (o "helicóptero") · Harmônico: graves e agudos pulsam alternados, como nos amps americanos dos anos 60 · Rampa: dente de serra, o volume cai e volta de uma vez (ou cresce e corta) · Óptico: pulso de lâmpada e fotocélula, mais tempo embaixo · Estéreo: o som passeia de um lado ao outro',
     params: [{ label: 'Velocidade', def: 0.4 }, { label: 'Profund.', def: 0.5 }, { label: 'Forma', def: 0.15 }],
@@ -947,7 +960,8 @@ export function pedalOf(rig: AmpRig, d: PedalDef): PedalState {
   const st = rig.pedals[d.id] ?? { on: false, p: pedalDefaults(d) };
   // Mod. do delay desligado (como o som antigo); Velocidade do rotary no meio (as velocidades de antes)
   if (d.id === 'delay') return { ...st, p: insertKnob(st.p, d, 0) };
-  if (d.id === 'rotary') return { ...st, p: insertKnob(st.p, d, 0.5) };
+  // (o Rotary antigo tinha 3 botões e a chave Lento/Rápido: 4 valores; depois veio o menu Tipo no fim)
+  if (d.id === 'rotary') return { ...st, p: insertKnob(st.p, d, 0.5, 4) };
   return st;
 }
 
@@ -973,9 +987,10 @@ function fromSeparate(rig: AmpRig, d: PedalDef): PedalState {
  * então tem menos valores que o pedal hoje. Insere `value` na 4ª posição (as chaves andam uma casa) e completa
  * o resto com os padrões. O resultado sempre tem todos os valores, então nunca é convertido de novo.
  */
-function insertKnob(p: number[], d: PedalDef, value: number): number[] {
+function insertKnob(p: number[], d: PedalDef, value: number, oldMax = pedalDefaults(d).length - 1): number[] {
   const full = pedalDefaults(d);
-  if (p.length >= full.length) return p;
+  // `oldMax`: quantos valores o formato antigo tinha no máximo (padrão: um a menos que hoje)
+  if (p.length > oldMax) return p;
   const fixed = [...p.slice(0, 3), value, ...p.slice(3)];
   return full.map((v, i) => fixed[i] ?? v);
 }
@@ -1164,7 +1179,9 @@ function rotaryPedal(ctx: BaseAudioContext, put: Put): RotaryFx {
     const level = ctx.createGain();
     satOut.connect(x1).connect(x2).connect(level);
     // a corneta não reproduz o agudo extremo
-    const src: AudioNode = name === 'horn' ? level.connect(filter(ctx, 'lowpass', 6500)) : level;
+    const hornLp = name === 'horn' ? filter(ctx, 'lowpass', 6500) : null;
+    const src: AudioNode = hornLp ? level.connect(hornLp) : level;
+    const mod: { dep: GainNode; vca: GainNode; amG: GainNode }[] = [];
     const rotorOscs: OscillatorNode[] = [];
     const osc = (phase: number) => {
       const o = ctx.createOscillator();
@@ -1190,9 +1207,13 @@ function rotaryPedal(ctx: BaseAudioContext, put: Put): RotaryFx {
       amG.gain.value = r.am / 2;
       osc(ph + 0.25).connect(amG).connect(vca.gain);
       src.connect(d).connect(vca).connect(merge, 0, side);
+      mod.push({ dep, vca, amG });
     });
-    return { name, r, level, oscs: rotorOscs };
+    return { name, r, level, oscs: rotorOscs, x: [x1, x2], hornLp, mod };
   });
+  /** tipo de caixa em uso (ROTARY_KINDS) */
+  let kind = ROTARY_KINDS[0];
+  const spec = (name: keyof typeof ROTORS) => kind[name];
   /** última velocidade pedida (null = ainda não ajustada; undefined = a automação mexeu, não se sabe) */
   let fast: boolean | null | undefined = null;
   let over: SpeedOverride;
@@ -1202,9 +1223,10 @@ function rotaryPedal(ctx: BaseAudioContext, put: Put): RotaryFx {
   /** leva os rotores para a velocidade com a inércia de cada um, a partir de `t` */
   const rampTo = (want: boolean, t: number) => {
     for (const rt of rotors) {
-      const f = (want ? rt.r.fast : rt.r.slow) * mult;
+      const s = spec(rt.name);
+      const f = (want ? s.fast : s.slow) * mult;
       // todos os osciladores do rotor recebem a mesma curva: continuam travados nas fases deles
-      for (const o of rt.oscs) o.frequency.setTargetAtTime(f, t, rt.r.tau);
+      for (const o of rt.oscs) o.frequency.setTargetAtTime(f, t, s.tau);
     }
   };
   const fx: RotaryFx = {
@@ -1230,13 +1252,26 @@ function rotaryPedal(ctx: BaseAudioContext, put: Put): RotaryFx {
     },
     set: (p) => {
       last = p;
-      const [drv, bal, mix, speed, knob] = p;
+      const [drv, bal, mix, speed, knob, type] = p;
+      const nextKind = rotaryKind(type);
+      const kindChanged = nextKind !== kind;
+      kind = nextKind;
+      for (const rt of rotors) {
+        const s = spec(rt.name);
+        for (const x of rt.x) put(x.frequency, s.xf);
+        if (rt.hornLp) put(rt.hornLp.frequency, kind.hornLp);
+        for (const m of rt.mod) {
+          put(m.dep.gain, s.doppler);
+          put(m.vca.gain, 1 - s.am / 2);
+          put(m.amG.gain, s.am / 2);
+        }
+      }
       // a curva soft amplifica ~2,5x os sinais baixos: a saída compensa, então o Drive muda o caráter e não o volume
       const dg = 0.4 + (drv ?? 0.2) * 6;
       put(drive.gain, dg);
       put(satOut.gain, 1 / (dg * 2.5));
       const b = bal ?? 0.5;
-      for (const rt of rotors) put(rt.level.gain, rt.name === 'horn' ? Math.min(1, 2 * b) : Math.min(1, 2 * (1 - b)));
+      for (const rt of rotors) put(rt.level.gain, spec(rt.name).gain * (rt.name === 'horn' ? Math.min(1, 2 * b) : Math.min(1, 2 * (1 - b))));
       const m = mix ?? 1;
       put(dry.gain, 1 - m);
       put(wet.gain, m * 0.9);
@@ -1246,12 +1281,12 @@ function rotaryPedal(ctx: BaseAudioContext, put: Put): RotaryFx {
       mult = nextMult;
       if (over === 'scheduled') return;
       const want = (typeof over === 'number' ? over : knob ?? 0) >= 0.5;
-      // mudou a chave ou o botão Velocidade: os rotores vão para a nova velocidade com a inércia deles
-      if (want === fast && !multChanged) return;
+      // mudou a chave, o botão Velocidade ou o tipo: os rotores vão para a nova velocidade com a inércia deles
+      if (want === fast && !multChanged && !kindChanged) return;
       const first = fast === null;
       fast = want;
       if (first) {
-        for (const rt of rotors) for (const o of rt.oscs) o.frequency.value = (want ? rt.r.fast : rt.r.slow) * mult;
+        for (const rt of rotors) for (const o of rt.oscs) o.frequency.value = (want ? spec(rt.name).fast : spec(rt.name).slow) * mult;
         return;
       }
       const now = ctx.currentTime;

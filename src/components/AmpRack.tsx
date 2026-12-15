@@ -138,7 +138,7 @@ export function AmpRack({ track: t }: { track: Track }) {
             {d.toggles.map((tg, ti) => {
               const idx = params.length + ti;
               const side = (ps.p[idx] ?? tg.def) >= 0.5 ? 1 : 0;
-              if (d.dropdowns) {
+              if (d.dropdowns || tg.menu) {
                 // menu: guarda o índice da opção (0/1 nas chaves de dois lados)
                 const sel = Math.min(tg.labels.length - 1, Math.max(0, Math.round(ps.p[idx] ?? tg.def)));
                 return (
