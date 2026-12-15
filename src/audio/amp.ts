@@ -797,6 +797,12 @@ export const RIG_PRESETS: { name: string; make: () => AmpRig }[] = tlAll([
   { name: 'Baixo Soul Anos 60', make: () => preset('b15', { gain: 0.35, bass: 0.6, mid: 0.55, treble: 0.35 }, '1x15b') },
   // baixo hi-fi: limpo e definido, caixa com tweeter e compressor leve
   { name: 'Baixo Hi-Fi', make: () => preset('hifi', { gain: 0.3, bass: 0.55, mid: 0.5, treble: 0.55 }, '4x10t', { comp: [0.45, 0.5] }) },
+  // baixo stoner: valvulado britânico sujo, médios gordos e caixa 8x10
+  { name: 'Baixo Stoner', make: () => preset('bassBrit', { gain: 0.6, bass: 0.6, mid: 0.6, treble: 0.45, master: 0.6 }, '8x10b') },
+  // baixo metal: canal de drive moderno, gate firme e caixa 4x10 com tweeter
+  { name: 'Baixo Metal', make: () => preset('bassDrive', { gain: 0.55, bass: 0.6, mid: 0.45, treble: 0.6 }, '4x10t', { gate: [0.5, 0.2] }) },
+  // baixo fusion: transistorizado dos anos 70, médios na frente, compressor leve e um pouco de chorus
+  { name: 'Baixo Fusion', make: () => preset('bass70s', { gain: 0.35, bass: 0.5, mid: 0.65, treble: 0.45 }, '1x15b', { comp: [0.45, 0.5], chorus: [0.25, 0.3, 0.35, 0, 1] }) },
   { name: 'Baixo Funk', make: () => preset('bass', { gain: 0.2, bass: 0.5, treble: 0.6 }, '4x10b', {
     comp: [0.6, 0.5],
     envfilter: [0.55, 0.3, 0.65, 0.85, 0, 0],

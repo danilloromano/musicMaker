@@ -439,6 +439,54 @@ export const AMP_ART: Record<string, Art> = {
       </>
     ),
   },
+  // Baixo Britânico: tolex verde-oliva escuro, painel creme com friso marrom e grade de tecido
+  bassBrit: {
+    w: 480, h: 160, panel: { x: 20, y: 22, w: 440, h: 64 },
+    draw: (p, lit) => (
+      <>
+        {defs(p)}
+        {handle(240, 14, 110, '#1c2214')}
+        <rect x="0" y="12" width="480" height="148" rx="7" fill="#3a4a2a" />
+        <rect x="0" y="12" width="480" height="148" rx="7" fill={`url(#${p}tolex)`} opacity="0.55" />
+        <rect x="12" y="20" width="456" height="70" rx="3" fill={`url(#${p}cream)`} stroke="#5a3a1e" strokeWidth="1.5" />
+        <rect x="12" y="96" width="456" height="56" rx="3" fill={`url(#${p}cloth)`} stroke="#1c2214" strokeWidth="1.5" />
+        <rect x="175" y="112" width="130" height="24" rx="12" fill="#efe4c8" stroke="#5a3a1e" strokeWidth="1.2" />
+        <text x="240" y="128" textAnchor="middle" fontFamily="Georgia, serif" fontWeight="700" fontSize="11" letterSpacing="1.5" fill="#5a3a1e">Alien Studio</text>
+        {lit && <rect x="446" y="104" width="10" height="10" rx="5" fill="#ffb347" />}
+      </>
+    ),
+  },
+  // Baixo Moderno com Drive: chassi fino preto fosco, recorte de ventilação e barra de LED âmbar que acende
+  bassDrive: {
+    w: 460, h: 125, panel: { x: 24, y: 28, w: 412, h: 62 },
+    draw: (p, lit) => (
+      <>
+        {defs(p)}
+        <rect x="0" y="8" width="460" height="117" rx="8" fill="#141518" stroke="#050506" strokeWidth="2" />
+        <rect x="14" y="16" width="432" height="80" rx="4" fill="#1d1f23" stroke="#2c2f35" strokeWidth="1.2" />
+        <rect x="14" y="100" width="432" height="6" rx="3" fill={lit ? '#ffab2e' : '#3a2a10'} />
+        {lit && <ellipse cx="230" cy="103" rx="200" ry="8" fill="#ffab2e" opacity="0.18" />}
+        <rect x="14" y="110" width="300" height="10" rx="2" fill={`url(#${p}perf)`} />
+        <text x="380" y="119" textAnchor="middle" fontFamily="Consolas, monospace" fontWeight="800" fontSize="8" letterSpacing="3" fill="#8a8f98">ALIEN STUDIO · DRIVE</text>
+      </>
+    ),
+  },
+  // Baixo Transistor Anos 70: laterais de madeira, painel cinza-chumbo com friso prateado e grade preta trançada
+  bass70s: {
+    w: 470, h: 150, panel: { x: 30, y: 22, w: 410, h: 64 },
+    draw: (p, lit) => (
+      <>
+        {defs(p)}
+        {handle(235, 14, 100, '#2a1a10')}
+        <rect x="0" y="12" width="470" height="138" rx="5" fill={`url(#${p}wood)`} />
+        <rect x="20" y="18" width="430" height="74" rx="2" fill="#33363b" stroke="#b9bec6" strokeWidth="1.5" />
+        <rect x="20" y="98" width="430" height="46" rx="2" fill={`url(#${p}weave)`} stroke="#111" strokeWidth="1.2" />
+        <rect x="170" y="108" width="130" height="22" rx="2" fill="#33363b" stroke="#b9bec6" strokeWidth="1" />
+        <text x="235" y="123" textAnchor="middle" fontFamily="Trebuchet MS, sans-serif" fontWeight="700" fontSize="10" letterSpacing="2" fill="#e8ebef">ALIEN STUDIO</text>
+        {lit && <rect x="430" y="104" width="10" height="10" rx="2" fill="#ff4a3a" />}
+      </>
+    ),
+  },
   // Baixo Valvulado: frente de alumínio com orelhas de rack e alças laterais, faixa azul e grade de ventilação
   bass: {
     w: 480, h: 160, panel: { x: 46, y: 72, w: 388, h: 64 },
