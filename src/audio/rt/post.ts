@@ -6,7 +6,7 @@ import type { BuildScheduler } from './dsp';
 import { PhaserCore, ReverseCore } from './cores';
 import { RigEnv, clipTable, f32, num, table } from './base';
 import { sampleCurve } from './curves';
-import { ENSEMBLE, ROTORS, delaySeconds, ensembleSettings, expMap, lfoHarmonics, reverbStep, reverbType, rotarySpeed, tremCurveFn } from './pedalMath';
+import { ENSEMBLE, REVERB_TYPES, ROTORS, delaySeconds, ensembleSettings, expMap, lfoHarmonics, reverbStep, reverbType, rotarySpeed, tremCurveFn } from './pedalMath';
 
 /** Efeito estéreo: processa L e R no lugar; `set` recebe os botões (0..1). */
 export abstract class StereoFx {
@@ -789,7 +789,7 @@ class Reverb extends StereoFx {
   }
 }
 
-const reverbTypeId = (v: number) => (['spring', 'plate', 'shimmer', 'hall', 'room'] as const)[reverbType(v)];
+const reverbTypeId = (v: number) => REVERB_TYPES[reverbType(v)].id;
 
 export function makePostFx(id: string, sr: number, B: number): StereoFx | null {
   switch (id) {

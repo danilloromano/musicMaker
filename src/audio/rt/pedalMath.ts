@@ -19,12 +19,20 @@ export const pitchSemis = (v: number) => Math.round(v * 24 - 12);
 /** Razão de transposição do pedal de pitch (intervalo + ajuste fino de ±50 cents). */
 export const pitchRatio = (interval: number, fine: number) => 2 ** ((pitchSemis(interval) + (fine - 0.5)) / 12);
 
-/** Tipos do pedal de reverb (ordem do botão Tipo) e a faixa de tempo (s) de cada um. */
+/**
+ * Tipos do pedal de reverb (ordem do botão Tipo) e a faixa de tempo (s) de cada um. O botão guarda i / (n - 1):
+ * os cinco primeiros tipos (Mola, Placa, Shimmer, Hall, Sala) eram 0, 0,25, 0,5, 0,75 e 1 e continuam nesses
+ * valores (índices pares); os novos ficam entre eles. Um tipo novo só entra mantendo isso (n - 1 múltiplo de 8).
+ */
 export const REVERB_TYPES = [
   { id: 'spring', name: 'Mola', min: 0.8, max: 3.5 },
+  { id: 'chamber', name: 'Câmara', min: 0.8, max: 4 },
   { id: 'plate', name: 'Placa', min: 0.6, max: 5 },
+  { id: 'gated', name: 'Gated', min: 0.15, max: 0.7 },
   { id: 'shimmer', name: 'Shimmer', min: 2, max: 9 },
+  { id: 'cathedral', name: 'Catedral', min: 4, max: 12 },
   { id: 'hall', name: 'Hall', min: 1.5, max: 8 },
+  { id: 'ambience', name: 'Ambiente', min: 0.3, max: 1.5 },
   { id: 'room', name: 'Sala', min: 0.8, max: 5 },
 ] as const;
 export type ReverbType = (typeof REVERB_TYPES)[number]['id'];

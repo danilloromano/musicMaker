@@ -238,7 +238,7 @@ export const PEDALS: PedalDef[] = [
       { labels: ['Livre', 'BPM'], titles: ['Livre: o Tempo vai em milissegundos', 'BPM: o Tempo escolhe a figura (colcheia, pontuada, tercina…) no andamento da música'], def: 0 },
     ] },
   { id: 'reverb', name: 'Reverb', color: '#3f8fe0', post: true,
-    desc: 'Mola: o "boing" dos amps antigos · Placa: denso e brilhante, de estúdio · Shimmer: cauda que sobe uma oitava, etérea · Hall: sala de concerto, longo e escuro · Sala: ambiente menor, cauda lisa',
+    desc: 'Mola: o "boing" dos amps antigos · Câmara: a sala de eco dos estúdios antigos, densa e nos médios · Placa: denso e brilhante, de estúdio · Gated: o reverb cortado dos anos 80, cheio e seco no fim · Shimmer: cauda que sobe uma oitava, etérea · Catedral: enorme e escura, com pré-atraso longo · Hall: sala de concerto, longo e escuro · Ambiente: só abre e tira o seco, quase não se ouve a cauda · Sala: ambiente menor, cauda lisa',
     params: [
       { label: 'Tempo', def: 0.4 },
       { label: 'Tom', def: 0.5 },
@@ -1645,6 +1645,102 @@ function concertIR(sr: number, seconds: number): Float32Array[] {
   });
 }
 
+/**
+ * Câmara de eco (a sala de azulejos dos estúdios dos anos 50/60, com um alto-falante e um microfone): reflexões
+ * densas logo de cara, cauda lisa e o som centrado nos médios (o falante e as paredes duras cortam grave e agudo).
+ */
+function chamberIR(sr: number, seconds: number): Float32Array[] {
+  const len = Math.ceil(sr * (seconds + 0.02));
+  const pre = Math.round(0.008 * sr);
+  const rnd = noiseGen(41);
+  return [0, 1].map((c) => {
+    const out = new Float32Array(len);
+    for (let n = pre; n < len; n++) {
+      const t = (n - pre) / sr;
+      out[n] = rnd() * (1 - Math.exp(-t / 0.006)) * Math.exp((-6.9 * t) / seconds);
+    }
+    const er = c ? [[5, 0.5], [9, -0.4], [14, 0.35], [19, -0.3], [26, 0.22]] : [[4, 0.55], [8, -0.38], [12, 0.33], [17, -0.28], [23, 0.24]];
+    for (const [ms, g] of er) out[pre + Math.round((ms / 1000) * sr)] += g * 3;
+    biquad(out, 'highpass', 250, sr);
+    biquad(out, 'peaking', 1200, sr, 0.8, 4);
+    biquad(out, 'lowpass', 6000, sr);
+    return out;
+  });
+}
+
+/**
+ * Gated (anos 80): uma sala grande e brilhante cortada por um noise gate. A cauda fica cheia e parada até o
+ * fim (`seconds` é o tempo do gate, não o decaimento) e some de uma vez, com 15 ms de fechamento.
+ */
+function gatedIR(sr: number, seconds: number): Float32Array[] {
+  const fall = Math.round(0.015 * sr);
+  const len = Math.ceil(sr * seconds) + fall;
+  const rnd = noiseGen(53);
+  return [0, 1].map(() => {
+    const out = new Float32Array(len);
+    for (let n = 0; n < len; n++) {
+      const t = n / sr;
+      const gate = n < len - fall ? 1 : (len - n) / fall;
+      // sobe rápido e cai pouco (o gate corta antes da sala decair)
+      out[n] = rnd() * (1 - Math.exp(-t / 0.004)) * Math.exp(-t / (seconds * 2.5)) * gate;
+    }
+    biquad(out, 'highpass', 200, sr);
+    biquad(out, 'peaking', 3000, sr, 0.9, 3);
+    biquad(out, 'lowpass', 10000, sr);
+    return out;
+  });
+}
+
+/**
+ * Catedral: pré-atraso longo (60 ms), poucas reflexões grandes e distantes, cauda que cresce bem devagar e fica
+ * escura (pedra e muito ar absorvendo os agudos). Muito longa: boa para notas soltas e ambientes.
+ */
+function cathedralIR(sr: number, seconds: number): Float32Array[] {
+  const len = Math.ceil(sr * (seconds + 0.1));
+  const pre = Math.round(0.06 * sr);
+  const rnd = noiseGen(67);
+  return [0, 1].map((c) => {
+    const mid = new Float32Array(len), lo = new Float32Array(len);
+    for (let n = pre; n < len; n++) {
+      const t = (n - pre) / sr;
+      const build = 1 - Math.exp(-t / 0.12);
+      mid[n] = rnd() * build * Math.exp((-6.9 * t) / (seconds * 0.5));
+      lo[n] = rnd() * build * Math.exp((-6.9 * t) / seconds);
+    }
+    biquad(mid, 'lowpass', 2500, sr);
+    biquad(lo, 'lowpass', 700, sr);
+    const out = new Float32Array(len);
+    for (let n = 0; n < len; n++) out[n] = 0.7 * mid[n] + lo[n];
+    const er = c ? [[28, 0.4], [61, -0.3], [97, 0.25], [140, -0.18]] : [[22, 0.42], [55, -0.32], [104, 0.24], [151, -0.17]];
+    for (const [ms, g] of er) out[pre + Math.round((ms / 1000) * sr)] += g * 4;
+    biquad(out, 'highpass', 70, sr);
+    return out;
+  });
+}
+
+/**
+ * Ambiente: quase só as primeiras reflexões de uma sala pequena e uma cauda curtinha. Não soa como "reverb",
+ * só tira o som seco e o abre no estéreo (canais bem diferentes).
+ */
+function ambienceIR(sr: number, seconds: number): Float32Array[] {
+  const len = Math.ceil(sr * (seconds + 0.02));
+  const rnd = noiseGen(79);
+  return [0, 1].map((c) => {
+    const out = new Float32Array(len);
+    for (let n = 0; n < len; n++) {
+      const t = n / sr;
+      out[n] = 0.35 * rnd() * (1 - Math.exp(-t / 0.003)) * Math.exp((-6.9 * t) / seconds);
+    }
+    const er = c
+      ? [[3, 0.7], [7, -0.5], [11, 0.45], [16, -0.35], [22, 0.3], [29, -0.22], [37, 0.15]]
+      : [[2, 0.75], [6, -0.48], [9, 0.42], [14, -0.38], [19, 0.28], [25, -0.24], [33, 0.17]];
+    for (const [ms, g] of er) out[Math.round((ms / 1000) * sr)] += g * 2;
+    biquad(out, 'highpass', 150, sr);
+    biquad(out, 'lowpass', 9000, sr);
+    return out;
+  });
+}
+
 const reverbCache = new WeakMap<BaseAudioContext, Map<string, AudioBuffer>>();
 /** IR do reverb (em cache): `type` = tipo; `step` = tempo quantizado (0..15) para não recalcular a cada movimento. */
 export function reverbIR(ctx: BaseAudioContext, type: ReverbType, step: number): AudioBuffer {
@@ -1660,6 +1756,10 @@ export function reverbIR(ctx: BaseAudioContext, type: ReverbType, step: number):
       type === 'spring' ? springIR(sr, seconds)
       : type === 'plate' ? plateIR(sr, seconds)
       : type === 'room' ? hallIR(sr, seconds)
+      : type === 'chamber' ? chamberIR(sr, seconds)
+      : type === 'gated' ? gatedIR(sr, seconds)
+      : type === 'cathedral' ? cathedralIR(sr, seconds)
+      : type === 'ambience' ? ambienceIR(sr, seconds)
       : concertIR(sr, seconds); // hall e shimmer (o shimmer soma a oitava acima no laço, ver reverbPedal)
     buf = ctx.createBuffer(2, chans[0].length, ctx.sampleRate);
     chans.forEach((d, c) => buf!.getChannelData(c).set(d));
