@@ -1,5 +1,5 @@
 // Base dos efeitos do motor de baixa latência: parâmetros suavizados, tabelas das curvas e utilitários de bloco.
-import { powerTube, triode } from '../ampCircuits';
+import { coldTriode, powerTube, triode } from '../ampCircuits';
 import { Curve, GateCurve, curveFn, gateCurveFn, sampleCurve } from './curves';
 import { Biquad, BiquadType, Param, Shaper, VarBiquad } from './dsp';
 
@@ -24,7 +24,8 @@ export const table = (key: string, make: () => Float32Array) => {
 };
 export const clipTable = (k: Curve) => table(k, () => sampleCurve(curveFn(k), 4096));
 export const gateTable = (k: GateCurve) => table(`gate:${k}`, () => sampleCurve(gateCurveFn(k), 2048));
-export const tubeTable = (k: 'triode' | 'power') => table(`tube:${k}`, () => sampleCurve(k === 'triode' ? triode : powerTube, 4096));
+export const tubeTable = (k: 'triode' | 'cold' | 'power') =>
+  table(`tube:${k}`, () => sampleCurve(k === 'triode' ? triode : k === 'cold' ? coldTriode : powerTube, 4096));
 
 // ---------- Base ----------
 
