@@ -787,6 +787,8 @@ export const RIG_PRESETS: { name: string; make: () => AmpRig }[] = tlAll([
     gate: [0.45, 0.2],
     overdrive: { model: 'odGreen', p: [0, 0.6, 0.85] },
   }) },
+  // rock anos 60: plexi de 50 W com o master no alto (a potência saturando e comprimindo), caixa vintage e um pouco de sala
+  { name: 'Rock Anos 60', make: () => preset('plexi50', { gain: 0.55, bass: 0.55, mid: 0.6, treble: 0.6, master: 0.8 }, '4x12v', { reverb: [0.2, 0.4, 0.2, 0] }) },
   // nu metal: retificador com médios cavados e gate fechando rápido
   { name: 'Nu Metal', make: () => preset('rectifier', { gain: 0.6, bass: 0.7, mid: 0.3, treble: 0.6 }, '4x12', { gate: [0.55, 0.2] }) },
   // britpop: classe A quebrando de leve, um pouco de mola
