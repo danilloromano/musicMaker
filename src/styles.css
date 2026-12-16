@@ -559,6 +559,7 @@ body.resizing-v, body.resizing-v * { cursor: ns-resize !important; user-select: 
 .amphead.m-crunch { --panel-ink: #1f1208; --k-cap: #efe6d2; --k-skirt: #2a1a10; --k-pointer: #1a1a1a; --k-track: rgba(0,0,0,.22); --k-fill: rgba(30,15,5,.8); }
 .amphead.m-high { --panel-ink: #ff4a3d; --k-cap: #161616; --k-skirt: #050505; --k-pointer: #ff4a3d; --k-track: rgba(255,255,255,.12); --k-fill: rgba(255,74,61,.85); }
 .amphead.m-brit80 { --panel-ink: #17181a; --k-cap: #141414; --k-skirt: #050505; --k-pointer: #f2f2f2; --k-track: rgba(0,0,0,.2); --k-fill: rgba(179,34,28,.85); }
+.amphead.m-jubilee { --panel-ink: #bfe3e6; --k-cap: #121a1c; --k-skirt: #050707; --k-pointer: #7fd6dc; --k-track: rgba(255,255,255,.12); --k-fill: rgba(64,190,200,.85); }
 .amphead.m-boutique { --panel-ink: #e3c47a; --k-cap: #1a1a1c; --k-skirt: #050506; --k-pointer: #e3c47a; --k-track: rgba(255,255,255,.12); --k-fill: rgba(227,196,122,.85); }
 .amphead.m-tworock { --panel-ink: #23262b; --k-cap: #f1efe9; --k-skirt: #2b2e33; --k-pointer: #1a1a1a; --k-track: rgba(0,0,0,.18); --k-fill: rgba(176,104,58,.85); }
 .amphead.m-thick { --panel-ink: #23301f; --k-cap: #1d1d1b; --k-skirt: #0e0e0d; --k-pointer: #f0e6cc; --k-track: rgba(0,0,0,.2); --k-fill: rgba(31,58,42,.85); }

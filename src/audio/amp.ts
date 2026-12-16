@@ -9,7 +9,7 @@ import {
   expMap, freeDelay, harmonyKey, harmonyStep, lfoHarmonics, pitchSemis, reverbStep, reverbType, rotarySpeed, tremCurveFn, wahFreq, WAH_KINDS, wahSettings,
 } from './rt/pedalMath';
 export { pitchSemis };
-import { AMPS, AmpModel, ToneStackParts, coldTriode, gainPot, magnitude, outGain, powerDrive, powerTube, toneStackZ, triode } from './ampCircuits';
+import { AMPS, AmpModel, StageCurve, ToneStackParts, gainPot, magnitude, outGain, powerDrive, powerTube, stageCurve, stageCurveFn, toneStackZ } from './ampCircuits';
 import { catalogRegistry, tl, tlAll, translate } from '../i18n/catalog';
 import { tr } from '../i18n';
 
@@ -789,6 +789,12 @@ export const RIG_PRESETS: { name: string; make: () => AmpRig }[] = tlAll([
   }) },
   // rock anos 60: plexi de 50 W com o master no alto (a potência saturando e comprimindo), caixa vintage e um pouco de sala
   { name: 'Rock Anos 60', make: () => preset('plexi50', { gain: 0.55, bass: 0.55, mid: 0.6, treble: 0.6, master: 0.8 }, '4x12v', { reverb: [0.2, 0.4, 0.2, 0] }) },
+  // solo britânico: lead com diodos e sustain longo, delay de solo e um pouco de sala
+  { name: 'Solo Britânico', make: () => preset('jubilee', { gain: 0.7, bass: 0.5, mid: 0.65, treble: 0.55, presence: 0.55, master: 0.6 }, '4x12', {
+    gate: [0.4, 0.25],
+    delay: [0.35, 0.3, 0.25, 0, 0, 0, 0, 0],
+    reverb: [0.3, 0.5, 0.2, 0],
+  }) },
   // nu metal: retificador com médios cavados e gate fechando rápido
   { name: 'Nu Metal', make: () => preset('rectifier', { gain: 0.6, bass: 0.7, mid: 0.3, treble: 0.6 }, '4x12', { gate: [0.55, 0.2] }) },
   // britpop: classe A quebrando de leve, um pouco de mola
@@ -3084,10 +3090,10 @@ function makePedal(ctx: BaseAudioContext, id: string, put: Put): Fx {
 
 /** Curvas das válvulas (pré e potência), amostradas uma vez. */
 const tubeCurves = new Map<string, Float32Array<ArrayBuffer>>();
-function tubeShaper(ctx: BaseAudioContext, kind: 'triode' | 'cold' | 'power') {
+function tubeShaper(ctx: BaseAudioContext, kind: StageCurve | 'power') {
   let c = tubeCurves.get(kind);
   if (!c) {
-    const n = 4096, fn = kind === 'triode' ? triode : kind === 'cold' ? coldTriode : powerTube;
+    const n = 4096, fn = kind === 'power' ? powerTube : stageCurveFn(kind);
     c = new Float32Array(n);
     for (let i = 0; i < n; i++) c[i] = fn((i / (n - 1)) * 2 - 1);
     tubeCurves.set(kind, c);
@@ -3137,10 +3143,10 @@ class ToneStack {
 }
 
 /** Um triodo de pré: ganho → curva da válvula → capacitor de acoplamento → corte de agudos (Miller). */
-function triodeStage(ctx: BaseAudioContext, m: AmpModel, gain: number, cold = false) {
+function triodeStage(ctx: BaseAudioContext, m: AmpModel, gain: number, curve: StageCurve = 'triode') {
   const g = ctx.createGain();
   g.gain.value = gain;
-  const sh = tubeShaper(ctx, cold ? 'cold' : 'triode');
+  const sh = tubeShaper(ctx, curve);
   const hp = highpass1(ctx, m.stageHp);
   const lp = filter(ctx, 'lowpass', m.stageLp);
   g.connect(sh).connect(hp).connect(lp);
@@ -3165,7 +3171,7 @@ function makeAmp(ctx: BaseAudioContext, m: AmpModel, put: Put) {
   const bright = filter(ctx, 'highshelf', 2500);
   node = node.connect(pot).connect(bright);
   for (const [i, g] of m.stages.entries()) {
-    const st = triodeStage(ctx, m, g, i === m.cold);
+    const st = triodeStage(ctx, m, g, stageCurve(m, i));
     node.connect(st.in);
     node = st.out;
   }

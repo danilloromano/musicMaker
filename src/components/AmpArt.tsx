@@ -199,6 +199,26 @@ export const AMP_ART: Record<string, Art> = {
       </>
     ),
   },
+  // Britânico Lead: tolex azul-petróleo escuro, painel preto em cima com friso e faixa de luz verde-água, grade de
+  // metal perfurado embaixo
+  jubilee: {
+    w: 480, h: 160, panel: { x: 20, y: 22, w: 440, h: 64 },
+    draw: (p, lit) => (
+      <>
+        {defs(p)}
+        {handle(240, 14, 120, '#0c1416')}
+        <rect x="0" y="12" width="480" height="148" rx="5" fill="#1c3438" />
+        <rect x="0" y="12" width="480" height="148" rx="5" fill={`url(#${p}tolex)`} opacity="0.4" />
+        <rect x="10" y="18" width="460" height="72" rx="3" fill="#0d1112" stroke="#40bec8" strokeWidth="1.2" />
+        <rect x="10" y="96" width="460" height="6" rx="2" fill={lit ? '#40bec8' : '#123a3e'} />
+        {lit && <ellipse cx="240" cy="99" rx="200" ry="9" fill="#40bec8" opacity="0.18" />}
+        <rect x="10" y="108" width="460" height="44" rx="3" fill={`url(#${p}perf)`} stroke="#0c1416" strokeWidth="1.5" />
+        <rect x="180" y="119" width="120" height="22" rx="3" fill="#0d1112" stroke="#7fd6dc" strokeWidth="1" />
+        <text x="240" y="134" textAnchor="middle" fontFamily="Trebuchet MS, sans-serif" fontWeight="800" fontSize="10" letterSpacing="3" fill="#bfe3e6">ALIEN STUDIO</text>
+        <g transform="translate(0 12)">{corners(480, 148, 14)}</g>
+      </>
+    ),
+  },
   // Britânico Anos 80: tolex cinza-chumbo, grade escura no alto com friso vermelho, painel de alumínio escovado
   // embaixo com parafusos e LED vermelho, cantoneiras cromadas
   brit80: {
