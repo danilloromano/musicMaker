@@ -301,6 +301,11 @@ export const AMPS: AmpModel[] = [
     stack: STACKS.rect, stackPos: 'late', inHp: 70, v1: 1.5, stages: [14, 10, 6], stageHp: 70, stageLp: 6500, bright: 2, power: 1.6, comp: 0.1, out: 0.372,
   },
   {
+    id: 'rect150', name: 'Retificador 150 Watts', desc: 'O retificador americano de 150 W: mesmo pré de alto ganho, grave mais apertado e firme, som focado e com muita folga',
+    ref: 'Alto ganho americano de 150 W estilo Triple Rectifier: mesmo pré de três triodos do Dual, mas seis 6L6 e transformador maior; a potência quase não satura, o grave não embola e os graves são mais cortados entre estágios',
+    stack: STACKS.rect, stackPos: 'late', inHp: 90, v1: 1.5, stages: [14, 10, 6], stageHp: 110, stageLp: 7000, bright: 2, power: 1, comp: 0.1, out: 0.403,
+  },
+  {
     id: 'classA', name: 'Classe A Britânico', desc: 'Brilho de sino, quebra cedo e responde à palhetada',
     ref: 'Classe A britânico estilo AC30 Top Boost: pouco ganho no pré, agudos abertos, válvulas de potência saturando cedo (sem realimentação)',
     stack: STACKS.topboost, stackPos: 'late', inHp: 40, v1: 1.5, stages: [4], stageHp: 40, stageLp: 12000, bright: 4, power: 1.8, postLp: 10000, comp: 0.4, out: 0.589,

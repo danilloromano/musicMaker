@@ -797,6 +797,11 @@ export const RIG_PRESETS: { name: string; make: () => AmpRig }[] = tlAll([
   }) },
   // nu metal: retificador com médios cavados e gate fechando rápido
   { name: 'Nu Metal', make: () => preset('rectifier', { gain: 0.6, bass: 0.7, mid: 0.3, treble: 0.6 }, '4x12', { gate: [0.55, 0.2] }) },
+  // metal moderno de 150 W: grave apertado com overdrive verde só empurrando, médios um pouco cavados e gate firme
+  { name: 'Metal 150 Watts', make: () => preset('rect150', { gain: 0.65, bass: 0.6, mid: 0.4, treble: 0.6, presence: 0.6, master: 0.55 }, '4x12', {
+    gate: [0.55, 0.15],
+    overdrive: { model: 'odGreen', p: [0, 0.6, 0.85] },
+  }) },
   // britpop: classe A quebrando de leve, um pouco de mola
   { name: 'Britpop', make: () => preset('classA', { gain: 0.45, bass: 0.45, mid: 0.5, treble: 0.6 }, '2x12', { reverb: [0.3, 0.45, 0.2, 0] }) },
   // thrash: metal americano com overdrive na frente apertando o grave, gate firme

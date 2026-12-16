@@ -351,6 +351,30 @@ export const AMP_ART: Record<string, Art> = {
       </>
     ),
   },
+  // Retificador 150 Watts: cabeçote mais largo e alto em aço azul-chumbo, três barras de ventilação que acendem em
+  // âmbar e painel preto fosco com parafusos
+  rect150: {
+    w: 510, h: 170, panel: { x: 22, y: 94, w: 466, h: 64 },
+    draw: (p, lit) => (
+      <>
+        {defs(p)}
+        {[110, 400].map((cx) => <g key={cx}>{handle(cx, 14, 80, '#0a0a0a')}</g>)}
+        <rect x="0" y="12" width="510" height="158" rx="4" fill="#2b323a" stroke="#0c0e10" strokeWidth="2" />
+        <rect x="0" y="12" width="510" height="158" rx="4" fill={`url(#${p}tolex)`} opacity="0.3" />
+        <rect x="10" y="20" width="490" height="66" rx="2" fill="#14181c" stroke="#3d4650" strokeWidth="1.2" />
+        {[0, 1, 2].map((i) => (
+          <g key={i}>
+            <rect x={22 + i * 160} y="30" width="146" height="14" rx="3" fill={lit ? '#ff9f30' : '#3a2810'} />
+            {lit && <rect x={18 + i * 160} y="26" width="154" height="22" rx="6" fill="#ff9f30" opacity="0.18" />}
+          </g>
+        ))}
+        <rect x="190" y="54" width="130" height="22" rx="2" fill="#0c0e10" stroke="#8a96a3" strokeWidth="1" />
+        <text x="255" y="69" textAnchor="middle" fontFamily="Consolas, monospace" fontWeight="800" fontSize="10" letterSpacing="3" fill="#dfe4ea">ALIEN STUDIO</text>
+        <rect x="10" y="90" width="490" height="72" rx="2" fill="#111315" stroke="#3d4650" strokeWidth="1.2" />
+        {[[18, 98], [492, 98], [18, 154], [492, 154]].map(([x, y]) => <circle key={`${x}${y}`} cx={x} cy={y} r="3" fill="#7c8792" stroke="#111" />)}
+      </>
+    ),
+  },
   // Retificador Americano: chassi preto, frente de aço grafite parafusada e grade de fendas horizontais
   rectifier: {
     w: 490, h: 160, panel: { x: 22, y: 24, w: 446, h: 66 },
