@@ -175,6 +175,20 @@ export function coldTriode(x: number) {
   return y / HEAD;
 }
 
+/**
+ * Triodo seguido de um par de diodos de silício em antiparalelo (pré do Silver Jubilee 2555): os diodos cortam os
+ * dois lados por igual num nível abaixo da saturação da válvula, com joelho firme. A distorção fica mais lisa,
+ * comprimida e com sustain, menos "rasgada" que a do cold clipper.
+ */
+export function diodeTriode(x: number) {
+  const v = HEAD * triode(x);
+  const c = 0.55; // os diodos conduzem com 55% da excursão da válvula
+  return v / (1 + Math.abs(v / c) ** 3) ** (1 / 3) / HEAD;
+}
+
+/** Curva de cada triodo do pré: a normal, o cold clipper ou o triodo com diodos. */
+export type StageCurve = 'triode' | 'cold' | 'diode';
+
 /** Estágio de potência push-pull: simétrico (os dois lados se cancelam), satura macio, harmônicos ímpares. */
 export function powerTube(x: number) {
   return Math.tanh(HEAD * x) / HEAD;
@@ -196,6 +210,8 @@ export interface AmpModel {
   stages: number[]; // ganhos dos triodos depois do botão de ganho
   /** índice em `stages` do triodo polarizado a frio ("cold clipper", ver coldTriode), se houver */
   cold?: number;
+  /** índice em `stages` do triodo com diodos de clipagem depois (ver diodeTriode), se houver */
+  diode?: number;
   stageHp: number; // corte de graves entre estágios (capacitor de catodo/acoplamento), em Hz
   stageLp: number; // corte de agudos de cada estágio (capacitância Miller), em Hz
   bright: number; // dB do capacitor "bright" no pot de ganho (some com o ganho no máximo)
@@ -243,6 +259,11 @@ export const AMPS: AmpModel[] = [
     id: 'brit80', name: 'Britânico Anos 80', desc: 'O rasgado do hard rock dos anos 80: médios agressivos, agudo serrilhado e ataque que corta',
     ref: 'Britânico de 100 W com master dos anos 80 (estilo JCM800 2203): pot de ganho com capacitor bright, 2º triodo "cold clipper" (catodo de 10 kΩ sem capacitor), 3º triodo quente, seguidor de catodo e EQ depois de tudo; potência EL34',
     stack: STACKS.jcm800, stackPos: 'late', inHp: 90, v1: 1.6, stages: [6, 10], cold: 0, stageHp: 110, stageLp: 8000, bright: 6, power: 1.3, comp: 0.12, out: 0.425,
+  },
+  {
+    id: 'jubilee', name: 'Britânico Lead', desc: 'Lead britânico do fim dos anos 80: diodos no pré, distorção lisa e comprimida, sustain longo e médios na cara',
+    ref: 'Britânico de 100 W do fim dos anos 80 (estilo Silver Jubilee 2555, canal lead): três triodos em cascata com par de diodos de silício clipando depois do 2º, EQ depois de tudo; potência EL34',
+    stack: STACKS.jcm800, stackPos: 'late', inHp: 100, v1: 1.6, stages: [8, 6], diode: 0, stageHp: 120, stageLp: 7500, bright: 4, power: 1.2, comp: 0.12, out: 0.435,
   },
   {
     id: 'boutique', name: 'Overdrive Boutique', desc: 'Lead suave e vocal, médios cantando, sustain longo',
@@ -357,3 +378,6 @@ export const gainPot = (g: number) => Math.exp((g - 1) * 5.5);
 export const outGain = (m: AmpModel, gain: number) => m.out * gainPot(gain) ** -m.comp;
 /** Empurrão no estágio de potência conforme o master. */
 export const powerDrive = (m: AmpModel, master: number) => m.power * (0.15 + master * 1.7);
+/** Curva do triodo `i` de `stages` (o 1º triodo, antes do pot de ganho, é sempre o normal). */
+export const stageCurve = (m: AmpModel, i: number): StageCurve => (i === m.cold ? 'cold' : i === m.diode ? 'diode' : 'triode');
+export const stageCurveFn = (k: StageCurve) => (k === 'cold' ? coldTriode : k === 'diode' ? diodeTriode : triode);
