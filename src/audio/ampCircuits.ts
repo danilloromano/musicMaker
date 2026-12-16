@@ -163,6 +163,18 @@ export function triode(x: number) {
   return y / HEAD;
 }
 
+/**
+ * Triodo "cold clipper" (2º estágio do JCM800 2203): polarizado perto do corte, com o resistor de catodo de 10 kΩ sem
+ * capacitor. O lado que vai ao corte satura bem cedo e com joelho duro; o outro segue a curva normal. A assimetria
+ * forte (muito harmônico par) é o rasgado característico do britânico dos anos 80.
+ */
+export function coldTriode(x: number) {
+  const u = HEAD * x;
+  const c = 0.4; // o corte chega com 40% da excursão do lado da grade
+  const y = u >= 0 ? Math.tanh(u) : -u / (1 + (-u / c) ** 4) ** 0.25;
+  return y / HEAD;
+}
+
 /** Estágio de potência push-pull: simétrico (os dois lados se cancelam), satura macio, harmônicos ímpares. */
 export function powerTube(x: number) {
   return Math.tanh(HEAD * x) / HEAD;
@@ -182,6 +194,8 @@ export interface AmpModel {
   inHp: number; // capacitor de entrada (Hz)
   v1: number; // ganho do 1º triodo, antes do botão de ganho
   stages: number[]; // ganhos dos triodos depois do botão de ganho
+  /** índice em `stages` do triodo polarizado a frio ("cold clipper", ver coldTriode), se houver */
+  cold?: number;
   stageHp: number; // corte de graves entre estágios (capacitor de catodo/acoplamento), em Hz
   stageLp: number; // corte de agudos de cada estágio (capacitância Miller), em Hz
   bright: number; // dB do capacitor "bright" no pot de ganho (some com o ganho no máximo)
@@ -224,6 +238,11 @@ export const AMPS: AmpModel[] = [
     id: 'high', name: 'Alto Ganho', desc: 'Distorção pesada e grave apertado',
     ref: 'Marshall JCM800 "envenenado": um triodo a mais e graves cortados entre estágios',
     stack: STACKS.jcm800, stackPos: 'late', inHp: 120, v1: 1.5, stages: [12, 8, 4], stageHp: 180, stageLp: 7000, bright: 3, power: 1.2, comp: 0.1, out: 0.433,
+  },
+  {
+    id: 'brit80', name: 'Britânico Anos 80', desc: 'O rasgado do hard rock dos anos 80: médios agressivos, agudo serrilhado e ataque que corta',
+    ref: 'Britânico de 100 W com master dos anos 80 (estilo JCM800 2203): pot de ganho com capacitor bright, 2º triodo "cold clipper" (catodo de 10 kΩ sem capacitor), 3º triodo quente, seguidor de catodo e EQ depois de tudo; potência EL34',
+    stack: STACKS.jcm800, stackPos: 'late', inHp: 90, v1: 1.6, stages: [6, 10], cold: 0, stageHp: 110, stageLp: 8000, bright: 6, power: 1.3, comp: 0.12, out: 0.425,
   },
   {
     id: 'boutique', name: 'Overdrive Boutique', desc: 'Lead suave e vocal, médios cantando, sustain longo',

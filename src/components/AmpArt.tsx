@@ -199,6 +199,30 @@ export const AMP_ART: Record<string, Art> = {
       </>
     ),
   },
+  // Britânico Anos 80: tolex cinza-chumbo, grade escura no alto com friso vermelho, painel de alumínio escovado
+  // embaixo com parafusos e LED vermelho, cantoneiras cromadas
+  brit80: {
+    w: 480, h: 165, panel: { x: 20, y: 92, w: 440, h: 62 },
+    draw: (p, lit) => (
+      <>
+        {defs(p)}
+        {handle(240, 14, 124, '#101010')}
+        <rect x="0" y="12" width="480" height="153" rx="5" fill="#3a3c40" />
+        <rect x="0" y="12" width="480" height="153" rx="5" fill={`url(#${p}tolex)`} opacity="0.45" />
+        <rect x="12" y="22" width="456" height="62" rx="2" fill={`url(#${p}cloth)`} />
+        <rect x="12" y="22" width="456" height="62" rx="2" fill="#000" opacity="0.35" />
+        <rect x="12" y="78" width="456" height="3" fill="#b3221c" />
+        <rect x="188" y="38" width="104" height="24" rx="2" fill="#141414" stroke="#c7c9cc" strokeWidth="1.2" />
+        <text x="240" y="54" textAnchor="middle" fontFamily="Arial Black, Arial, sans-serif" fontWeight="900" fontSize="10" letterSpacing="2.5" fill="#e9eaec">ALIEN STUDIO</text>
+        <rect x="12" y="88" width="456" height="70" rx="3" fill={`url(#${p}alu)`} stroke="#2a2c30" strokeWidth="1.2" />
+        <g stroke="#ffffff" strokeOpacity="0.18">{Array.from({ length: 14 }, (_, i) => <line key={i} x1="12" x2="468" y1={91 + i * 5} y2={91 + i * 5} />)}</g>
+        {[[19, 95], [461, 95], [19, 151], [461, 151]].map(([x, y]) => <circle key={`${x}${y}`} cx={x} cy={y} r="2.2" fill="#55585e" stroke="#222" strokeWidth="0.5" />)}
+        <rect x="448" y="64" width="10" height="7" rx="1" fill={lit ? '#ff2a1a' : '#4a0e0a'} />
+        {lit && <rect x="444" y="61" width="18" height="13" rx="3" fill="#ff2a1a" opacity="0.2" />}
+        <g transform="translate(0 12)">{corners(480, 153, 14)}</g>
+      </>
+    ),
+  },
   // Overdrive Boutique: tolex preto com friso dourado fino, painel de vidro fumê e plaqueta oval dourada
   boutique: {
     w: 470, h: 150, panel: { x: 18, y: 20, w: 434, h: 66 },

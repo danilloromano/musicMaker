@@ -96,8 +96,8 @@ class TriodeStage {
   private sh: Shaper;
   private hp: Highpass1;
   private lp: Biquad;
-  constructor(sr: number, m: AmpModel, private gain: number) {
-    this.sh = new Shaper(tubeTable('triode'), sr, true);
+  constructor(sr: number, m: AmpModel, private gain: number, cold = false) {
+    this.sh = new Shaper(tubeTable(cold ? 'cold' : 'triode'), sr, true);
     this.hp = new Highpass1(sr, m.stageHp);
     this.lp = new Biquad(sr, 'lowpass', m.stageLp);
   }
@@ -127,7 +127,7 @@ class Amp extends Fx {
     this.inHp = new Highpass1(sr, model.inHp);
     this.v1 = new TriodeStage(sr, model, model.v1);
     this.stack = new ToneStack(sr, model.stack);
-    this.stages = model.stages.map((g) => new TriodeStage(sr, model, g));
+    this.stages = model.stages.map((g, i) => new TriodeStage(sr, model, g, i === model.cold));
     this.postLp = model.postLp ? this.bq('lowpass', model.postLp) : null;
   }
   run(b: Float64Array, n: number) {
