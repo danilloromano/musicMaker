@@ -312,6 +312,25 @@ export const AMP_ART: Record<string, Art> = {
       </>
     ),
   },
+  // Britânico 50 Watts: cabeçote mais baixo e estreito em tolex marrom-chocolate, grade de palha no alto e painel
+  // de vidro fumê com friso creme e lâmpada âmbar
+  plexi50: {
+    w: 450, h: 155, panel: { x: 18, y: 86, w: 414, h: 60 },
+    draw: (p, lit) => (
+      <>
+        {defs(p)}
+        {handle(225, 14, 110, '#2a1a10')}
+        <rect x="0" y="12" width="450" height="143" rx="7" fill="#4a2e1c" />
+        <rect x="0" y="12" width="450" height="143" rx="7" fill={`url(#${p}tolex)`} opacity="0.35" />
+        <rect x="12" y="22" width="426" height="54" rx="3" fill={`url(#${p}wheat)`} stroke="#2a1a10" strokeWidth="1.5" />
+        <rect x="171" y="37" width="108" height="22" rx="3" fill="#2a1a10" stroke="#efe6d0" strokeWidth="1" />
+        <text x="225" y="52" textAnchor="middle" fontFamily="Georgia, serif" fontStyle="italic" fontWeight="700" fontSize="12" fill="#efe6d0">Alien Studio</text>
+        <rect x="12" y="82" width="426" height="66" rx="3" fill={`url(#${p}smoke)`} stroke="#efe6d0" strokeWidth="1.2" />
+        <circle cx="414" cy="48" r="5" fill={lit ? '#ffb347' : '#5a3a14'} stroke="#2a1a10" strokeWidth="1.5" />
+        {lit && <circle cx="414" cy="48" r="11" fill="#ffb347" opacity="0.2" />}
+      </>
+    ),
+  },
   // Retificador Americano: chassi preto, frente de aço grafite parafusada e grade de fendas horizontais
   rectifier: {
     w: 490, h: 160, panel: { x: 22, y: 24, w: 446, h: 66 },

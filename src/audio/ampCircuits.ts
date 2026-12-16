@@ -270,6 +270,11 @@ export const AMPS: AmpModel[] = [
     stack: STACKS.plexi, stackPos: 'late', inHp: 50, v1: 1.5, stages: [5], stageHp: 60, stageLp: 10000, bright: 7, power: 1.9, comp: 0.3, out: 0.513,
   },
   {
+    id: 'plexi50', name: 'Britânico 50 Watts', desc: 'Plexi de 50 W: quebra mais cedo, solto e comprimido, o rock do fim dos anos 60',
+    ref: 'Britânico de 50 W sem master estilo 1987 (canais em ponte): mesmo pré do 100 W, mas só duas EL34 e transformador menor, a potência satura e comprime bem antes; graves mais soltos e agudo um pouco mais macio',
+    stack: STACKS.plexi, stackPos: 'late', inHp: 45, v1: 1.5, stages: [5.5], stageHp: 50, stageLp: 9500, bright: 6, power: 2.4, postLp: 9000, comp: 0.35, out: 0.367,
+  },
+  {
     id: 'rectifier', name: 'Retificador Americano', desc: 'Alto ganho moderno, grave enorme e solto, médios cavados',
     ref: 'Alto ganho americano estilo Dual Rectifier: três triodos em cascata, EQ depois do ganho, graves mais soltos entre estágios e potência empurrada',
     stack: STACKS.rect, stackPos: 'late', inHp: 70, v1: 1.5, stages: [14, 10, 6], stageHp: 70, stageLp: 6500, bright: 2, power: 1.6, comp: 0.1, out: 0.372,
