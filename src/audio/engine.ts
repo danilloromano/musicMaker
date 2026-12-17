@@ -1,5 +1,5 @@
 import { tr } from '../i18n';
-import { pref, savePref, useStore } from '../store';
+import { ClipPlay, pref, savePref, useStore } from '../store';
 import { MasterSettings, barBeats, barClicks, meterOf, Note, Project, Region, Track, freezeKey, projectEnd, regionGainAt, regionLen, uid } from '../types';
 import { PRESETS, Voice, loadInstruments, playDrum, startVoice, triggerNote } from './instruments';
 import { loadDrumSamples, warmDrumKit } from './drumKit';
@@ -128,7 +128,7 @@ class Engine {
           queueMicrotask(() => this.restartPlayback());
         }
         if (a.master !== b.master) this.mixer.chain.update(masterOf(a.master));
-        if (a.regions !== b.regions || a.takes !== b.takes) this.queueStretch();
+        if (a.regions !== b.regions || a.takes !== b.takes || a.clips !== b.clips) this.queueStretch();
         if (s.abRef !== prev.abRef || s.abMatch !== prev.abMatch || s.refAnalysis !== prev.refAnalysis || s.mixAnalysis !== prev.mixAnalysis) this.applyAB();
         this.routeMonitor();
       });
@@ -177,7 +177,7 @@ class Engine {
   private syncStretch() {
     const p = useStore.getState().project;
     const todo = new Map<string, { src: string; ratio: number }>();
-    for (const r of [...p.regions, ...(p.takes ?? [])]) {
+    for (const r of [...p.regions, ...(p.takes ?? []), ...(p.clips ?? [])]) {
       if (!needsStretch(r)) continue;
       const id = stretchedId(r.src!.bufferId, r.src!.ratio);
       todo.set(id, { src: r.src!.bufferId, ratio: r.src!.ratio });
@@ -262,6 +262,7 @@ class Engine {
     this.prevSeg = null;
     this.scheduledUntil = this.startBeat;
     this.playing = true;
+    this.startSession();
     this.mixer.chain.reset(); // o LUFS integrado mede a partir daqui
     this.mixer.automate(useStore.getState().project, this.startBeat, this.startTime, (b) => this.timeAt(b));
     this.startAudioRegions(this.startTime);
@@ -308,7 +309,11 @@ class Engine {
   stop() {
     this.pendingPlay++; // cancela um play que esperava os sons carregarem
     if (useStore.getState().recording) this.finishRecording();
-    if (!this.playing) return;
+    if (!this.playing) {
+      // clipes pedidos com o transporte parado (esperando o play) são cancelados
+      if (Object.keys(useStore.getState().session).length) useStore.getState().set({ session: {} });
+      return;
+    }
     this.position = this.getBeat();
     this.playing = false;
     clearInterval(this.timer);
@@ -321,6 +326,7 @@ class Engine {
       }
     }
     this.sources = [];
+    this.stopSession();
     this.punchMute = null;
     this.punchDuck?.disconnect();
     this.punchDuck = null;
@@ -399,24 +405,32 @@ class Engine {
       this.applyAB();
     }
     const frozen = new Set<string>();
+    this.arrSrc = [];
     for (const t of project.tracks) {
       const buf = this.mixer.frozenOf(project, t);
       const strip = this.mixer.strips.get(t.id);
-      if (!buf || !strip) continue;
+      if (!buf || !strip || this.override.has(t.id)) continue;
       frozen.add(t.id);
       const at = this.timeAt(0);
       const src = playAudioRegion(this.ctx, strip.input, frozenRegion(t, buf), buf, Math.max(at, ref), Math.max(0, ref - at));
-      if (src) this.sources.push(src);
+      if (src) {
+        this.sources.push(src);
+        this.arrSrc.push({ trackId: t.id, src });
+      }
     }
     for (const r of project.regions) {
       const buf = r.bufferId && this.buffers.get(r.bufferId);
       const strip = this.mixer.strips.get(r.trackId);
-      if (!buf || !strip || frozen.has(r.trackId)) continue;
+      // trilha tocando clipes da Session View: o arranjo dela fica mudo
+      if (!buf || !strip || frozen.has(r.trackId) || this.override.has(r.trackId)) continue;
       const at = this.timeAt(r.start);
       const late = Math.max(0, ref - at);
       const dest = this.punchDuck && this.punchMute?.trackId === r.trackId ? this.punchDuck : strip.input;
       const src = playAudioRegion(this.ctx, dest, r, buf, Math.max(at, ref), late);
-      if (src) this.sources.push(src);
+      if (src) {
+        this.sources.push(src);
+        this.arrSrc.push({ trackId: r.trackId, src });
+      }
     }
   }
 
@@ -451,6 +465,9 @@ class Engine {
       }
       this.sources = [];
       this.prevSeg = { t: this.startTime, b: this.startBeat };
+      // o tempo contínuo da sessão segue em frente: os clipes não voltam junto com o loop
+      this.prevOff = this.contOff;
+      this.contOff += loop.end - loop.start;
       if (this.recorder && useStore.getState().recording) this.recPasses.push({ t: wrap, beat: loop.start });
       this.startTime = wrap;
       this.startBeat = loop.start;
@@ -469,15 +486,19 @@ class Engine {
     const { project } = useStore.getState();
     const spb = 60 / this.bpm;
     const tracks = new Map(project.tracks.map((t) => [t.id, t]));
+    // antes do arranjo: um clipe que começa neste trecho já tira a trilha do arranjo
+    this.scheduleSession(from + this.contOff, until + this.contOff);
 
     for (const r of project.regions) {
       if (!r.notes || r.start >= until || r.start + r.length <= from) continue;
       const track = tracks.get(r.trackId);
       const strip = this.mixer.strips.get(r.trackId);
       if (!track || !strip || this.mixer.frozenOf(project, track)) continue;
+      const muteFrom = this.override.get(r.trackId);
       for (const n of playedNotes(r, track, this.bpm, project.chords)) {
         const abs = r.start + n.start;
         if (abs < from || abs >= until || n.start >= r.length) continue;
+        if (muteFrom !== undefined && abs + this.contOff >= muteFrom) continue;
         const pm = this.punchMute;
         if (pm && pm.trackId === r.trackId && abs >= pm.start && abs < pm.end) continue;
         const dur = Math.min(n.duration, r.length - n.start) * spb;
@@ -510,6 +531,167 @@ class Engine {
     osc.connect(g).connect(this.ctx.destination);
     osc.start(t);
     osc.stop(t + 0.06);
+  }
+
+  // ---------- Session View (clipes disparados) ----------
+
+  /** tempo contínuo = tempo da timeline + contOff (cresce a cada volta do loop; prevOff vale até a volta chegar) */
+  private contOff = 0;
+  private prevOff = 0;
+  /** trilhas que tocaram clipe nesta reprodução: o arranjo delas fica mudo a partir deste tempo contínuo */
+  private override = new Map<string, number>();
+  /** fontes de áudio do arranjo (por trilha) e dos clipes de áudio, para cortar na troca */
+  private arrSrc: { trackId: string; src: AudioBufferSourceNode }[] = [];
+  private clipSrc = new Map<string, AudioBufferSourceNode[]>();
+
+  /** Tempo contínuo da reprodução agora (não volta no loop da timeline): é nele que os clipes contam as voltas. */
+  contBeat(): number {
+    if (!this.playing) return this.position;
+    const pending = this.prevSeg && this.ctx.currentTime < this.startTime;
+    return this.getBeat() + (pending ? this.prevOff : this.contOff);
+  }
+
+  /** Posição (em tempos) dentro do clipe, se ele está tocando agora; senão null. */
+  clipBeat(clipId: string): number | null {
+    if (!this.playing) return null;
+    const s = useStore.getState();
+    const clip = s.project.clips?.find((c) => c.id === clipId);
+    const st = clip && s.session[clip.trackId];
+    if (!clip || !st || st.clip !== clipId) return null;
+    const len = regionLen(clip, s.project.bpm);
+    const b = this.contBeat() - st.at;
+    return b < 0 || len <= 0 ? null : b % len;
+  }
+
+  /** Dispara um clipe (null = para a trilha) no próximo compasso. Parado: começa a tocar com ele já no início. */
+  launchClip(trackId: string, clipId: string | null) {
+    this.launch({ [trackId]: clipId });
+  }
+
+  /** Dispara a cena (linha) `slot`: cada trilha toca o clipe dela nessa linha; as que não têm param. */
+  launchScene(slot: number) {
+    const p = useStore.getState().project;
+    const want: Record<string, string | null> = {};
+    for (const t of p.tracks) if (t.kind !== 'bus') want[t.id] = p.clips?.find((c) => c.trackId === t.id && c.slot === slot)?.id ?? null;
+    this.launch(want);
+  }
+
+  /** Para todos os clipes no próximo compasso (as trilhas ficam em silêncio até voltar ao arranjo). */
+  stopAllClips() {
+    this.launch(Object.fromEntries(Object.keys(useStore.getState().session).map((id) => [id, null])));
+  }
+
+  /** Volta ao arranjo: os clipes param e todas as trilhas voltam a tocar a timeline, do mesmo ponto. */
+  backToArrangement() {
+    if (this.playing) this.seek(this.getBeat());
+  }
+
+  private launch(want: Record<string, string | null>) {
+    this.ensure();
+    const s = useStore.getState();
+    const session = { ...s.session };
+    if (!this.playing) {
+      for (const [id, clip] of Object.entries(want)) session[id] = { clip: null, at: 0, next: { clip, at: -1 } };
+      s.set({ session });
+      if (Object.values(want).some(Boolean)) this.play();
+      return;
+    }
+    // próximo compasso que ainda não foi agendado
+    const bb = barBeats(s.project);
+    const done = this.scheduledUntil + this.contOff;
+    let q = Math.ceil(this.contBeat() / bb - 1e-6) * bb;
+    while (q < done - 1e-9) q += bb;
+    for (const [id, clip] of Object.entries(want)) {
+      const cur = session[id];
+      if (!cur?.clip && !clip) {
+        if (cur?.next) session[id] = { ...cur, next: undefined };
+        continue;
+      }
+      session[id] = { clip: cur?.clip ?? null, at: cur?.at ?? 0, next: { clip, at: q } };
+    }
+    s.set({ session });
+  }
+
+  /** Começo da reprodução: os clipes pedidos com o transporte parado entram já no primeiro tempo. */
+  private startSession() {
+    this.contOff = 0;
+    this.prevOff = 0;
+    this.override.clear();
+    this.clipSrc.clear();
+    this.arrSrc = [];
+    const s = useStore.getState();
+    const session: Record<string, ClipPlay> = {};
+    for (const [id, st] of Object.entries(s.session)) {
+      if (st.next?.at !== -1 || !st.next.clip) continue;
+      session[id] = { clip: st.next.clip, at: this.startBeat };
+      this.override.set(id, this.startBeat);
+    }
+    s.set({ session });
+  }
+
+  private stopSession() {
+    for (const list of this.clipSrc.values()) for (const src of list) stopAt(src);
+    this.clipSrc.clear();
+    this.override.clear();
+    this.arrSrc = [];
+    if (Object.keys(useStore.getState().session).length) useStore.getState().set({ session: {} });
+  }
+
+  /** Agenda os clipes no trecho [cf, cu) do tempo contínuo, fazendo as trocas pedidas que caem nele. */
+  private scheduleSession(cf: number, cu: number) {
+    const s = useStore.getState();
+    const entries = Object.entries(s.session);
+    if (!entries.length || cu <= cf) return;
+    let session: Record<string, ClipPlay> | null = null;
+    for (const [id, st] of entries) {
+      const track = s.project.tracks.find((t) => t.id === id);
+      const strip = this.mixer.strips.get(id);
+      if (!track || !strip) continue;
+      const next = st.next;
+      if (next && next.at >= 0 && next.at < cu) {
+        if (st.clip) this.playClip(track, strip.input, st.clip, st.at, cf, next.at);
+        this.cutClip(id, next.at);
+        if (next.clip && !this.override.has(id)) {
+          // primeira vez que a trilha toca clipe: o arranjo dela sai de cena
+          this.override.set(id, next.at);
+          for (const a of this.arrSrc) if (a.trackId === id) stopAt(a.src, this.timeAt(next.at - this.contOff));
+        }
+        (session ??= { ...s.session })[id] = { clip: next.clip, at: next.at };
+        if (next.clip) this.playClip(track, strip.input, next.clip, next.at, Math.max(cf, next.at), cu);
+      } else if (st.clip) this.playClip(track, strip.input, st.clip, st.at, cf, cu);
+    }
+    if (session) s.set({ session });
+  }
+
+  /** Agenda as voltas do clipe que começou em `at` (tempo contínuo) que caem em [cf, cu). */
+  private playClip(track: Track, dest: AudioNode, clipId: string, at: number, cf: number, cu: number) {
+    const clip = useStore.getState().project.clips?.find((c) => c.id === clipId);
+    if (!clip || cu <= cf) return;
+    const len = regionLen(clip, this.bpm);
+    if (len < 0.05) return;
+    const spb = 60 / this.bpm;
+    const off = this.contOff;
+    for (let k = Math.max(0, Math.floor((cf - at) / len)); at + k * len < cu; k++) {
+      const base = at + k * len;
+      if (clip.notes) {
+        // clipes não seguem a trilha de acordes (não têm posição na música)
+        for (const n of playedNotes(clip, track, this.bpm)) {
+          const abs = base + n.start;
+          if (abs < cf || abs >= cu || n.start >= len) continue;
+          triggerNote(this.ctx, dest, track.kind, track.instrument, n.pitch, this.timeAt(abs - off), Math.min(n.duration, len - n.start) * spb, n.velocity);
+        }
+      } else if (clip.bufferId && base >= cf) {
+        const buf = this.buffers.get(clip.bufferId);
+        const src = buf && playAudioRegion(this.ctx, dest, clip, buf, this.timeAt(base - off));
+        if (src) this.clipSrc.set(track.id, [...(this.clipSrc.get(track.id) ?? []), src]);
+      }
+    }
+  }
+
+  /** Corta o áudio do clipe que a trilha está tocando no tempo contínuo `at`. */
+  private cutClip(trackId: string, at: number) {
+    for (const src of this.clipSrc.get(trackId) ?? []) stopAt(src, this.timeAt(at - this.contOff));
+    this.clipSrc.delete(trackId);
   }
 
   // ---------- Tocar ao vivo (teclado do PC, teclado na tela, MIDI) ----------
@@ -1124,6 +1306,15 @@ export const SPECTRUM_BINS = 1024;
 // ---------- Regiões de áudio (ganho e fades) ----------
 
 const EDGE_FADE = 0.003; // micro-fade nas bordas de toda região: evita estalos em cortes fora do zero
+
+/** Para uma fonte de áudio (já parada ou terminada: nada a fazer). */
+function stopAt(src: AudioBufferSourceNode, when?: number) {
+  try {
+    src.stop(when);
+  } catch {
+    /* já terminou */
+  }
+}
 
 /** Toca uma região de áudio em `when`, começando `late` segundos dentro dela, com ganho e fades. */
 export function playAudioRegion(

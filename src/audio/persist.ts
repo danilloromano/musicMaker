@@ -29,7 +29,7 @@ export function fromRaw(r: RawBuffer): AudioBuffer {
  */
 function bufferIds(p: Project, frozen = true): string[] {
   const ids = new Set<string>();
-  for (const r of [...p.regions, ...(p.takes ?? [])]) {
+  for (const r of [...p.regions, ...(p.takes ?? []), ...(p.clips ?? [])]) {
     if (r.bufferId) ids.add(r.bufferId);
     if (r.src) ids.add(r.src.bufferId); // o original (o esticado pode ser refeito a partir dele)
   }
@@ -80,6 +80,7 @@ export async function loadLocal(buffers: Map<string, AudioBuffer>): Promise<Proj
   const heal = (r: Region): Region => (r.bufferId && !buffers.has(r.bufferId) && r.src && buffers.has(r.src.bufferId) ? { ...r, bufferId: r.src.bufferId, bufRatio: 1 } : r);
   p.regions = p.regions.map(heal).filter((r) => !r.bufferId || buffers.has(r.bufferId));
   if (p.takes) p.takes = p.takes.map(heal).filter((r) => !r.bufferId || buffers.has(r.bufferId));
+  if (p.clips) p.clips = p.clips.map(heal).filter((r) => !r.bufferId || buffers.has(r.bufferId));
   p.tracks = p.tracks.map((t) => (t.frozen && !buffers.has(t.frozen.bufferId) ? { ...t, frozen: undefined } : t));
   // limpa áudios que nenhuma região usa mais
   const keys = (await idb('readonly', (s) => s.getAllKeys())) as string[];
@@ -116,7 +117,7 @@ export function download(blob: Blob, filename: string) {
 export function saveProjectFile(p: Project, buffers: Map<string, AudioBuffer>) {
   // áudio esticado para o andamento não vai no arquivo (só o original; ao abrir, é esticado de novo)
   const orig = (r: Region): Region => (r.src && r.bufferId !== r.src.bufferId ? { ...r, bufferId: r.src.bufferId, bufRatio: 1 } : r);
-  p = { ...p, regions: p.regions.map(orig), takes: p.takes?.map(orig) };
+  p = { ...p, regions: p.regions.map(orig), takes: p.takes?.map(orig), clips: p.clips?.map(orig) };
   const out: Record<string, { sampleRate: number; channels: string[] }> = {};
   for (const id of bufferIds(p, false)) {
     const b = buffers.get(id);

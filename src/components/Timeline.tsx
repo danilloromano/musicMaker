@@ -1,5 +1,6 @@
 import { Fragment, useEffect, useRef, useState } from 'react';
 import { engine } from '../audio/engine';
+import { midiTarget } from '../audio/midiMap';
 import { importFiles } from '../audio/importFiles';
 import { DRUM_STYLES, FILL_CHOICES, LOOPS, PERC_STYLES, addLoop, applyDrumStyle, extendPattern, loopNamed, setTrackFills, styleGroupName } from '../audio/loops';
 import { PERC_INSTRUMENT, presetGroups } from '../audio/instruments';
@@ -427,8 +428,8 @@ function TrackHeader({ track: t }: { track: Track }) {
       <div className="th-top">
         <span className="th-icon">{KIND_ICON[t.kind]}</span>
         <input className="th-name" value={t.name} onChange={(e) => up({ name: e.target.value })} />
-        <button className={`ms ${t.mute ? 'mute' : ''}`} title={T.timeline.mute} onClick={() => up({ mute: !t.mute }, true)}>M</button>
-        <button className={`ms ${t.solo ? 'solo' : ''}`} title={T.timeline.solo} onClick={() => up({ solo: !t.solo }, true)}>S</button>
+        <button data-midi={midiTarget.mute(t.id)} className={`ms ${t.mute ? 'mute' : ''}`} title={T.timeline.mute} onClick={() => up({ mute: !t.mute }, true)}>M</button>
+        <button data-midi={midiTarget.solo(t.id)} className={`ms ${t.solo ? 'solo' : ''}`} title={T.timeline.solo} onClick={() => up({ solo: !t.solo }, true)}>S</button>
         <button
           className={`ms auto ${t.autoView ? 'on' : ''} ${activeLanes(t).length ? 'has' : ''}`}
           title={T.timeline.automation}
@@ -482,8 +483,8 @@ function TrackHeader({ track: t }: { track: Track }) {
           t.kind === 'drums' ? (t.instrument === PERC_INSTRUMENT ? <DrumStylePicker track={t} /> : <><DrumStylePicker track={t} /><FillPicker track={t} /></>) : t.kind === 'bus' ? <span className="th-input">{T.timeline.group}</span> : <InputButton />
 
         )}
-        <Slider className="vol" title={T.timeline.volume} min={0} max={1} step={0.01} value={t.volume} reset={0.8} onChange={(v) => up({ volume: v })} />
-        <Slider className="pan" title={T.timeline.pan} min={-1} max={1} step={0.05} value={t.pan} reset={0} onChange={(v) => up({ pan: v })} />
+        <Slider className="vol" midi={midiTarget.volume(t.id)} title={T.timeline.volume} min={0} max={1} step={0.01} value={t.volume} reset={0.8} onChange={(v) => up({ volume: v })} />
+        <Slider className="pan" midi={midiTarget.pan(t.id)} title={T.timeline.pan} min={-1} max={1} step={0.05} value={t.pan} reset={0} onChange={(v) => up({ pan: v })} />
       </div>
       <Meter trackId={t.id} />
       <Spectrum trackId={t.id} color={t.color} points={64} />

@@ -1119,3 +1119,79 @@ body.resizing-h, body.resizing-h * { cursor: ew-resize !important; user-select: 
 .plat-table tr.peak .plat-icon, .plat-table tr.peak td:last-child { color: var(--rec); }
 .plat-table tr.turned-down .plat-icon { color: #7fb8ff; }
 .plat-tip { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 8px; padding: 8px 10px; border: 1px solid var(--solo); border-radius: 6px; font-size: 12px; color: var(--text); }
+
+/* ---------- Session View (grade de clipes) ---------- */
+.view-switch { gap: 0 !important; }
+.view-switch button { border-radius: 0; padding: 4px 10px; font-size: 12px; }
+.view-switch button:first-child { border-radius: 4px 0 0 4px; }
+.view-switch button:last-child { border-radius: 0 4px 4px 0; border-left: none; }
+.view-switch button.on { background: transparent; border-color: var(--accent); color: var(--accent); box-shadow: var(--glow); }
+.session { flex: 1; min-height: 120px; display: flex; flex-direction: column; background: var(--bg); overflow: hidden; }
+.session.empty-note { align-items: center; justify-content: center; color: var(--faint); }
+.session-bar { display: flex; align-items: center; gap: 6px; padding: 6px 8px; background: var(--panel); border-bottom: 1px solid var(--line); flex: none; }
+.session-bar button { font-size: 12px; padding: 3px 10px; }
+.session-hint { color: var(--faint); font-size: 11px; margin-left: 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.session-scroll { flex: 1; overflow: auto; padding: 8px; }
+.session-grid { display: grid; gap: 3px; align-content: start; width: max-content; }
+.sg-corner { position: sticky; top: 0; z-index: 3; background: var(--bg); }
+.sg-head {
+  position: sticky; top: 0; z-index: 2; padding: 5px 8px; font-size: 12px; font-weight: 600; cursor: pointer;
+  background: var(--panel); border-top: 3px solid var(--c); border-radius: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.sg-head.sel { background: var(--sel); }
+.sg-scene {
+  position: sticky; left: 0; z-index: 1; height: 32px; padding: 0 8px; font-size: 11px; text-align: left; white-space: nowrap;
+  background: var(--panel); border-radius: 3px;
+}
+.sg-scene:hover:not(:disabled) { color: var(--accent); border-color: var(--accent); }
+.sg-scene.add { color: var(--dim); }
+.sg-cell { height: 32px; border-radius: 3px; position: relative; overflow: hidden; }
+.sg-cell.sg-empty { background: var(--well); border: 1px dashed transparent; }
+.sg-cell.sg-empty:hover { border-color: var(--line); }
+.sg-cell.clip {
+  display: flex; align-items: center; gap: 4px; padding-right: 6px; cursor: pointer;
+  background: color-mix(in srgb, var(--c) 30%, var(--panel2)); border: 1px solid color-mix(in srgb, var(--c) 55%, transparent);
+}
+.sg-cell.clip.sel { outline: 2px solid var(--text); outline-offset: -2px; }
+.sg-name { flex: 1; min-width: 0; font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sg-launch { flex: none; width: 26px; height: 100%; padding: 0; border: none; border-radius: 0; background: rgba(0, 0, 0, 0.25); font-size: 11px; }
+.sg-launch:hover:not(:disabled) { background: rgba(0, 0, 0, 0.4); color: var(--accent); }
+.sg-progress { position: absolute; left: 0; bottom: 0; height: 3px; width: 0; background: var(--accent); pointer-events: none; }
+.sg-cell.clip.playing { background: color-mix(in srgb, var(--c) 55%, var(--panel2)); border-color: var(--accent); }
+.sg-cell.clip.playing .sg-launch { color: var(--accent); text-shadow: 0 0 6px rgba(var(--accent-rgb), 0.8); }
+.sg-cell.clip.queued .sg-launch, .sg-cell.clip.leaving .sg-launch { animation: sg-blink 0.5s steps(2) infinite; }
+.sg-cell.clip.queued { border-color: var(--accent); }
+@keyframes sg-blink { 50% { color: var(--accent); background: rgba(var(--accent-rgb), 0.25); } }
+.sg-stop { height: 24px; font-size: 10px; color: var(--dim); }
+.sg-stop.live { color: var(--text); border-color: var(--dim); }
+.sg-menu {
+  position: fixed; z-index: 50; min-width: 200px; padding: 4px; display: flex; flex-direction: column; gap: 2px;
+  background: var(--panel); border: 1px solid var(--line); border-radius: 6px; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+}
+.sg-menu > button { text-align: left; border: none; background: transparent; padding: 5px 8px; font-size: 12px; }
+.sg-menu > button:hover:not(:disabled) { background: var(--hover); }
+.sg-menu > button.danger { color: var(--rec); }
+.sg-menu-row { display: flex; align-items: center; gap: 3px; padding: 3px 8px; font-size: 12px; color: var(--dim); }
+.sg-menu-row span { flex: 1; }
+.sg-menu-row button { padding: 1px 7px; font-size: 11px; }
+.sg-menu-row button.on { border-color: var(--accent); color: var(--accent); }
+
+/* ---------- MIDI learn ---------- */
+body.midi-learn [data-midi] { outline: 2px dashed rgba(var(--accent-rgb), 0.55); outline-offset: 1px; cursor: crosshair !important; }
+body.midi-learn [data-midi][data-midi-map] { outline: 2px solid var(--accent); }
+body.midi-learn [data-midi].midi-target { outline: 2px solid var(--solo); box-shadow: 0 0 12px rgba(255, 176, 32, 0.7); }
+body.midi-learn div[data-midi], body.midi-learn button[data-midi], body.midi-learn input[data-midi] { position: relative; }
+body.midi-learn [data-midi][data-midi-map]::after {
+  content: attr(data-midi-map); position: absolute; top: -7px; right: -7px; z-index: 20; pointer-events: none;
+  padding: 0 4px; border-radius: 3px; background: var(--accent); color: var(--accent-ink);
+  font: 700 9px/14px var(--mono); white-space: nowrap; text-shadow: none;
+}
+.midi-bar {
+  position: fixed; left: 50%; bottom: 14px; transform: translateX(-50%); z-index: 60; display: flex; align-items: center; gap: 10px;
+  max-width: calc(100vw - 40px); padding: 8px 12px; border-radius: 8px;
+  background: var(--panel); border: 1px solid var(--accent); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55), var(--glow); font-size: 12px;
+}
+.midi-bar strong { color: var(--accent); white-space: nowrap; }
+.midi-bar-msg { color: var(--text); }
+.midi-bar-count { color: var(--dim); white-space: nowrap; }
+.midi-bar button { font-size: 12px; padding: 3px 10px; white-space: nowrap; }

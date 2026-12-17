@@ -42,6 +42,8 @@ export interface Region {
   bufRatio?: number;
   /** não segue o andamento: mudar o BPM não estica esta região */
   fixedTempo?: boolean;
+  /** clipe da Session View (fica em Project.clips): linha (cena) da grade; `start` não é usado */
+  slot?: number;
 }
 
 /** Trecho tocado em repetição (em tempos). */
@@ -300,7 +302,32 @@ export interface Project {
   lyrics?: string;
   /** tablaturas escritas pelo usuário (aba Tablatura & Cifra) */
   tabs?: Tablature[];
+  /**
+   * Clipes da Session View: regiões (MIDI ou áudio) numa grade de trilhas × cenas (`slot` = linha), tocadas em
+   * repetição quando disparadas. Não entram na timeline nem na exportação.
+   */
+  clips?: Region[];
+  /** mapeamentos MIDI learn: botões/knobs do controlador ligados a parâmetros do app (ver audio/midiMap.ts) */
+  midiMap?: MidiBinding[];
+  /** quantas cenas (linhas) a grade da Session View mostra (ausente = SCENES_DEFAULT) */
+  scenes?: number;
 }
+
+export const SCENES_DEFAULT = 8;
+
+/** Um controle do controlador MIDI (CC ou nota, no canal `ch` 0..15) ligado a um parâmetro (`target`, ver midiMap.ts). */
+export interface MidiBinding {
+  target: string;
+  type: 'cc' | 'note';
+  ch: number;
+  num: number;
+}
+export const sceneCount = (p: Pick<Project, 'clips' | 'scenes'>) =>
+  Math.max(p.scenes ?? SCENES_DEFAULT, ...(p.clips ?? []).map((c) => (c.slot ?? 0) + 1));
+
+/** Região da timeline ou clipe da Session View com este id (os editores servem aos dois). */
+export const findRegion = (p: Pick<Project, 'regions' | 'clips'>, id: string | null) =>
+  id === null ? undefined : p.regions.find((r) => r.id === id) ?? p.clips?.find((r) => r.id === id);
 
 // ---------- Tablatura ----------
 

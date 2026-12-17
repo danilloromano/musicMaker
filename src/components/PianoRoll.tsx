@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { engine } from '../audio/engine';
 import { drumRowsFor } from '../audio/instruments';
 import { useStore } from '../store';
-import { Note, inKey, uid } from '../types';
+import { Note, findRegion, inKey, uid } from '../types';
 import { useT } from '../i18n';
 import { NoteWave } from './NoteWave';
 import { HUMANIZE_LEVELS, HumanizeLevel, humanize } from '../audio/humanize';
@@ -14,7 +14,7 @@ const NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
 const HI = 96, LO = 24;
 
 export function PianoRoll() {
-  const region = useStore((s) => s.project.regions.find((r) => r.id === s.editingRegionId));
+  const region = useStore((s) => findRegion(s.project, s.editingRegionId));
   const track = useStore((s) => s.project.tracks.find((t) => t.id === region?.trackId));
   const selectedNoteId = useStore((s) => s.selectedNoteId);
   const bpm = useStore((s) => s.project.bpm);
@@ -45,7 +45,7 @@ export function PianoRoll() {
   const regionId = region?.id;
   useEffect(() => {
     const sc = scroll.current;
-    const r = useStore.getState().project.regions.find((x) => x.id === regionId);
+    const r = findRegion(useStore.getState().project, regionId ?? null);
     if (!sc || !r) return;
     const pitches = (r.notes ?? []).map((n) => n.pitch);
     const center = pitches.length ? (Math.min(...pitches) + Math.max(...pitches)) / 2 : 60;
@@ -55,7 +55,8 @@ export function PianoRoll() {
 
   useRaf(() => {
     if (!head.current || !region) return;
-    const b = engine.getBeat() - region.start;
+    // clipe da sessão: a posição dentro da volta que está tocando (parado ou fora de cena, some)
+    const b = region.slot !== undefined ? engine.clipBeat(region.id) ?? -1 : engine.getBeat() - region.start;
     head.current.style.display = b >= 0 && b <= region.length ? 'block' : 'none';
     head.current.style.transform = `translateX(${b * PPB}px)`;
   });
@@ -115,7 +116,7 @@ export function PianoRoll() {
         st.snapshot();
         snapped = true;
       }
-      const cur = useStore.getState().project.regions.find((r) => r.id === region.id)?.notes ?? [];
+      const cur = findRegion(useStore.getState().project, region.id)?.notes ?? [];
       st.setNotes(region.id, cur.map((x) => (x.id === n.id ? { ...x, ...patch } : x)), false);
     };
     window.addEventListener('pointermove', move);

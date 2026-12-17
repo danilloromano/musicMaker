@@ -25,13 +25,16 @@ interface SliderProps {
   reset?: number;
   title?: string;
   className?: string;
+  /** alvo do MIDI learn (ver audio/midiMap.ts) */
+  midi?: string;
 }
 
 /** Controle deslizante: um arrasto inteiro vira uma única etapa de desfazer. Duplo clique restaura o padrão. */
-export function Slider({ value, min, max, step, onChange, reset, title, className }: SliderProps) {
+export function Slider({ value, min, max, step, onChange, reset, title, className, midi }: SliderProps) {
   return (
     <input
       type="range"
+      data-midi={midi}
       className={className}
       title={title}
       min={min}

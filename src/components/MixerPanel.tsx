@@ -2,6 +2,7 @@
 // envios, saída, mudo/solo), os retornos dos efeitos de envio (configuráveis) e o master.
 import { useRef } from 'react';
 import { engine } from '../audio/engine';
+import { midiTarget } from '../audio/midiMap';
 import { faderGain } from '../audio/mixer';
 import { DIVISIONS, SPACES, newSend, outputOf, sendAmount, sendsOf, sidechainOf } from '../audio/routing';
 import { compOf, eqOf } from '../audio/trackfx';
@@ -117,15 +118,16 @@ function ChannelStrip({ track: t }: { track: Track }) {
       </div>
       <div className="mx-sends">
         {sends.map((s) => (
-          <RotaryKnob key={s.id} label={s.name} size={22} value={sendAmount(t, s.id)} reset={0}
+          <RotaryKnob key={s.id} label={s.name} size={22} value={sendAmount(t, s.id)} reset={0} midi={midiTarget.send(t.id, s.id)}
             onChange={(v) => { const tr = fresh(t.id); if (tr) up({ sends: { ...tr.sends, [s.id]: v } }); }} />
         ))}
       </div>
-      <RotaryKnob label={t.pan === 0 ? T.mixer.panCenter : T.mixer.pan(Math.round(Math.abs(t.pan) * 100), t.pan < 0)} size={24} value={(t.pan + 1) / 2} reset={0.5} onChange={(v) => up({ pan: Math.round((v * 2 - 1) * 100) / 100 })} />
+      <RotaryKnob midi={midiTarget.pan(t.id)} label={t.pan === 0 ? T.mixer.panCenter : T.mixer.pan(Math.round(Math.abs(t.pan) * 100), t.pan < 0)} size={24} value={(t.pan + 1) / 2} reset={0.5} onChange={(v) => up({ pan: Math.round((v * 2 - 1) * 100) / 100 })} />
       <div className="mx-fader-row">
         <input
           type="range"
           className="mx-fader"
+          data-midi={midiTarget.volume(t.id)}
           min={0} max={1} step={0.005} value={t.volume}
           title={T.mixer.volume}
           onPointerDown={() => st.snapshot()}
@@ -136,8 +138,8 @@ function ChannelStrip({ track: t }: { track: Track }) {
       </div>
       <div className="mx-foot">
         <span className="mx-db" title={T.mixer.channelDb}>{dbText(faderGain(t.volume))}</span>
-        <button className={`ms ${t.mute ? 'mute' : ''}`} title={T.mixer.mute} onClick={() => up({ mute: !t.mute }, true)}>M</button>
-        <button className={`ms ${t.solo ? 'solo' : ''}`} title={T.mixer.solo} onClick={() => up({ solo: !t.solo }, true)}>S</button>
+        <button data-midi={midiTarget.mute(t.id)} className={`ms ${t.mute ? 'mute' : ''}`} title={T.mixer.mute} onClick={() => up({ mute: !t.mute }, true)}>M</button>
+        <button data-midi={midiTarget.solo(t.id)} className={`ms ${t.solo ? 'solo' : ''}`} title={T.mixer.solo} onClick={() => up({ solo: !t.solo }, true)}>S</button>
       </div>
     </div>
   );

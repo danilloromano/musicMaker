@@ -2,6 +2,7 @@ import { AMPS, CABS, DEFAULT_MIC, MICS, MIC_STEPS, activeMicSetup, ampsFor, appl
 import { AmpRig } from '../types';
 import { AMP_ART, ArtSvg, CAB_ART } from './AmpArt';
 import { RotaryKnob } from './RotaryKnob';
+import { midiTarget } from '../audio/midiMap';
 import { useT } from '../i18n';
 
 
@@ -31,7 +32,7 @@ function Picker({ label, name, onPrev, onNext }: { label: string; name: string; 
 }
 
 /** Cabeçote do amplificador: ilustração própria de cada modelo, com o painel de controles por cima. */
-export function AmpHead({ rig, power, set }: { rig: AmpRig; power: boolean; set: (p: Partial<AmpRig>, history?: boolean) => void }) {
+export function AmpHead({ rig, power, set, trackId }: { rig: AmpRig; power: boolean; set: (p: Partial<AmpRig>, history?: boolean) => void; trackId?: string }) {
   const model = AMPS.find((a) => a.id === rig.amp);
   const art = AMP_ART[rig.amp] ?? AMP_ART.none;
   // ordem de escolha nos seletores (‹ ›): os amps do instrumento do rack e "sem amp"
@@ -49,7 +50,7 @@ export function AmpHead({ rig, power, set }: { rig: AmpRig; power: boolean; set:
           {model ? (
             <div className="amphead-knobs">
               {KNOBS.map(([k, def]) => (
-                <RotaryKnob key={k} label={t.rack.knobs[k]} size={32} value={rig.knobs[k]} reset={def} onChange={(v) => set({ knobs: { ...rig.knobs, [k]: v } })} />
+                <RotaryKnob key={k} midi={trackId && midiTarget.amp(trackId, k)} label={t.rack.knobs[k]} size={32} value={rig.knobs[k]} reset={def} onChange={(v) => set({ knobs: { ...rig.knobs, [k]: v } })} />
               ))}
             </div>
           ) : (

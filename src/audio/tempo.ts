@@ -33,14 +33,14 @@ export function retimeAudio(p: Project, bpm: number): Project {
       src: { bufferId: r.src?.bufferId ?? r.bufferId, ratio: (r.src?.ratio ?? 1) * f },
     };
   };
-  return { ...p, bpm, regions: p.regions.map(fix), takes: p.takes?.map(fix) };
+  return { ...p, bpm, regions: p.regions.map(fix), takes: p.takes?.map(fix), clips: p.clips?.map(fix) };
 }
 
 /** Troca, nas regiões que esperavam por ele, o áudio pelo esticado (`id`, feito de `src` na proporção `ratio`). */
 export function applyStretched(p: Project, src: string, ratio: number, id: string): Project {
   const fix = (r: Region): Region =>
     r.src?.bufferId === src && Math.abs(r.src.ratio - ratio) < 1e-6 && r.bufferId !== id ? { ...r, bufferId: id, bufRatio: ratio } : r;
-  return { ...p, regions: p.regions.map(fix), takes: p.takes?.map(fix) };
+  return { ...p, regions: p.regions.map(fix), takes: p.takes?.map(fix), clips: p.clips?.map(fix) };
 }
 
 // ---------- esticar (num worker) ----------

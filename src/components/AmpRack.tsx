@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { PEDALS, PedalDef, RIG_PRESETS, defaultRig, guessInstrument, modelOf, paramsOf, pedalDefaults, pedalFor, pedalOf, rigInstrument, switchInstrument } from '../audio/amp';
 import { engine } from '../audio/engine';
+import { midiTarget } from '../audio/midiMap';
 import { useStore } from '../store';
 import { AmpRig, RigInstrument, Track } from '../types';
 import { AmpHead, CabView } from './AmpVisuals';
@@ -93,6 +94,7 @@ export function AmpRack({ track: t }: { track: Track }) {
                     step={0.01}
                     value={v}
                     aria-label={`${label}: ${text}`}
+                    data-midi={midiTarget.pedal(t.id, d.id, i)}
                     onPointerDown={() => useStore.getState().snapshot()}
                     onKeyDown={(e) => e.stopPropagation()}
                     onChange={(e) => setPedal(d, { p: withValue(i, +e.target.value) })}
@@ -112,6 +114,7 @@ export function AmpRack({ track: t }: { track: Track }) {
           {params.map((x, i) => !x.options && (
             <RotaryKnob
               key={`${model?.id ?? ''}${x.label}`}
+              midi={midiTarget.pedal(t.id, d.id, i)}
               label={x.label}
               size={knobCount > 3 ? 28 : knobCount > 2 ? 32 : 36}
               value={ps.p[i] ?? x.def}
@@ -216,6 +219,7 @@ export function AmpRack({ track: t }: { track: Track }) {
         <span className="stomp-name">{d.name}</span>
         <button
           className="stomp-switch"
+          data-midi={midiTarget.pedalOn(t.id, d.id)}
           aria-pressed={ps.on}
           aria-label={T.rack.stateAria(d.name, ps.on)}
           title={ps.on ? T.rack.stompOff : T.rack.stompOn}
@@ -302,7 +306,7 @@ export function AmpRack({ track: t }: { track: Track }) {
       <div className="rack-chain">
         {PEDALS.filter((d) => !d.post && shown(d)).map(pedal)}
 
-        <AmpHead rig={rig} power={rig.on} set={set} />
+        <AmpHead rig={rig} power={rig.on} set={set} trackId={t.id} />
         <CabView
           rig={rig}
           set={set}

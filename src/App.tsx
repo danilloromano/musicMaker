@@ -4,9 +4,13 @@ import { BottomPanel, KEY_ROW } from './components/BottomPanel';
 import { LoadingOverlay } from './components/ShipProgress';
 import { jumpMarker } from './components/Markers';
 import { Timeline } from './components/Timeline';
+import { SessionView } from './components/SessionView';
 import { LyricsSide } from './components/LyricsPanel';
 import { Transport, saveProject } from './components/Transport';
-import { useStore } from './store';
+import { setView, useStore } from './store';
+import { handleMidi } from './audio/midiMap';
+import { MidiLearnBar } from './components/MidiLearn';
+import { findRegion } from './types';
 
 const isTyping = (el: EventTarget | null) => {
   if (!(el instanceof HTMLElement)) return false;
@@ -59,6 +63,13 @@ function useShortcuts() {
       }
       if (e.altKey) return;
 
+      // Tab: alterna entre o arranjo (timeline) e a sessão (grade de clipes)
+      if (k === 'tab' && !e.shiftKey) {
+        e.preventDefault();
+        setView(s.view === 'session' ? 'arrange' : 'session');
+        return;
+      }
+
       if (k === 'enter') engine.seek(0);
       else if (k === 'c' && !e.repeat) s.toggleLoop(engine.getBeat());
       else if (k === 'm' && !e.repeat) s.addMarker(engine.getBeat());
@@ -75,7 +86,7 @@ function useShortcuts() {
         // trecho selecionado no editor de áudio: apaga só ele
         s.deleteAudioRange(s.audioSel.trackId, s.audioSel.start, s.audioSel.end);
       } else if (k === 'delete' || k === 'backspace') {
-        const region = s.project.regions.find((r) => r.id === s.editingRegionId);
+        const region = findRegion(s.project, s.editingRegionId);
         if (s.selectedNoteId && region?.notes?.some((n) => n.id === s.selectedNoteId)) {
           s.setNotes(region.id, region.notes.filter((n) => n.id !== s.selectedNoteId));
           s.set({ selectedNoteId: null });
@@ -120,14 +131,20 @@ function useMidiInput() {
           access.inputs.forEach((input) => {
             input.onmidimessage = (m) => {
               if (!m.data) return;
+              // mapeamentos do MIDI learn primeiro (o botão mapeado não toca nota)
+              if (handleMidi(m.data)) return;
               const [status, pitch, vel] = m.data;
               const cmd = status & 0xf0;
               if (cmd === 0x90 && vel > 0) engine.noteOn(pitch, vel);
               else if (cmd === 0x80 || cmd === 0x90) engine.noteOff(pitch);
             };
           });
-        hook();
-        access.onstatechange = hook;
+        const sync = () => {
+          hook();
+          useStore.getState().set({ midiInputs: access.inputs.size });
+        };
+        sync();
+        access.onstatechange = sync;
       })
       .catch(() => {});
   }, []);
@@ -148,16 +165,18 @@ export function App() {
   useMidiInput();
   useAudioDevices();
   const lyricsOpen = useStore((s) => s.lyricsOpen);
+  const view = useStore((s) => s.view);
   return (
     <div className="app">
       <Transport />
       <div className="workspace">
         <div className="workspace-main">
-          <Timeline />
+          {view === 'session' ? <SessionView /> : <Timeline />}
           <BottomPanel />
         </div>
         {lyricsOpen && <LyricsSide />}
       </div>
+      <MidiLearnBar />
       <LoadingOverlay />
     </div>
   );
