@@ -143,6 +143,7 @@ export const pt = {
     takePlaying: 'Tocando',
     takePick: 'Clique para usar este pedaço · arraste para usar só um trecho',
     automationLabel: 'Automação',
+    autoMixer: 'Mixer',
     points: (n: number) => `${n} ponto${n > 1 ? 's' : ''}`,
     fixed: (v: string) => `fixo: ${v}`,
     clearPoints: 'Limpar',

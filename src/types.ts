@@ -121,7 +121,7 @@ export interface AutoPoint {
   value: number;
 }
 
-/** Automação de um parâmetro: 'volume', 'pan' ou 'send:<id do envio>'. */
+/** Automação de um parâmetro: 'volume', 'pan', 'send:<id do envio>', 'wah', 'rotary' ou um efeito ('eq.b1.gain', 'pedal.drive.0'… ver audio/fxAuto.ts). */
 export interface AutoLane {
   param: string;
   points: AutoPoint[];
@@ -496,7 +496,7 @@ const keyCache = new WeakMap<Track, { regions: Region[]; bpm: number; song?: Mus
 
 function computeFreezeKey(p: Project, t: Track): string {
   const regions = p.regions.filter((r) => r.trackId === t.id).sort((a, b) => (a.id < b.id ? -1 : 1));
-  const lanes = (t.automation ?? []).filter((l) => l.param === 'wah' || l.param === 'rotary');
+  const lanes = (t.automation ?? []).filter((l) => l.param === 'wah' || l.param === 'rotary' || /^(amp|pedal)\./.test(l.param));
   const song = t.amp?.on && t.amp.pedals?.harmony?.on ? p.key ?? null : null;
   const follows = regions.some((r) => r.harmony && !r.noFollow);
   const text = JSON.stringify([p.bpm, song, follows ? p.chords ?? null : null, t.kind, t.instrument, t.amp ?? null, t.arp?.on ? t.arp : null, t.feel ?? 1, lanes, regions.map((r) => ({ ...r, name: '' }))]);

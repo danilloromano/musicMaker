@@ -141,6 +141,7 @@ export const en: Messages = {
     takePlaying: 'Playing',
     takePick: 'Click to use this part · drag to use just a stretch of it',
     automationLabel: 'Automation',
+    autoMixer: 'Mixer',
     points: (n: number) => `${n} point${n > 1 ? 's' : ''}`,
     fixed: (v: string) => `fixed: ${v}`,
     clearPoints: 'Clear',

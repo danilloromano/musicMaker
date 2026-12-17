@@ -7,6 +7,7 @@ import { PERC_INSTRUMENT, presetGroups } from '../audio/instruments';
 import { savePref, useStore } from '../store';
 import { AutoPoint, Region, barBeatLabel, barBeats, Track, TrackKind, activeFreeze, fitFades, projectEnd, regionLen, uid } from '../types';
 import { activeLanes, autoParams, laneOf } from '../audio/routing';
+import { fxAutoParams } from '../audio/fxAuto';
 import { KIND_ICON, Meter, Slider, Spectrum, useRaf } from './ui';
 import { MarkerLane, MarkerLines, jumpMarker } from './Markers';
 import { ChordLane, ChordTools } from './ChordLane';
@@ -746,7 +747,7 @@ const AUTO_H = 72;
 /** Faixa de automação de uma trilha: cabeçalho (parâmetro) + curva editável. */
 function AutomationRow({ track: t, width, ppb }: { track: Track; width: number; ppb: number }) {
   const project = useStore((s) => s.project);
-  const params = autoParams(project, t);
+  const params = [...autoParams(project, t), ...fxAutoParams(t)];
   const info = params.find((p) => p.id === t.autoView) ?? params[0];
   const lane = laneOf(t, info.id);
   const points = lane?.points ?? [];
@@ -754,8 +755,14 @@ function AutomationRow({ track: t, width, ppb }: { track: Track; width: number; 
   const svg = useRef<SVGSVGElement>(null);
   const T = useT();
 
-  const y = (v: number) => 4 + (1 - (v - info.min) / (info.max - info.min)) * (AUTO_H - 8);
-  const vAt = (py: number) => Math.min(info.max, Math.max(info.min, info.min + (1 - (py - 4) / (AUTO_H - 8)) * (info.max - info.min)));
+  // altura na faixa: linear ou logarítmica (frequências, tempos); liga/desliga só vale 0 ou 1
+  const norm = (v: number) => (info.log ? Math.log(v / info.min) / Math.log(info.max / info.min) : (v - info.min) / (info.max - info.min));
+  const y = (v: number) => 4 + (1 - Math.min(1, Math.max(0, norm(v)))) * (AUTO_H - 8);
+  const vAt = (py: number) => {
+    const n = Math.min(1, Math.max(0, 1 - (py - 4) / (AUTO_H - 8)));
+    if (info.step) return n >= 0.5 ? 1 : 0;
+    return info.log ? info.min * Math.pow(info.max / info.min, n) : info.min + n * (info.max - info.min);
+  };
 
   const save = (pts: AutoPoint[], history = false) => {
     const tr = useStore.getState().project.tracks.find((x) => x.id === t.id);
@@ -773,7 +780,8 @@ function AutomationRow({ track: t, width, ppb }: { track: Track; width: number; 
       const raw = Math.max(0, (ev.clientX - r.left) / ppb);
       const beat = ev.altKey ? raw : Math.round(raw * 4) / 4;
       const next = pts.slice();
-      next[i] = { beat, value: Math.round(vAt(ev.clientY - r.top) * 1000) / 1000 };
+      const v = vAt(ev.clientY - r.top);
+      next[i] = { beat, value: info.log ? +v.toPrecision(4) : Math.round(v * 1000) / 1000 };
       save(next);
     };
     const pm = (ev: PointerEvent) => move(ev);
@@ -814,14 +822,29 @@ function AutomationRow({ track: t, width, ppb }: { track: Track; width: number; 
     ? [`M0,${y(points[0].value)}`, ...points.map((p) => `L${p.beat * ppb},${y(p.value)}`), `L${width},${y(points[points.length - 1].value)}`].join(' ')
     : '';
   const used = (t.automation ?? []).filter((l) => l.points.length).map((l) => l.param);
+  // menu agrupado: mixer (volume, pan, envios, wah, rotary), equalizador, compressor, amp e cada pedal
+  const groups: [string, typeof params][] = [];
+  for (const p of params) {
+    const g = p.group ?? T.timeline.autoMixer;
+    const at = groups.find((x) => x[0] === g);
+    if (at) at[1].push(p);
+    else groups.push([g, [p]]);
+  }
 
   return (
     <div className="row auto-row">
       <div className="th auto-th" style={{ width: HEADER_W, ['--c' as string]: t.color }}>
-        <span className="auto-label">{T.timeline.automationLabel}</span>
+        <span className="auto-label" title={info.group}>
+          {T.timeline.automationLabel}
+          {info.group ? ` · ${info.group}` : ''}
+        </span>
         <select value={info.id} onChange={(e) => st.updateTrack(t.id, { autoView: e.target.value }, false)}>
-          {params.map((p) => (
-            <option key={p.id} value={p.id}>{used.includes(p.id) ? '● ' : ''}{p.name}</option>
+          {groups.map(([g, ps]) => (
+            <optgroup key={g} label={g}>
+              {ps.map((p) => (
+                <option key={p.id} value={p.id}>{used.includes(p.id) ? '● ' : ''}{p.name}</option>
+              ))}
+            </optgroup>
           ))}
         </select>
         <div className="auto-tools">
