@@ -874,11 +874,12 @@ export const RIG_PRESETS: { name: string; make: () => AmpRig }[] = tlAll([
 
   // ---------- Estilo de artistas: aproximações a partir do equipamento conhecido de cada um (não são timbres oficiais) ----------
   // Tempo do delay livre = 60 ms + botão × 940 ms; Tipo do reverb = índice / 8 (Mola 0, Placa 0,25, Hall 0,75, Sala 1).
-  // John Mayer: boutique californiano limpo no limite da quebra, overdrive transparente de leve, placa e eco discreto
-  { name: 'Estilo John Mayer', make: () => preset('tworock', { gain: 0.45, bass: 0.5, mid: 0.55, treble: 0.55, master: 0.65 }, '2x12', {
-    overdrive: { model: 'odGold', p: [0.3, 0.5, 0.6] },
-    delay: [0.34, 0.2, 0.15, 0.1, 2, 0, 0, 0],
-    reverb: [0.4, 0.5, 0.25, 0.25],
+  // John Mayer em "Gravity": boutique limpo com o master alto (encorpado e quente, agudo um pouco fechado), overdrive
+  // verde de pouco drive só para o solo cantar com sustain, mola funda do amp e um eco analógico lento bem no fundo
+  { name: 'Estilo John Mayer (Gravity)', make: () => preset('tworock', { gain: 0.5, bass: 0.55, mid: 0.6, treble: 0.45, master: 0.7 }, '2x12', {
+    overdrive: { model: 'odGreen', p: [0.35, 0.4, 0.65] },
+    delay: [0.42, 0.25, 0.14, 0.15, 2, 0, 0, 0],
+    reverb: [0.55, 0.45, 0.3, 0],
   }) },
   // Stevie Ray Vaughan: combo americano alto em 4x10, overdrive verde com pouco drive e muito nível, mola
   { name: 'Estilo Stevie Ray Vaughan', make: () => preset('deluxe', { gain: 0.55, bass: 0.5, mid: 0.55, treble: 0.6, master: 0.75 }, '4x10', {

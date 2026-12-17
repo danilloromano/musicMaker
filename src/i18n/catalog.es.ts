@@ -459,7 +459,7 @@ export const catalogEs: CatalogTexts = {
     "Retificador 150 Watts": "Rectificador 150 Watts",
     "O retificador americano de 150 W: mesmo pré de alto ganho, grave mais apertado e firme, som focado e com muita folga": "El rectificador americano de 150 W: mismo previo de alta ganancia, graves más apretados y firmes, sonido enfocado y con mucho margen",
     "Metal 150 Watts": "Metal 150 Watts",
-    "Estilo John Mayer": "Estilo John Mayer",
+    "Estilo John Mayer (Gravity)": "Estilo John Mayer (Gravity)",
     "Estilo Stevie Ray Vaughan": "Estilo Stevie Ray Vaughan",
     "Estilo B.B. King": "Estilo B.B. King",
     "Estilo Eric Clapton": "Estilo Eric Clapton",
