@@ -16,6 +16,7 @@ import { withLoading } from '../loading';
 import { addRecordedTakes, trackTakes } from './takes';
 import { SessionMute, SessionSeg, writeSessionTake } from './sessionRecord';
 import { applyWarped, needsWarp, renderWarp, warpId } from './warp';
+import { fxLanes, isRigParam } from './fxAuto';
 import { IrEntry, addIrFiles, loadIrBuffer } from './irLibrary';
 import { applyStretched, needsStretch, retimeAudio, stretchBuffer, stretchedId } from './tempo';
 import { micSettingsPath } from '../platform';
@@ -480,6 +481,8 @@ class Engine {
 
   private tick() {
     this.trainTick();
+    // automação dos efeitos (EQ, compressor, amp, pedais): aplicada aos poucos, no ponto que está tocando
+    if (this.playing) this.mixer.tickAuto(useStore.getState().project, this.getBeat());
     // fim do trecho de punch-in: encerra a gravação (a música continua tocando). Espera a latência da placa e
     // um pouco mais passar do fim, para o áudio do finzinho do trecho já ter chegado ao gravador.
     const punch = useStore.getState().recording?.punch;
@@ -1958,7 +1961,12 @@ function scheduleAll(off: BaseAudioContext, mixer: Mixer, project: Project, buff
  * começaram ou já acabaram) ligados à saída, e o navegador processa todos a cada bloco de áudio — o tempo
  * crescia com notas × duração (uma música de 3 min podia levar minutos para exportar).
  */
-async function renderProgressive(off: OfflineAudioContext, jobs: NoteJob[], onProgress?: (p: number) => void): Promise<AudioBuffer> {
+async function renderProgressive(
+  off: OfflineAudioContext,
+  jobs: NoteJob[],
+  onProgress?: (p: number) => void,
+  auto?: (sec: number) => void,
+): Promise<AudioBuffer> {
   jobs.sort((a, b) => a.t - b.t);
   const W = 2;
   const dur = off.length / off.sampleRate;
@@ -1967,17 +1975,23 @@ async function renderProgressive(off: OfflineAudioContext, jobs: NoteJob[], onPr
     while (i < jobs.length && jobs[i].t < t) jobs[i++].run();
   };
   upTo(W);
-  for (let k = 1; k * W - 0.05 < dur - 0.05; k++) {
+  // com automação de efeitos, pausas curtas (a curva é aplicada a cada AUTO_STEP); senão, uma a cada trecho
+  const step = auto ? AUTO_STEP : W;
+  for (let k = 1; k * step - 0.05 < dur - 0.05; k++) {
     // pausa um pouco antes do trecho, para as notas dele serem criadas ainda no futuro
-    const at = k * W - 0.05;
+    const at = auto ? k * step : k * W - 0.05;
     void off.suspend(at).then(() => {
-      upTo((k + 1) * W);
+      upTo(at + W + 0.05);
+      auto?.(at);
       onProgress?.(at / dur);
       void off.resume();
     });
   }
   return off.startRendering();
 }
+
+/** De quanto em quanto tempo (s) a automação dos efeitos é aplicada na renderização offline. */
+const AUTO_STEP = 0.025;
 
 /** Segundos de "rabo" depois da última nota no congelamento (reverb e delay dos pedais terminarem). */
 const FREEZE_TAIL = 6;
@@ -2011,7 +2025,8 @@ export async function renderFrozen(project: Project, trackId: string, buffers: M
   const tap: AudioNode = strip.rig?.output ?? strip.input;
   tap.disconnect();
   tap.connect(off.destination);
-  const out = await renderProgressive(off, scheduleAll(off, mixer, solo, buffers, spb));
+  const auto = solo.tracks.some((x) => fxLanes(x).some((l) => isRigParam(l.param))) ? (sec: number) => mixer.tickAuto(solo, sec / spb) : undefined;
+  const out = await renderProgressive(off, scheduleAll(off, mixer, solo, buffers, spb), undefined, auto);
   // corta o silêncio depois do fim (mantém pelo menos o fim da última região)
   const L = out.getChannelData(0), R = out.getChannelData(1);
   let last = Math.ceil(end * spb * sampleRate);
@@ -2039,6 +2054,7 @@ async function renderMix(project: Project, buffers: Map<string, AudioBuffer>, ma
   mixer.sync(project);
   mixer.automate(project, 0, 0, (b) => b * spb);
   mixer.chain.update(master);
-  return renderProgressive(off, scheduleAll(off, mixer, project, buffers, spb), onProgress);
+  const auto = project.tracks.some((x) => fxLanes(x).length) ? (sec: number) => mixer.tickAuto(project, sec / spb) : undefined;
+  return renderProgressive(off, scheduleAll(off, mixer, project, buffers, spb), onProgress, auto);
 }
 

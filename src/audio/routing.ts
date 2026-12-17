@@ -80,6 +80,12 @@ export const sidechainOf = (t: Track): Sidechain => t.fx.sidechain ?? DEFAULT_SI
 export interface AutoParamInfo {
   id: string;
   name: string;
+  /** grupo no menu (Mixer, Equalizador, nome do pedal…); ausente = Mixer */
+  group?: string;
+  /** escala logarítmica (frequências, tempos) */
+  log?: boolean;
+  /** liga/desliga: a curva só vale 0 ou 1 */
+  step?: boolean;
   min: number;
   max: number;
   /** valor sem automação */

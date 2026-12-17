@@ -141,6 +141,7 @@ export const es: Messages = {
     takePlaying: 'Sonando',
     takePick: 'Clic para usar este trozo · arrastra para usar solo un tramo',
     automationLabel: 'Automatización',
+    autoMixer: 'Mezclador',
     points: (n: number) => `${n} punto${n > 1 ? 's' : ''}`,
     fixed: (v: string) => `fijo: ${v}`,
     clearPoints: 'Limpiar',

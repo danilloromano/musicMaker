@@ -5,6 +5,7 @@ import { MasterChain, ensureWorklets, workletsReady } from './master';
 import { activeLanes, audibleSet, outputOf, sendAmount, sendsOf, sidechainOf, speedChanges, valueAt } from './routing';
 import { SendReturn } from './sends';
 import { applyComp, applyEq, compOf, createEqNodes, eqOf } from './trackfx';
+import { fxLanes, withFxAuto } from './fxAuto';
 
 /**
  * Canal da mesa: entrada → (amp/pedais) → EQ → compressor → compensação → sidechain (duck) → volume →
@@ -66,6 +67,8 @@ export class Mixer {
   returnAnalysers = new Map<string, AnalyserNode>();
   /** automação agendada (tocando): os parâmetros automatizados não recebem o valor fixo */
   private automating = false;
+  /** tempo da música da última aplicação da automação dos efeitos (ver tickAuto) */
+  private autoBeat = 0;
   /** posição do cursor (parado): o valor das curvas de automação aqui */
   cursor = 0;
 
@@ -278,9 +281,11 @@ export class Mixer {
         const p = `send:${fx.id}`;
         if (!auto.has(p)) smooth(s.sends.get(fx.id)!.gain, value(p, sendAmount(t, fx.id)));
       }
-      applyEq(s.eq, eqOf(t.fx), true);
-      applyComp(s.comp, s.makeup, compOf(t.fx), true);
-      this.syncRig(s, t, bpm, !!this.frozenOf(project, t), project.key);
+      // efeitos com automação: tocando, no ponto em que a música está; parado, no cursor
+      const e = withFxAuto(t, this.automating ? this.autoBeat : this.cursor);
+      applyEq(s.eq, eqOf(e.fx), true);
+      applyComp(s.comp, s.makeup, compOf(e.fx), true);
+      this.syncRig(s, e, bpm, !!this.frozenOf(project, t), project.key);
       // wah automatizado: tocando, a curva agendada manda; parado, vale o ponto da curva no cursor
       const wah = activeLanes(t).find((l) => l.param === 'wah');
       s.rig?.wah.override(wah ? (this.automating ? 'scheduled' : valueAt(wah.points, this.cursor)) : undefined);
@@ -298,6 +303,7 @@ export class Mixer {
    */
   automate(project: Project, fromBeat: number, at: number, timeOf: (beat: number) => number) {
     this.automating = true;
+    this.tickAuto(project, fromBeat);
     const audible = audibleSet(project.tracks);
     for (const t of project.tracks) {
       const s = this.strips.get(t.id);
@@ -330,6 +336,24 @@ export class Mixer {
         p.setValueAtTime(conv(valueAt(l.points, fromBeat)), at);
         for (const pt of l.points) if (pt.beat > fromBeat) p.linearRampToValueAtTime(conv(pt.value), timeOf(pt.beat));
       }
+    }
+  }
+
+  /**
+   * Automação dos efeitos (EQ, compressor, amp e pedais) no tempo `beat`: eles não têm AudioParam para agendar a
+   * curva inteira, então ela é aplicada aos poucos — a cada ~25 ms tocando (engine.tick) e, offline, em pausas
+   * curtas da renderização. Só mexe nas trilhas que têm curva de efeito.
+   */
+  tickAuto(project: Project, beat: number) {
+    this.autoBeat = beat;
+    for (const t of project.tracks) {
+      if (!fxLanes(t).length) continue;
+      const s = this.strips.get(t.id);
+      if (!s) continue;
+      const e = withFxAuto(t, beat);
+      applyEq(s.eq, eqOf(e.fx), true);
+      applyComp(s.comp, s.makeup, compOf(e.fx), true);
+      this.syncRig(s, e, project.bpm, !!this.frozenOf(project, t), project.key);
     }
   }
 
