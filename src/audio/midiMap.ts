@@ -25,6 +25,7 @@ export const midiTarget = {
   recClip: (track: string, slot: number) => `rec:${track}:${slot}`,
   overdub: (clip: string) => `dub:${clip}`,
   stopAll: 'session:stop',
+  sessionRec: 'session:rec',
 };
 
 /** 'range' = valor contínuo (knob, fader); 'trigger' = ação a cada aperto (play, mute, disparar clipe). */
@@ -113,7 +114,10 @@ function trigger(target: string) {
   } else if (kind === 'rec') void engine.recordClip(id, +what);
   else if (kind === 'dub') engine.toggleOverdub(id);
   else if (kind === 'scene') engine.launchScene(+id);
-  else if (kind === 'session') engine.stopAllClips();
+  else if (kind === 'session') {
+    if (id === 'rec') engine.toggleSessionRec();
+    else engine.stopAllClips();
+  }
 }
 
 // ---------- Mensagens do controlador ----------

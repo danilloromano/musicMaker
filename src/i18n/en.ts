@@ -609,6 +609,8 @@ export const en: Messages = {
     overdub: 'Overdub',
     overdubTitle: 'Overdub: what you play (notes or the audio input) is added to this clip while it loops; each pass layers on top',
     overdubStop: 'Stop overdub',
+    recArrange: 'Record to timeline',
+    recArrangeTitle: 'When on, what the clips play (launching, switching and stopping clips and scenes) becomes timeline regions when you stop or turn it off, replacing what the tracks had there. Then just export. The timeline loop is off while recording.',
     newMidi: 'New MIDI clip',
     pasteRegion: (name: string) => `Paste "${name}" from the timeline`,
     edit: 'Edit notes',
@@ -619,7 +621,7 @@ export const en: Messages = {
     renamePrompt: 'Clip name',
     remove: 'Delete',
     noTracks: 'Create a track to start using the session.',
-    hint: 'Clips loop and always start on the next bar. They are not exported: the file comes from the timeline.',
+    hint: 'Clips loop and always start on the next bar. Exports come from the timeline: to export the session, turn on ● Record to timeline and play.',
   },
   midiLearn: {
     button: 'MIDI Learn',
