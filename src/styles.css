@@ -1199,7 +1199,7 @@ body.midi-learn [data-midi][data-midi-map]::after {
 /* gravar clipe na Session View */
 .sg-cell.sg-empty { position: relative; }
 .sg-rec {
-  position: absolute; inset: 0; margin: auto; width: 22px; height: 22px; padding: 0; border-radius: 50%;
+  position: absolute; left: 5px; top: 0; bottom: 0; margin: auto 0; width: 22px; height: 22px; padding: 0; border-radius: 50%;
   border: 1px solid transparent; background: transparent; color: #c0392b; font-size: 13px; line-height: 1; opacity: 0;
 }
 .sg-cell.sg-empty:hover .sg-rec, .sg-rec.armed { opacity: 0.55; }
@@ -1216,3 +1216,15 @@ body.midi-learn .sg-rec { opacity: 0.55; }
 @keyframes sg-rec-blink { 50% { background: rgba(192, 57, 43, 0.12); } }
 .sg-cell.sg-recording .sg-rec-bars { margin-left: auto; font: 10px var(--mono); color: rgba(255, 255, 255, 0.75); white-space: nowrap; }
 .sg-cell.sg-recording .sg-progress { background: #ff5a4a; }
+
+/* overdub num clipe MIDI */
+.sg-dub {
+  flex: none; width: 18px; height: 18px; padding: 0; border-radius: 50%; border: 1px solid transparent;
+  background: transparent; color: #c0392b; font-size: 11px; line-height: 1; opacity: 0;
+}
+.sg-cell.clip:hover .sg-dub, .sg-dub.on { opacity: 0.7; }
+.sg-dub:hover:not(:disabled), .sg-dub.on { opacity: 1 !important; border-color: #e74c3c; color: #ff5a4a; }
+.sg-dub.on { background: rgba(231, 76, 60, 0.2); }
+.sg-dub:disabled { opacity: 0 !important; }
+body.midi-learn .sg-dub { opacity: 0.7; }
+.sg-cell.clip.dubbing { box-shadow: inset 0 0 0 2px #e74c3c; }

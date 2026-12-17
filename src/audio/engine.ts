@@ -308,6 +308,7 @@ class Engine {
 
   stop() {
     this.pendingPlay++; // cancela um play que esperava os sons carregarem
+    this.stopOverdub();
     if (useStore.getState().clipRec) {
       if (this.playing) this.finishClipRecord();
       else this.cancelClipRecord();
@@ -740,6 +741,7 @@ class Engine {
     if (s.recording) return;
     const track = s.project.tracks.find((t) => t.id === trackId);
     if (!track || track.kind === 'bus') return;
+    this.stopOverdub();
     // a célula já tem clipe (ex.: o mesmo botão do controlador de novo): dispara o clipe
     const has = s.project.clips?.find((c) => c.trackId === trackId && c.slot === slot);
     if (has) return this.launchClip(trackId, has.id);
@@ -888,6 +890,65 @@ class Engine {
     if (done > cf) this.playClip(track, strip.input, made.id, cr.stopAt, cf, done, true);
   }
 
+  // ---------- Overdub num clipe MIDI (Session View) ----------
+
+  /** notas seguradas no overdub: posição no clipe, tempo contínuo em que começaram e força */
+  private dubHeld = new Map<number, { pos: number; cont: number; vel: number }>();
+  /** o overdub já guardou o "antes" no desfazer (só na primeira nota: overdub sem nota não vira passo) */
+  private dubSnapped = false;
+
+  /**
+   * Liga/desliga o overdub no clipe MIDI: as notas tocadas entram nele enquanto ele toca em loop (cada volta
+   * soma por cima). Se o clipe não está tocando, ele é disparado e o overdub vale quando ele entrar.
+   */
+  toggleOverdub(clipId: string) {
+    const s = useStore.getState();
+    const clip = s.project.clips?.find((c) => c.id === clipId);
+    if (!clip?.notes) return;
+    if (s.overdub?.clipId === clipId) return this.stopOverdub();
+    if (s.clipRec) return;
+    this.stopOverdub();
+    const p = s.session[clip.trackId];
+    if (!this.playing || p?.clip !== clipId || (p.next && p.next.clip !== clipId)) this.launchClip(clip.trackId, clipId);
+    this.dubSnapped = false;
+    useStore.getState().set({ overdub: { clipId }, selectedTrackId: clip.trackId, selectedRegionId: clipId, editingRegionId: clipId });
+  }
+
+  stopOverdub() {
+    const od = useStore.getState().overdub;
+    if (!od) return;
+    for (const pitch of [...this.dubHeld.keys()]) this.closeDubNote(pitch);
+    this.dubHeld.clear();
+    useStore.getState().set({ overdub: null });
+  }
+
+  /** Posição (em tempos, dentro do clipe) de uma nota tocada agora na trilha do overdub; null = fora dele. */
+  private dubPos(trackId: string): number | null {
+    const s = useStore.getState();
+    const clip = s.overdub && s.project.clips?.find((c) => c.id === s.overdub!.clipId);
+    if (!clip || clip.trackId !== trackId) return null;
+    return this.clipBeat(clip.id);
+  }
+
+  private addDubNote(n: Omit<Note, 'id'>) {
+    const s = useStore.getState();
+    const clip = s.overdub && s.project.clips?.find((c) => c.id === s.overdub!.clipId);
+    if (!clip?.notes) return;
+    if (!this.dubSnapped) {
+      s.snapshot(); // o overdub inteiro vira uma única etapa de desfazer
+      this.dubSnapped = true;
+    }
+    const len = clip.length;
+    s.updateRegion(clip.id, { notes: [...clip.notes, { ...n, id: uid(), duration: Math.max(0.05, Math.min(n.duration, len)) }] }, false);
+  }
+
+  private closeDubNote(pitch: number) {
+    const h = this.dubHeld.get(pitch);
+    if (!h) return;
+    this.dubHeld.delete(pitch);
+    this.addDubNote({ pitch, start: h.pos, duration: this.contBeat() - h.cont, velocity: h.vel });
+  }
+
   // ---------- Tocar ao vivo (teclado do PC, teclado na tela, MIDI) ----------
 
   noteOn(pitch: number, vel = 100, trackId = useStore.getState().selectedTrackId) {
@@ -902,15 +963,18 @@ class Engine {
     this.live.get(key)?.release(now);
     const recHere = s.recording?.trackId === track.id;
     const clipAt = this.clipRecBeat(track.id);
+    const dub = this.dubPos(track.id);
 
     if (track.kind === 'drums') {
       playDrum(this.ctx, strip.input, pitch, now, vel);
       if (recHere) this.recNotes.push({ id: uid(), pitch, start: this.getBeat(), duration: 0.25, velocity: vel });
       if (clipAt !== null) this.clipRecNotes.push({ id: uid(), pitch, start: clipAt, duration: 0.25, velocity: vel });
+      if (dub !== null) this.addDubNote({ pitch, start: dub, duration: 0.25, velocity: vel });
       return;
     }
     if (recHere) this.recHeld.set(pitch, { start: this.getBeat(), vel });
     if (clipAt !== null) this.clipRecHeld.set(pitch, { start: clipAt, vel });
+    if (dub !== null) this.dubHeld.set(pitch, { pos: dub, cont: this.contBeat(), vel });
     // arpejador ligado: a nota entra no acorde segurado e quem toca é o relógio do arpejo
     if (track.kind === 'instrument' && track.arp?.on) {
       if (this.arpTrack !== track.id) this.stopArp();
@@ -994,6 +1058,7 @@ class Engine {
     const key = `${trackId}:${pitch}`;
     this.live.get(key)?.release(this.ctx.currentTime);
     this.live.delete(key);
+    if (this.dubHeld.has(pitch) && useStore.getState().overdub) this.closeDubNote(pitch);
     const ch = this.clipRecHeld.get(pitch);
     const cr = useStore.getState().clipRec;
     if (ch && cr && trackId === cr.trackId) {
