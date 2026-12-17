@@ -23,6 +23,7 @@ export const midiTarget = {
   clip: (clip: string) => `clip:${clip}`,
   scene: (slot: number) => `scene:${slot}`,
   recClip: (track: string, slot: number) => `rec:${track}:${slot}`,
+  overdub: (clip: string) => `dub:${clip}`,
   stopAll: 'session:stop',
 };
 
@@ -110,6 +111,7 @@ function trigger(target: string) {
     const c = s.project.clips?.find((x) => x.id === id);
     if (c) engine.launchClip(c.trackId, c.id);
   } else if (kind === 'rec') void engine.recordClip(id, +what);
+  else if (kind === 'dub') engine.toggleOverdub(id);
   else if (kind === 'scene') engine.launchScene(+id);
   else if (kind === 'session') engine.stopAllClips();
 }

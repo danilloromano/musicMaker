@@ -29,6 +29,7 @@ export function SessionView() {
   const selectedId = useStore((s) => s.selectedRegionId);
   const selectedTrackId = useStore((s) => s.selectedTrackId);
   const clipRec = useStore((s) => s.clipRec);
+  const overdub = useStore((s) => s.overdub);
   const t = useT();
   const [menu, setMenu] = useState<Menu | null>(null);
 
@@ -189,7 +190,7 @@ export function SessionView() {
                 return (
                   <div
                     key={tr.id}
-                    className={`sg-cell clip ${state(c)} ${c.id === selectedId ? 'sel' : ''}`}
+                    className={`sg-cell clip ${state(c)} ${c.id === selectedId ? 'sel' : ''} ${overdub?.clipId === c.id ? 'dubbing' : ''}`}
                     style={{ ['--c' as string]: tr.color }}
                     onClick={() => select(c)}
                     onDoubleClick={() => engine.launchClip(tr.id, c.id)}
@@ -211,6 +212,21 @@ export function SessionView() {
                       ▶
                     </button>
                     <span className="sg-name">{c.name}</span>
+                    {c.notes && (
+                      <button
+                        className={`sg-dub ${overdub?.clipId === c.id ? 'on' : ''}`}
+                        data-midi={midiTarget.overdub(c.id)}
+                        title={overdub?.clipId === c.id ? t.session.overdubStop : t.session.overdubTitle}
+                        disabled={!!clipRec}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          engine.toggleOverdub(c.id);
+                        }}
+                        onDoubleClick={(e) => e.stopPropagation()}
+                      >
+                        ●
+                      </button>
+                    )}
                     <div
                       className="sg-progress"
                       ref={(el) => {
@@ -284,6 +300,11 @@ function ClipMenu({ clip, bb, close, onDuplicate }: { clip: Region; bb: number; 
   return (
     <>
       <button onClick={run(() => engine.launchClip(clip.trackId, clip.id))}>▶ {t.session.launch}</button>
+      {clip.notes && (
+        <button onClick={run(() => engine.toggleOverdub(clip.id))}>
+          {useStore.getState().overdub?.clipId === clip.id ? t.session.overdubStop : `● ${t.session.overdub}`}
+        </button>
+      )}
       {clip.notes && <button onClick={run(() => st.set({ editingRegionId: clip.id, bottomTab: 'editor' }))}>{t.session.edit}</button>}
       {clip.notes && (
         <div className="sg-menu-row">
