@@ -1237,3 +1237,16 @@ body.midi-learn .sg-dub { opacity: 0.7; }
 .sg-warp { cursor: pointer; color: var(--text); }
 .sg-warp em { flex: none; font-style: normal; font-size: 10px; color: var(--solo); }
 .sg-tempo { width: 62px; padding: 1px 4px; font: 11px var(--mono); }
+
+/* editor de marcadores de warp */
+.warp-modal { width: min(1100px, calc(100vw - 60px)); }
+.warp-tools { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 12px; color: var(--dim); }
+.warp-tools button { font-size: 12px; padding: 3px 10px; }
+.warp-tools button.on { border-color: var(--accent); color: var(--accent); }
+.warp-sep { width: 1px; height: 18px; background: var(--line); margin: 0 4px; }
+.warp-status { margin-left: auto; font: 11px var(--mono); color: var(--solo); }
+.warp-canvas { position: relative; background: var(--well); border: 1px solid var(--line); overflow: hidden; }
+.warp-canvas canvas { display: block; touch-action: none; }
+.warp-playhead { position: absolute; left: 0; top: 0; bottom: 0; width: 1px; background: var(--accent); pointer-events: none; display: none; }
+.warp-hint { margin: 0; font-size: 11px; color: var(--dim); }
+.sg-warp-open { text-align: left; }

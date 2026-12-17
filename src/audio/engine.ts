@@ -15,6 +15,7 @@ import { Held, arpStep, playedNotes } from './arp';
 import { withLoading } from '../loading';
 import { addRecordedTakes, trackTakes } from './takes';
 import { SessionMute, SessionSeg, writeSessionTake } from './sessionRecord';
+import { applyWarped, needsWarp, renderWarp, warpId } from './warp';
 import { IrEntry, addIrFiles, loadIrBuffer } from './irLibrary';
 import { applyStretched, needsStretch, retimeAudio, stretchBuffer, stretchedId } from './tempo';
 import { micSettingsPath } from '../platform';
@@ -200,6 +201,28 @@ class Engine {
           apply();
         })
         .catch((e) => console.warn('Não foi possível ajustar o áudio ao andamento', e))
+        .finally(() => this.stretchJobs.delete(id));
+      this.stretchJobs.set(id, job);
+      fresh.push(job);
+    }
+    // clipes com marcadores de warp: o áudio é renderizado trecho a trecho a partir do original
+    for (const r of p.clips ?? []) {
+      if (!r.warp || !needsWarp(r, p.bpm)) continue;
+      const id = warpId(r.warp, p.bpm);
+      const apply = () => useStore.getState().update((pr) => applyWarped(pr, id), false);
+      if (this.buffers.has(id)) {
+        apply();
+        continue;
+      }
+      const orig = this.buffers.get(r.warp.src);
+      if (this.stretchJobs.has(id) || !orig) continue;
+      const job = renderWarp(orig, r.warp.markers, p.bpm)
+        .then((buf) => {
+          this.buffers.set(id, buf);
+          void saveBufferLocal(id, buf);
+          apply();
+        })
+        .catch((e) => console.warn('Não foi possível aplicar os marcadores de warp', e))
         .finally(() => this.stretchJobs.delete(id));
       this.stretchJobs.set(id, job);
       fresh.push(job);
@@ -1084,7 +1107,7 @@ class Engine {
     this.buffers.set(bufferId, out);
     void saveBufferLocal(bufferId, out);
     // o áudio somado passa a ser o original do clipe (no andamento atual): um BPM novo estica a partir dele
-    s.updateRegion(clip.id, { bufferId, offset: 0, duration: n / sr, src: undefined, bufRatio: undefined }, false);
+    s.updateRegion(clip.id, { bufferId, offset: 0, duration: n / sr, src: undefined, bufRatio: undefined, warp: undefined }, false);
 
     // a volta que já está tocando passa para o áudio novo no mesmo ponto: a camada nova já toca nela
     const st = useStore.getState().session[clip.trackId];

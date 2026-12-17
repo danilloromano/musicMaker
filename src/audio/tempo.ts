@@ -24,6 +24,7 @@ export function retimeAudio(p: Project, bpm: number): Project {
   const f = p.bpm / bpm; // segundos novos por segundo antigo
   const fix = (r: Region): Region => {
     if (!r.bufferId || r.fixedTempo) return r;
+    if (r.warp) return { ...r, duration: (r.duration ?? 0) * f, fadeIn: r.fadeIn && r.fadeIn * f, fadeOut: r.fadeOut && r.fadeOut * f };
     return {
       ...r,
       offset: (r.offset ?? 0) * f,
@@ -84,7 +85,14 @@ export async function stretchBuffer(buf: AudioBuffer, ratio: number): Promise<Au
 const RATIO_MIN = 0.25, RATIO_MAX = 4;
 
 /** Quanto o áudio da região está esticado em relação ao original (1 = velocidade natural). */
-export const regionRatio = (r: Region) => r.src?.ratio ?? 1;
+export function regionRatio(r: Region): number {
+  if (r.warp) {
+    // com marcadores: a média (tempo que o clipe dura ÷ trecho do original que ele toca)
+    const m = r.warp.markers;
+    return (r.duration ?? 0) / Math.max(1e-6, m[m.length - 1].t - m[0].t);
+  }
+  return r.src?.ratio ?? 1;
+}
 
 /**
  * Andamento original do áudio da região: o BPM em que ele toca na velocidade natural, com os mesmos tempos
@@ -101,6 +109,11 @@ export function setRatio(r: Region, ratio: number): Region {
   ratio = Math.min(RATIO_MAX, Math.max(RATIO_MIN, ratio));
   const f = ratio / regionRatio(r);
   if (Math.abs(f - 1) < 1e-9) return r;
+  if (r.warp) {
+    // com marcadores: todos os tempos esticam juntos (o desenho do warp fica, só muda a escala)
+    const w = r.warp;
+    return { ...r, duration: (r.duration ?? 0) * f, fadeIn: r.fadeIn && r.fadeIn * f, fadeOut: r.fadeOut && r.fadeOut * f, warp: { ...w, markers: w.markers.map((m) => ({ ...m, beat: m.beat * f })) } };
+  }
   return {
     ...r,
     offset: (r.offset ?? 0) * f,
