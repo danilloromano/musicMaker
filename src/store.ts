@@ -51,6 +51,16 @@ export function savePref(key: string, value: string) {
 
 export type BottomTab = 'editor' | 'fx' | 'amp' | 'loops' | 'keys' | 'audio' | 'mixer' | 'master' | 'tab';
 
+/**
+ * Clipe tocando numa trilha da Session View: `clip` (null = nenhum) desde `at` (tempo contínuo da reprodução, que
+ * não volta no loop; ver engine.contBeat) e a troca pedida para o próximo compasso (`next.at` = -1: no play).
+ */
+export interface ClipPlay {
+  clip: string | null;
+  at: number;
+  next?: { clip: string | null; at: number };
+}
+
 interface State {
   project: Project;
   past: Project[];
@@ -66,6 +76,14 @@ interface State {
   recording: { trackId: string; startBeat: number; punch?: { start: number; end: number } } | null;
   ppb: number; // pixels por tempo na timeline
   bottomTab: BottomTab;
+  /** tela principal: timeline (arranjo) ou grade de clipes (sessão); preferência lembrada */
+  view: 'arrange' | 'session';
+  /** clipes tocando e trocas pedidas, por trilha (só durante a reprodução; não vai no projeto) */
+  session: Record<string, ClipPlay>;
+  /** MIDI learn: modo ligado e o parâmetro escolhido esperando o controlador (ver audio/midiMap.ts) */
+  midiLearn: { on: boolean; target: string | null };
+  /** quantos controladores MIDI estão conectados (só no app desktop) */
+  midiInputs: number;
   /** painel lateral da letra aberto (preferência, lembrada entre sessões) */
   lyricsOpen: boolean;
   countIn: boolean; // 4 cliques de contagem antes de gravar
@@ -183,6 +201,10 @@ export const useStore = create<State>((set, get) => ({
   recording: null,
   ppb: 24,
   bottomTab: 'loops',
+  view: pref('mm.view') === 'session' ? 'session' : 'arrange',
+  session: {},
+  midiLearn: { on: false, target: null },
+  midiInputs: 0,
   lyricsOpen: pref('mm.lyricsOpen') === '1',
   // ligada por padrão; só fica desligada se o usuário desligou
   countIn: pref('mm.countIn') !== '0',
@@ -280,6 +302,7 @@ export const useStore = create<State>((set, get) => ({
       tracks: p.tracks.filter((t) => t.id !== id),
       regions: p.regions.filter((r) => r.trackId !== id),
       takes: p.takes?.filter((r) => r.trackId !== id),
+      clips: p.clips?.filter((r) => r.trackId !== id),
     }));
     const s = get();
     if (s.selectedTrackId === id) set({ selectedTrackId: s.project.tracks[0]?.id ?? null });
@@ -291,11 +314,17 @@ export const useStore = create<State>((set, get) => ({
     return region;
   },
 
+  // valem para as regiões da timeline e para os clipes da Session View (os editores servem aos dois)
   updateRegion: (id, patch, history = true) =>
-    get().update((p) => ({ ...p, regions: p.regions.map((r) => (r.id === id ? fitFades({ ...r, ...patch }) : r)) }), history),
+    get().update((p) => {
+      const fix = (r: Region) => (r.id === id ? fitFades({ ...r, ...patch }) : r);
+      return p.clips?.some((c) => c.id === id) ? { ...p, clips: p.clips.map(fix) } : { ...p, regions: p.regions.map(fix) };
+    }, history),
 
   removeRegion: (id) => {
-    get().update((p) => ({ ...p, regions: p.regions.filter((r) => r.id !== id) }));
+    get().update((p) =>
+      p.clips?.some((c) => c.id === id) ? { ...p, clips: p.clips.filter((c) => c.id !== id) } : { ...p, regions: p.regions.filter((r) => r.id !== id) },
+    );
     const s = get();
     set({
       selectedRegionId: s.selectedRegionId === id ? null : s.selectedRegionId,
@@ -441,3 +470,9 @@ export const useStore = create<State>((set, get) => ({
 
   setNotes: (regionId, notes, history = true) => get().updateRegion(regionId, { notes }, history),
 }));
+
+/** Troca a tela principal (arranjo ou sessão) e lembra a escolha. */
+export function setView(view: 'arrange' | 'session') {
+  useStore.getState().set({ view });
+  savePref('mm.view', view);
+}

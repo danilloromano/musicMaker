@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { engine, renderWav } from '../audio/engine';
 import { masterOf } from '../audio/master';
 import { download, openProjectFile, saveProjectFile } from '../audio/persist';
-import { defaultProject, savePref, useStore } from '../store';
+import { defaultProject, savePref, setView, useStore } from '../store';
 import { KEY_LETTERS, barBeatLabel, barBeats, keyLabel } from '../types';
 import { LANGS, Lang, useLang, useT } from '../i18n';
 import { importFiles } from '../audio/importFiles';
@@ -14,6 +14,7 @@ import { exportMidi } from '../audio/midiProject';
 import { SongGenModal } from './SongGenModal';
 import { redoShortcut, shortcut } from '../platform';
 import { retimeAudio } from '../audio/tempo';
+import { midiTarget } from '../audio/midiMap';
 
 export function saveProject() {
   saveProjectFile(useStore.getState().project, engine.buffers);
@@ -29,6 +30,8 @@ export function Transport() {
   const countIn = useStore((s) => s.countIn);
   const loopOn = useStore((s) => !!s.project.loop?.on);
   const lyricsOpen = useStore((s) => s.lyricsOpen);
+  const view = useStore((s) => s.view);
+  const midiLearn = useStore((s) => s.midiLearn.on);
   const st = useStore.getState();
   const t = useT();
   const lang = useLang((s) => s.lang);
@@ -91,16 +94,21 @@ export function Transport() {
       />
       <div className="group">
         <button className="tbtn" title={t.transport.toStart} onClick={() => engine.seek(0)}>⏮</button>
-        <button className={`tbtn ${playing ? 'on' : ''}`} title={t.transport.playStop} onClick={() => engine.toggle()}>
+        <button data-midi={midiTarget.play} className={`tbtn ${playing ? 'on' : ''}`} title={t.transport.playStop} onClick={() => engine.toggle()}>
           {playing ? '■' : '▶'}
         </button>
         <button
           className={`tbtn rec ${recording ? 'on' : ''}`}
+          data-midi={midiTarget.record}
           title={t.transport.record}
           onClick={() => void engine.toggleRecord()}
         >
           ●
         </button>
+      </div>
+      <div className="group view-switch" title={t.session.viewTitle}>
+        <button className={view === 'arrange' ? 'on' : ''} onClick={() => setView('arrange')}>{t.session.arrange}</button>
+        <button className={view === 'session' ? 'on' : ''} onClick={() => setView('session')}>{t.session.session}</button>
       </div>
       <div className="lcd">
         <div><span className="lcd-big" ref={lcd}>1.1</span><small>{t.transport.bar}</small></div>
@@ -118,6 +126,7 @@ export function Transport() {
       </div>
       <button
         className={project.metronome ? 'toggle on' : 'toggle'}
+        data-midi={midiTarget.metronome}
         title={t.transport.metronomeTitle}
         onClick={() => st.update((p) => ({ ...p, metronome: !p.metronome }), false)}
       >
@@ -143,6 +152,7 @@ export function Transport() {
       </button>
       <button
         className={loopOn ? 'toggle on' : 'toggle'}
+        data-midi={midiTarget.loop}
         title={t.transport.loopTitle}
         onClick={() => st.toggleLoop(engine.getBeat())}
       >
@@ -161,7 +171,14 @@ export function Transport() {
       >
         <span className="ico">📝</span><span className="lbl"> {t.transport.lyrics}</span>
       </button>
-      {tuner && <TunerModal onClose={() => setTuner(false)} />}
+      <button
+        className={midiLearn ? 'toggle on' : 'toggle'}
+        title={t.midiLearn.buttonTitle}
+        onClick={() => st.set({ midiLearn: { on: !midiLearn, target: null } })}
+      >
+        <span className="ico">🎛</span><span className="lbl"> {t.midiLearn.button}</span>
+      </button>
+      {tuner &&<TunerModal onClose={() => setTuner(false)} />}
       {gen && <SongGenModal onClose={() => setGen(false)} />}
       <select
         className="key-select"

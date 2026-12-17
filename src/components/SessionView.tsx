@@ -1,0 +1,262 @@
+// Session View: grade de clipes (trilhas × cenas). Cada clipe toca em repetição quando disparado e entra sempre no
+// próximo compasso; disparar uma cena toca a linha inteira. Os clipes são regiões guardadas em Project.clips e
+// abrem no mesmo Piano Roll da timeline. A reprodução fica no motor (engine.launchClip, launchScene…).
+import { Fragment, useEffect, useRef, useState } from 'react';
+import { engine } from '../audio/engine';
+import { midiTarget } from '../audio/midiMap';
+import { useStore } from '../store';
+import { Region, Track, barBeats, regionLen, sceneCount, uid } from '../types';
+import { useT } from '../i18n';
+import { KIND_ICON, useRaf } from './ui';
+
+const LENGTHS = [1, 2, 4, 8];
+const NEW_CLIP_BARS = 2;
+
+interface Menu {
+  x: number;
+  y: number;
+  track: Track;
+  slot: number;
+  clip?: Region;
+}
+
+const isMidi = (t: Track) => t.kind === 'instrument' || t.kind === 'drums';
+
+export function SessionView() {
+  const project = useStore((s) => s.project);
+  const session = useStore((s) => s.session);
+  const playing = useStore((s) => s.playing);
+  const selectedId = useStore((s) => s.selectedRegionId);
+  const selectedTrackId = useStore((s) => s.selectedTrackId);
+  const t = useT();
+  const [menu, setMenu] = useState<Menu | null>(null);
+
+  const tracks = project.tracks.filter((x) => x.kind !== 'bus');
+  const rows = sceneCount(project);
+  const bb = barBeats(project);
+  const clips = project.clips ?? [];
+  const clipAt = (trackId: string, slot: number) => clips.find((c) => c.trackId === trackId && c.slot === slot);
+
+  // barra de progresso de cada clipe tocando (atualizada a cada quadro, sem re-renderizar)
+  const bars = useRef(new Map<string, HTMLDivElement>());
+  useRaf(() => {
+    for (const [id, el] of bars.current) {
+      const c = useStore.getState().project.clips?.find((x) => x.id === id);
+      const b = engine.clipBeat(id);
+      const len = c ? regionLen(c, useStore.getState().project.bpm) : 0;
+      el.style.width = b === null || !len ? '0' : `${(b / len) * 100}%`;
+    }
+  });
+
+  useEffect(() => {
+    if (!menu) return;
+    const close = () => setMenu(null);
+    window.addEventListener('pointerdown', close);
+    window.addEventListener('blur', close);
+    return () => {
+      window.removeEventListener('pointerdown', close);
+      window.removeEventListener('blur', close);
+    };
+  }, [menu]);
+
+  const st = useStore.getState();
+  const select = (c: Region) => {
+    st.set({ selectedRegionId: c.id, selectedTrackId: c.trackId });
+    if (c.notes) st.set({ editingRegionId: c.id, bottomTab: 'editor' });
+  };
+  const addClip = (clip: Omit<Region, 'id'>) => {
+    const c = { ...clip, id: uid() };
+    st.update((p) => ({ ...p, clips: [...(p.clips ?? []), c] }));
+    select(c);
+    return c;
+  };
+  const newMidiClip = (track: Track, slot: number) =>
+    addClip({ trackId: track.id, name: t.session.clipName(clips.filter((c) => c.trackId === track.id).length + 1), start: 0, length: NEW_CLIP_BARS * bb, notes: [], slot });
+  const freeSlotBelow = (trackId: string, from: number) => {
+    let s = from + 1;
+    while (clipAt(trackId, s)) s++;
+    return s;
+  };
+  const growScenes = (slot: number) => {
+    if (slot + 1 > rows) st.update((p) => ({ ...p, scenes: slot + 1 }), false);
+  };
+
+  /** Região da timeline selecionada que pode virar clipe nesta trilha. */
+  const pasteable = (track: Track) => project.regions.find((r) => r.id === selectedId && r.trackId === track.id);
+
+  const pasteRegion = (track: Track, slot: number, r: Region) =>
+    addClip({ ...r, trackId: track.id, start: 0, slot, take: undefined, notes: r.notes?.map((n) => ({ ...n, id: uid() })) });
+
+  if (!tracks.length) return <div className="session empty-note">{t.session.noTracks}</div>;
+
+  const state = (c: Region) => {
+    const p = session[c.trackId];
+    if (!p) return '';
+    if (p.next && p.next.clip === c.id) return 'queued';
+    if (p.clip === c.id) return p.next ? 'playing leaving' : 'playing';
+    return '';
+  };
+
+  return (
+    <div className="session">
+      <div className="session-bar">
+        <button data-midi={midiTarget.stopAll} onClick={() => engine.stopAllClips()} title={t.session.stopAllTitle} disabled={!playing}>■ {t.session.stopAll}</button>
+        <button onClick={() => engine.backToArrangement()} title={t.session.backToArrangeTitle} disabled={!playing}>⤺ {t.session.backToArrange}</button>
+        <span className="session-hint">{t.session.hint}</span>
+      </div>
+      <div className="session-scroll">
+        <div className="session-grid" style={{ gridTemplateColumns: `96px repeat(${tracks.length}, minmax(130px, 170px))` }}>
+          <div className="sg-corner" />
+          {tracks.map((tr) => (
+            <div
+              key={tr.id}
+              className={`sg-head ${tr.id === selectedTrackId ? 'sel' : ''}`}
+              style={{ ['--c' as string]: tr.color }}
+              onClick={() => st.set({ selectedTrackId: tr.id })}
+              title={tr.name}
+            >
+              <span>{KIND_ICON[tr.kind]}</span> {tr.name}
+            </div>
+          ))}
+
+          {Array.from({ length: rows }, (_, slot) => (
+            <Fragment key={slot}>
+              <button className="sg-scene" data-midi={midiTarget.scene(slot)} title={t.session.launchScene} onClick={() => engine.launchScene(slot)}>
+                ▶ {t.session.scene(slot + 1)}
+              </button>
+              {tracks.map((tr) => {
+                const c = clipAt(tr.id, slot);
+                if (!c)
+                  return (
+                    <div
+                      key={tr.id}
+                      className="sg-cell sg-empty"
+                      title={isMidi(tr) ? t.session.emptyMidiHint : t.session.emptyAudioHint}
+                      onDoubleClick={() => isMidi(tr) && newMidiClip(tr, slot)}
+                      onContextMenu={(e) => {
+                        e.preventDefault();
+                        setMenu({ x: e.clientX, y: e.clientY, track: tr, slot });
+                      }}
+                    />
+                  );
+                return (
+                  <div
+                    key={tr.id}
+                    className={`sg-cell clip ${state(c)} ${c.id === selectedId ? 'sel' : ''}`}
+                    style={{ ['--c' as string]: tr.color }}
+                    onClick={() => select(c)}
+                    onDoubleClick={() => engine.launchClip(tr.id, c.id)}
+                    onContextMenu={(e) => {
+                      e.preventDefault();
+                      select(c);
+                      setMenu({ x: e.clientX, y: e.clientY, track: tr, slot, clip: c });
+                    }}
+                  >
+                    <button
+                      className="sg-launch"
+                      data-midi={midiTarget.clip(c.id)}
+                      title={t.session.launch}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        engine.launchClip(tr.id, c.id);
+                      }}
+                    >
+                      ▶
+                    </button>
+                    <span className="sg-name">{c.name}</span>
+                    <div
+                      className="sg-progress"
+                      ref={(el) => {
+                        if (el) bars.current.set(c.id, el);
+                        else bars.current.delete(c.id);
+                      }}
+                    />
+                  </div>
+                );
+              })}
+            </Fragment>
+          ))}
+
+          <button className="sg-scene add" onClick={() => st.update((p) => ({ ...p, scenes: rows + 1 }), false)}>{t.session.addScene}</button>
+          {tracks.map((tr) => (
+            <button
+              key={tr.id}
+              className={`sg-stop ${session[tr.id]?.clip ? 'live' : ''}`}
+              title={t.session.stopTrack}
+              disabled={!playing}
+              onClick={() => engine.launchClip(tr.id, null)}
+            >
+              ■
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {menu && (
+        <div className="sg-menu" style={{ left: menu.x, top: menu.y }} onPointerDown={(e) => e.stopPropagation()}>
+          {menu.clip ? (
+            <ClipMenu
+              clip={menu.clip}
+              bb={bb}
+              close={() => setMenu(null)}
+              onDuplicate={() => {
+                const slot = freeSlotBelow(menu.track.id, menu.slot);
+                growScenes(slot);
+                pasteRegion(menu.track, slot, menu.clip!);
+              }}
+            />
+          ) : (
+            <>
+              {isMidi(menu.track) && (
+                <button onClick={() => { newMidiClip(menu.track, menu.slot); setMenu(null); }}>{t.session.newMidi}</button>
+              )}
+              {(() => {
+                const r = pasteable(menu.track);
+                return (
+                  <button disabled={!r} onClick={() => { if (r) pasteRegion(menu.track, menu.slot, r); setMenu(null); }}>
+                    {t.session.pasteRegion(r?.name ?? '…')}
+                  </button>
+                );
+              })()}
+            </>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function ClipMenu({ clip, bb, close, onDuplicate }: { clip: Region; bb: number; close: () => void; onDuplicate: () => void }) {
+  const t = useT();
+  const st = useStore.getState();
+  const run = (fn: () => void) => () => {
+    fn();
+    close();
+  };
+  return (
+    <>
+      <button onClick={run(() => engine.launchClip(clip.trackId, clip.id))}>▶ {t.session.launch}</button>
+      {clip.notes && <button onClick={run(() => st.set({ editingRegionId: clip.id, bottomTab: 'editor' }))}>{t.session.edit}</button>}
+      {clip.notes && (
+        <div className="sg-menu-row">
+          <span>{t.session.length}</span>
+          {LENGTHS.map((n) => (
+            <button key={n} className={Math.abs(clip.length - n * bb) < 1e-6 ? 'on' : ''} title={t.session.bars(n)} onClick={run(() => st.updateRegion(clip.id, { length: n * bb }))}>
+              {n}
+            </button>
+          ))}
+        </div>
+      )}
+      <button onClick={run(onDuplicate)}>{t.session.duplicate}</button>
+      <button
+        onClick={run(() => {
+          const name = prompt(t.session.renamePrompt, clip.name);
+          if (name?.trim()) st.updateRegion(clip.id, { name: name.trim() });
+        })}
+      >
+        {t.session.rename}
+      </button>
+      <button className="danger" onClick={run(() => st.removeRegion(clip.id))}>{t.session.remove}</button>
+    </>
+  );
+}

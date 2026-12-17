@@ -10,6 +10,8 @@ interface Props {
   size?: number;
   /** texto do valor (padrão: escala 0–10) */
   fmt?: (v: number) => string;
+  /** alvo do MIDI learn (ver audio/midiMap.ts) */
+  midi?: string;
 }
 
 const clamp = (v: number) => Math.min(1, Math.max(0, v));
@@ -19,7 +21,7 @@ const DRAG_PX = 160; // arrastar 160 px vai do mínimo ao máximo (com Shift, 4x
  * Botão giratório de pedal. Arraste para cima/baixo, use a roda do mouse ou as setas do teclado;
  * duplo clique volta ao valor padrão. Cada gesto vira uma única etapa de desfazer.
  */
-export function RotaryKnob({ label, value, onChange, reset, size = 34, fmt = (v) => (v * 10).toFixed(1) }: Props) {
+export function RotaryKnob({ label, value, onChange, reset, size = 34, fmt = (v) => (v * 10).toFixed(1), midi }: Props) {
   const ref = useRef<HTMLDivElement>(null);
   const [active, setActive] = useState(false);
   const t = useT();
@@ -90,7 +92,7 @@ export function RotaryKnob({ label, value, onChange, reset, size = 34, fmt = (v)
   };
 
   return (
-    <div className={`rknob ${active ? 'active' : ''}`}>
+    <div className={`rknob ${active ? 'active' : ''}`} data-midi={midi}>
       <div
         ref={ref}
         className="rknob-dial"
