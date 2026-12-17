@@ -5,8 +5,7 @@ import { Fragment, useEffect, useRef, useState } from 'react';
 import { engine } from '../audio/engine';
 import { midiTarget } from '../audio/midiMap';
 import { fitBeats, guessBars, needsStretch, originalTempo, setOriginalTempo, setRatio } from '../audio/tempo';
-import { clearWarp, initWarp, needsWarp } from '../audio/warp';
-import { WarpEditor } from './WarpEditor';
+import { clearWarp, needsWarp, rebaseWarp } from '../audio/warp';
 import { useStore } from '../store';
 import { Region, Track, barBeats, regionLen, sceneCount, uid } from '../types';
 import { useT } from '../i18n';
@@ -34,7 +33,6 @@ export function SessionView() {
   const clipRec = useStore((s) => s.clipRec);
   const overdub = useStore((s) => s.overdub);
   const sessionRec = useStore((s) => s.sessionRec);
-  const warpEditId = useStore((s) => s.warpEditId);
   const t = useT();
   const [menu, setMenu] = useState<Menu | null>(null);
 
@@ -268,8 +266,6 @@ export function SessionView() {
         </div>
       </div>
 
-      {warpEditId && <WarpEditor clipId={warpEditId} onClose={() => useStore.getState().set({ warpEditId: null })} />}
-
       {menu && (
         <div className="sg-menu" style={{ left: menu.x, top: menu.y }} onPointerDown={(e) => e.stopPropagation()}>
           {menu.clip ? (
@@ -371,7 +367,7 @@ function WarpControls({ clipId, bb, close }: { clipId: string; bb: number; close
         <input
           type="checkbox"
           checked={warp}
-          onChange={(e) => (e.target.checked ? put({ ...clip, fixedTempo: undefined }) : put({ ...setRatio(clearWarp(clip), 1), fixedTempo: true }))}
+          onChange={(e) => (e.target.checked ? put({ ...clip, fixedTempo: undefined }) : put({ ...setRatio(clearWarp(clip, bpm), 1), fixedTempo: true }))}
         />
         <span>{t.session.warp}</span>
         {(needsStretch(clip) || needsWarp(clip, bpm)) && <em>{t.session.stretching}</em>}
@@ -411,7 +407,7 @@ function WarpControls({ clipId, bb, close }: { clipId: string; bb: number; close
             className="sg-warp-open"
             title={t.session.markersTitle}
             onClick={() => {
-              if (!clip.warp) put(initWarp(clip, bpm));
+              put(rebaseWarp(clip, bpm));
               useStore.getState().set({ warpEditId: clip.id });
               close();
             }}

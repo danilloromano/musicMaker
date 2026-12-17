@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from 'react';
 import { engine } from '../audio/engine';
 import { addMarker, markTransients, moveMarker, needsWarp, quantizeMarkers, removeMarker, timeAtBeat } from '../audio/warp';
 import { useStore } from '../store';
-import { Region, barBeats } from '../types';
+import { Region, barBeats, findRegion } from '../types';
 import { useT } from '../i18n';
 import { useRaf } from './ui';
 
@@ -15,7 +15,7 @@ const HANDLE = 14; // faixa de cima, onde ficam as alças dos marcadores
 const GRIDS = [1, 0.5, 0.25];
 
 export function WarpEditor({ clipId, onClose }: { clipId: string; onClose: () => void }) {
-  const clip = useStore((s) => s.project.clips?.find((c) => c.id === clipId));
+  const clip = useStore((s) => findRegion(s.project, clipId));
   const project = useStore((s) => s.project);
   const color = useStore((s) => s.project.tracks.find((t) => t.id === clip?.trackId)?.color ?? '#7aa2ff');
   const t = useT();
@@ -53,7 +53,7 @@ export function WarpEditor({ clipId, onClose }: { clipId: string; onClose: () =>
       } else if (e.key === 'Delete' || e.key === 'Backspace') {
         e.stopImmediatePropagation();
         e.preventDefault();
-        const c = useStore.getState().project.clips?.find((x) => x.id === clipId);
+        const c = findRegion(useStore.getState().project, clipId);
         const i = hoverRef.current;
         if (c && i !== null) useStore.getState().updateRegion(c.id, removeMarker(c, i, useStore.getState().project.bpm));
       }
@@ -133,7 +133,14 @@ export function WarpEditor({ clipId, onClose }: { clipId: string; onClose: () =>
   useRaf(() => {
     const el = playhead.current;
     if (!el) return;
-    const b = engine.clipBeat(clipId);
+    // clipe: posição na volta; região da timeline: cursor da música dentro dela
+    const r = findRegion(useStore.getState().project, clipId);
+    let b: number | null = null;
+    if (r?.slot !== undefined) b = engine.clipBeat(clipId);
+    else if (r && useStore.getState().playing) {
+      const x = engine.getBeat() - r.start;
+      b = x >= 0 && x < ((r.duration ?? 0) * useStore.getState().project.bpm) / 60 ? x : null;
+    }
     el.style.display = b === null ? 'none' : 'block';
     if (b !== null) el.style.transform = `translateX(${b * ppb}px)`;
   });
@@ -141,7 +148,7 @@ export function WarpEditor({ clipId, onClose }: { clipId: string; onClose: () =>
   if (!clip?.warp || !markers) return null;
   const st = useStore.getState();
   const put = (r: Region, history = true) => st.updateRegion(clip.id, r, history);
-  const live = () => useStore.getState().project.clips?.find((c) => c.id === clipId);
+  const live = () => findRegion(useStore.getState().project, clipId);
   const beatOf = (e: { clientX: number }) => (e.clientX - canvas.current!.getBoundingClientRect().left) / ppb;
   const near = (e: { clientX: number }) => {
     const x = e.clientX - canvas.current!.getBoundingClientRect().left;

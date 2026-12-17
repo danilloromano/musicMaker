@@ -205,10 +205,13 @@ class Engine {
       this.stretchJobs.set(id, job);
       fresh.push(job);
     }
-    // clipes com marcadores de warp: o áudio é renderizado trecho a trecho a partir do original
-    for (const r of p.clips ?? []) {
+    // regiões e clipes com marcadores de warp: o áudio é renderizado trecho a trecho a partir do original
+    const warped = new Set<string>();
+    for (const r of [...p.regions, ...(p.takes ?? []), ...(p.clips ?? [])]) {
       if (!r.warp || !needsWarp(r, p.bpm)) continue;
       const id = warpId(r.warp, p.bpm);
+      if (warped.has(id)) continue; // pedaços da mesma região dividida usam o mesmo áudio
+      warped.add(id);
       const apply = () => useStore.getState().update((pr) => applyWarped(pr, id), false);
       if (this.buffers.has(id)) {
         apply();

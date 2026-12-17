@@ -42,10 +42,14 @@ export function warpId(w: NonNullable<Region['warp']>, bpm: number): string {
 /** O clipe espera um áudio renderizado que ainda não está nele. */
 export const needsWarp = (r: Region, bpm: number) => !!r.warp && r.bufferId !== warpId(r.warp, bpm);
 
-/** Põe, nas regiões que esperavam por ele, o áudio renderizado `id` (o trecho todo, a partir do começo). */
+/**
+ * Põe, nas regiões que esperavam por ele, o áudio renderizado `id`. O áudio cobre do primeiro ao último marcador;
+ * `offset`/`duration` da região são a janela dele que toca (uma região da timeline pode ter sido aparada ou
+ * dividida), por isso não mudam aqui.
+ */
 export function applyWarped(p: Project, id: string): Project {
-  const fix = (r: Region): Region => (r.warp && r.bufferId !== id && warpId(r.warp, p.bpm) === id ? { ...r, bufferId: id, offset: 0 } : r);
-  return { ...p, clips: p.clips?.map(fix) };
+  const fix = (r: Region): Region => (r.warp && r.bufferId !== id && warpId(r.warp, p.bpm) === id ? { ...r, bufferId: id } : r);
+  return { ...p, regions: p.regions.map(fix), takes: p.takes?.map(fix), clips: p.clips?.map(fix) };
 }
 
 /** Clipe com marcadores, a partir do jeito que ele toca agora (esticado por igual): dois marcadores, nas pontas. */
@@ -55,15 +59,35 @@ export function initWarp(r: Region, bpm: number): Region {
   const t0 = (r.offset ?? 0) / ratio;
   const t1 = ((r.offset ?? 0) + (r.duration ?? 0)) / ratio;
   const len = ((r.duration ?? 0) * bpm) / 60;
-  return { ...r, src: undefined, bufRatio: undefined, warp: { src: r.src?.bufferId ?? r.bufferId, markers: [{ t: t0, beat: 0 }, { t: t1, beat: len }] } };
+  // offset 0: a janela é o áudio renderizado inteiro (até ele ficar pronto, toca o original por um instante)
+  const src = r.src?.bufferId ?? r.bufferId;
+  return { ...r, bufferId: src, offset: 0, src: undefined, bufRatio: undefined, fixedTempo: undefined, warp: { src, markers: [{ t: t0, beat: 0 }, { t: t1, beat: len }] } };
 }
 
-/** Tira os marcadores: o clipe volta a ser um trecho do original esticado por igual (como soava na média). */
-export function clearWarp(r: Region): Region {
+/**
+ * Prepara a região para editar os marcadores: sem marcadores, cria os das pontas; com marcadores mas aparada ou
+ * dividida (tocando só uma janela do áudio renderizado), os marcadores passam a ser os dessa janela.
+ */
+export function rebaseWarp(r: Region, bpm: number): Region {
+  if (!r.warp) return initWarp(r, bpm);
+  const m = r.warp.markers;
+  const spb = 60 / bpm;
+  const b0 = (r.offset ?? 0) / spb, b1 = b0 + (r.duration ?? 0) / spb;
+  if (b0 < 1e-6 && Math.abs(b1 - m[m.length - 1].beat) < 1e-6) return r;
+  const inner = m.filter((x) => x.beat > b0 + MIN_GAP && x.beat < b1 - MIN_GAP).map((x) => ({ t: x.t, beat: x.beat - b0 }));
+  const markers = [{ t: timeAtBeat(m, b0), beat: 0 }, ...inner, { t: timeAtBeat(m, b1), beat: b1 - b0 }];
+  return { ...r, bufferId: r.warp.src, offset: 0, warp: { ...r.warp, markers } };
+}
+
+/** Tira os marcadores: a região volta a ser um trecho do original esticado por igual (como soava na média). */
+export function clearWarp(r: Region, bpm: number): Region {
   if (!r.warp) return r;
   const m = r.warp.markers;
-  const t0 = m[0].t, t1 = m[m.length - 1].t;
-  const ratio = (r.duration ?? 0) / (t1 - t0);
+  // a janela que toca (região aparada ou dividida: só um pedaço do áudio renderizado)
+  const spb = 60 / bpm;
+  const b0 = (r.offset ?? 0) / spb;
+  const t0 = timeAtBeat(m, b0), t1 = timeAtBeat(m, b0 + (r.duration ?? 0) / spb);
+  const ratio = (r.duration ?? 0) / Math.max(1e-6, t1 - t0);
   return { ...r, warp: undefined, bufferId: r.warp.src, offset: t0 * ratio, duration: r.duration, src: { bufferId: r.warp.src, ratio }, bufRatio: 1 };
 }
 

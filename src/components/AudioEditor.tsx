@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { engine } from '../audio/engine';
 import { pref, savePref, useStore } from '../store';
 import { AUDIO_GRIDS, detectOnsets, quantizeAudioRegion } from '../audio/quantizeAudio';
+import { clearWarp, rebaseWarp } from '../audio/warp';
 import { Region, barBeats, regionGainAt } from '../types';
 import { gainDb } from './Timeline';
 import { Slider, useRaf } from './ui';
@@ -532,7 +533,14 @@ export function AudioEditor() {
         </label>
         <div className="aed-group aed-tempo">
           <label title={T.audioEditor.followBpmTitle}>
-            <input type="checkbox" checked={!region.fixedTempo} onChange={(e) => st.updateRegion(region.id, { fixedTempo: e.target.checked ? undefined : true })} />
+            <input
+              type="checkbox"
+              checked={!region.fixedTempo}
+              onChange={(e) =>
+                // sem seguir o andamento não há marcadores de warp (eles prendem o áudio à grade)
+                e.target.checked ? st.updateRegion(region.id, { fixedTempo: undefined }) : st.updateRegion(region.id, { ...clearWarp(region, bpm), fixedTempo: true })
+              }
+            />
             {T.audioEditor.followBpm}
           </label>
           <select title={T.audioEditor.gridTitle} value={qGrid} onChange={(e) => { setQGrid(+e.target.value); savePref('mm.aqGrid', e.target.value); e.currentTarget.blur(); }}>
@@ -548,6 +556,16 @@ export function AudioEditor() {
           </select>
           <button title={T.audioEditor.quantizeTitle(onsets.length)} onClick={quantize}>
             {T.audioEditor.quantize}
+          </button>
+          <button
+            title={T.audioEditor.warpTitle}
+            className={region.warp ? 'on' : ''}
+            onClick={() => {
+              st.updateRegion(region.id, rebaseWarp(region, bpm));
+              st.set({ warpEditId: region.id });
+            }}
+          >
+            {region.warp ? T.audioEditor.warpEdit(region.warp.markers.length) : T.audioEditor.warp}
           </button>
         </div>
         <span className="hint">

@@ -24,7 +24,7 @@ export function retimeAudio(p: Project, bpm: number): Project {
   const f = p.bpm / bpm; // segundos novos por segundo antigo
   const fix = (r: Region): Region => {
     if (!r.bufferId || r.fixedTempo) return r;
-    if (r.warp) return { ...r, duration: (r.duration ?? 0) * f, fadeIn: r.fadeIn && r.fadeIn * f, fadeOut: r.fadeOut && r.fadeOut * f };
+    if (r.warp) return { ...r, offset: (r.offset ?? 0) * f, duration: (r.duration ?? 0) * f, fadeIn: r.fadeIn && r.fadeIn * f, fadeOut: r.fadeOut && r.fadeOut * f };
     return {
       ...r,
       offset: (r.offset ?? 0) * f,
@@ -112,7 +112,7 @@ export function setRatio(r: Region, ratio: number): Region {
   if (r.warp) {
     // com marcadores: todos os tempos esticam juntos (o desenho do warp fica, só muda a escala)
     const w = r.warp;
-    return { ...r, duration: (r.duration ?? 0) * f, fadeIn: r.fadeIn && r.fadeIn * f, fadeOut: r.fadeOut && r.fadeOut * f, warp: { ...w, markers: w.markers.map((m) => ({ ...m, beat: m.beat * f })) } };
+    return { ...r, offset: (r.offset ?? 0) * f, duration: (r.duration ?? 0) * f, fadeIn: r.fadeIn && r.fadeIn * f, fadeOut: r.fadeOut && r.fadeOut * f, warp: { ...w, markers: w.markers.map((m) => ({ ...m, beat: m.beat * f })) } };
   }
   return {
     ...r,
