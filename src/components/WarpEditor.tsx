@@ -2,11 +2,12 @@
 // de tempos (como ela toca agora). Arrastar um marcador leva aquele ponto do áudio para outro tempo; duplo
 // clique cria (no áudio) ou apaga (no marcador). Detectar põe marcadores nos transientes; Quantizar puxa todos
 // para a grade. O som novo é renderizado em segundo plano (ver audio/warp.ts).
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { engine } from '../audio/engine';
 import { addMarker, markTransients, moveMarker, needsWarp, quantizeMarkers, removeMarker, timeAtBeat } from '../audio/warp';
 import { useStore } from '../store';
-import { Region, barBeats, findRegion } from '../types';
+import { Project, Region, barBeats, findRegion } from '../types';
+import { parseTakeWarpKey, takeWhole, warpTake } from '../audio/takes';
 import { useT } from '../i18n';
 import { useRaf } from './ui';
 
@@ -14,9 +15,22 @@ const H = 200; // altura do desenho
 const HANDLE = 14; // faixa de cima, onde ficam as alças dos marcadores
 const GRIDS = [1, 0.5, 0.25];
 
+/** Região que o editor mostra: um clipe, uma região da timeline ou um take inteiro (ver audio/takes.ts). */
+function target(p: Project, id: string): Region | undefined {
+  const tk = parseTakeWarpKey(id);
+  return tk ? takeWhole(p, tk[0], tk[1]) : findRegion(p, id);
+}
+
 export function WarpEditor({ clipId, onClose }: { clipId: string; onClose: () => void }) {
-  const clip = useStore((s) => findRegion(s.project, clipId));
   const project = useStore((s) => s.project);
+  const clip = useMemo(() => target(project, clipId), [project, clipId]);
+  const take = parseTakeWarpKey(clipId);
+  /** grava a mudança: no take, os marcadores vão para todos os pedaços dele */
+  const save = (r: Region, history = true) => {
+    const s = useStore.getState();
+    if (take && r.warp) s.update((p) => warpTake(p, take[0], take[1], r.warp!), history);
+    else s.updateRegion(r.id, r, history);
+  };
   const color = useStore((s) => s.project.tracks.find((t) => t.id === clip?.trackId)?.color ?? '#7aa2ff');
   const t = useT();
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -53,9 +67,9 @@ export function WarpEditor({ clipId, onClose }: { clipId: string; onClose: () =>
       } else if (e.key === 'Delete' || e.key === 'Backspace') {
         e.stopImmediatePropagation();
         e.preventDefault();
-        const c = findRegion(useStore.getState().project, clipId);
+        const c = target(useStore.getState().project, clipId);
         const i = hoverRef.current;
-        if (c && i !== null) useStore.getState().updateRegion(c.id, removeMarker(c, i, useStore.getState().project.bpm));
+        if (c && i !== null) save(removeMarker(c, i, useStore.getState().project.bpm));
       }
     };
     window.addEventListener('keydown', key, true);
@@ -134,7 +148,7 @@ export function WarpEditor({ clipId, onClose }: { clipId: string; onClose: () =>
     const el = playhead.current;
     if (!el) return;
     // clipe: posição na volta; região da timeline: cursor da música dentro dela
-    const r = findRegion(useStore.getState().project, clipId);
+    const r = target(useStore.getState().project, clipId);
     let b: number | null = null;
     if (r?.slot !== undefined) b = engine.clipBeat(clipId);
     else if (r && useStore.getState().playing) {
@@ -147,15 +161,16 @@ export function WarpEditor({ clipId, onClose }: { clipId: string; onClose: () =>
 
   if (!clip?.warp || !markers) return null;
   const st = useStore.getState();
-  const put = (r: Region, history = true) => st.updateRegion(clip.id, r, history);
-  const live = () => findRegion(useStore.getState().project, clipId);
+  const put = save;
+  const live = () => target(useStore.getState().project, clipId);
   const beatOf = (e: { clientX: number }) => (e.clientX - canvas.current!.getBoundingClientRect().left) / ppb;
   const near = (e: { clientX: number }) => {
     const x = e.clientX - canvas.current!.getBoundingClientRect().left;
     let best = -1, d = 7;
     markers.forEach((m, i) => {
       const dx = Math.abs(m.beat * ppb - x);
-      if (i > 0 && dx < d) [best, d] = [i, dx];
+      // no take o fim fica preso (os pedaços têm lugar e tamanho fixos na timeline)
+      if (i > 0 && !(take && i === markers.length - 1) && dx < d) [best, d] = [i, dx];
     });
     return best;
   };

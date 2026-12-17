@@ -132,6 +132,8 @@ export const es: Messages = {
     fadeOut: 'Fade-out: arrastra hacia la izquierda (doble clic lo quita)',
     take: (n: number) => `Toma ${n}`,
     useTake: 'Usar',
+    warpTake: 'Warp',
+    warpTakeTitle: 'Marcadores de warp de toda la toma: sus trozos (sonando o guardados) siguen los mismos marcadores, así el comp sigue alineado',
     useTakeTitle: 'Usar esta toma entera',
     deleteTake: 'Borrar esta toma (donde sonaba, entra la toma más nueva que tenga audio ahí)',
     clearTakes: 'Limpiar',
