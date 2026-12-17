@@ -607,7 +607,7 @@ export const en: Messages = {
     recStopTitle: 'Click to finish: the clip closes on the next bar and starts looping right away',
     recBars: (n: number) => (n === 1 ? '1 bar' : `${n} bars`),
     overdub: 'Overdub',
-    overdubTitle: 'Overdub: what you play is added to this clip while it loops (each pass layers on top)',
+    overdubTitle: 'Overdub: what you play (notes or the audio input) is added to this clip while it loops; each pass layers on top',
     overdubStop: 'Stop overdub',
     newMidi: 'New MIDI clip',
     pasteRegion: (name: string) => `Paste "${name}" from the timeline`,

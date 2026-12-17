@@ -607,7 +607,7 @@ export const es: Messages = {
     recStopTitle: 'Haz clic para terminar: el clip cierra en el próximo compás y ya entra en bucle',
     recBars: (n: number) => (n === 1 ? '1 compás' : `${n} compases`),
     overdub: 'Overdub',
-    overdubTitle: 'Overdub: lo que toques entra en este clip mientras suena en bucle (cada vuelta suma encima)',
+    overdubTitle: 'Overdub: lo que toques (notas o la entrada de audio) entra en este clip mientras suena en bucle; cada vuelta suma encima',
     overdubStop: 'Detener el overdub',
     newMidi: 'Nuevo clip MIDI',
     pasteRegion: (name: string) => `Pegar "${name}" de la línea de tiempo`,

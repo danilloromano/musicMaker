@@ -212,7 +212,7 @@ export function SessionView() {
                       ▶
                     </button>
                     <span className="sg-name">{c.name}</span>
-                    {c.notes && (
+                    {(c.notes || c.bufferId) && (
                       <button
                         className={`sg-dub ${overdub?.clipId === c.id ? 'on' : ''}`}
                         data-midi={midiTarget.overdub(c.id)}
@@ -300,7 +300,7 @@ function ClipMenu({ clip, bb, close, onDuplicate }: { clip: Region; bb: number; 
   return (
     <>
       <button onClick={run(() => engine.launchClip(clip.trackId, clip.id))}>▶ {t.session.launch}</button>
-      {clip.notes && (
+      {(clip.notes || clip.bufferId) && (
         <button onClick={run(() => engine.toggleOverdub(clip.id))}>
           {useStore.getState().overdub?.clipId === clip.id ? t.session.overdubStop : `● ${t.session.overdub}`}
         </button>

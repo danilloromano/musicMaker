@@ -608,7 +608,7 @@ export const pt = {
     recStopTitle: 'Clique para terminar: o clipe fecha no próximo compasso e já entra tocando em loop',
     recBars: (n: number) => (n === 1 ? '1 compasso' : `${n} compassos`),
     overdub: 'Overdub',
-    overdubTitle: 'Overdub: o que você tocar entra neste clipe enquanto ele toca em loop (cada volta soma por cima)',
+    overdubTitle: 'Overdub: o que você tocar (notas ou a entrada de áudio) entra neste clipe enquanto ele toca em loop; cada volta soma por cima',
     overdubStop: 'Parar o overdub',
     newMidi: 'Novo clipe MIDI',
     pasteRegion: (name: string) => `Colar "${name}" da timeline`,

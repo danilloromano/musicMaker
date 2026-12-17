@@ -72,12 +72,52 @@ export class Recorder {
     // o que o músico ouviu estava atrasado em relação ao relógio
     const latency = this.ctx.baseLatency + (this.ctx.outputLatency || 0);
     return ranges.map(([from, to]) => {
-      const skip = Math.min(total, Math.max(0, Math.round((from - this.t0 + latency) * sr)));
+      const skip = Math.min(total, Math.max(0, Math.round((from - this.t0 + latency) * sr) - this.dropped));
       const len = to === undefined ? total - skip : Math.min(total - skip, Math.round((to - from) * sr));
       if (len < sr * 0.05) return null;
       const buf = new AudioBuffer({ length: len, numberOfChannels: 1, sampleRate: sr });
       buf.getChannelData(0).set(all.subarray(skip, skip + len));
       return buf;
     });
+  }
+
+  /** Amostras gravadas até agora (já descartadas as do começo, ver dropBefore). */
+  private dropped = 0;
+
+  /**
+   * Lê o trecho [from, to] (relógio do AudioContext) sem parar de gravar, com a mesma compensação de latência
+   * do stop. Overdub de áudio: cada volta do clipe é lida assim. null se o trecho ainda não chegou inteiro.
+   */
+  peek(from: number, to: number): AudioBuffer | null {
+    if (this.t0 < 0) return null;
+    const sr = this.ctx.sampleRate;
+    const latency = this.ctx.baseLatency + (this.ctx.outputLatency || 0);
+    const total = this.chunks.reduce((n, c) => n + c.length, 0);
+    const skip = Math.max(0, Math.round((from - this.t0 + latency) * sr) - this.dropped);
+    const len = Math.min(total - skip, Math.round((to - from) * sr));
+    if (len < sr * 0.01) return null;
+    const buf = new AudioBuffer({ length: len, numberOfChannels: 1, sampleRate: sr });
+    const out = buf.getChannelData(0);
+    let o = 0; // posição do bloco na gravação
+    for (const c of this.chunks) {
+      const a = Math.max(skip, o), b = Math.min(skip + len, o + c.length);
+      if (b > a) out.set(c.subarray(a - o, b - o), a - skip);
+      o += c.length;
+      if (o >= skip + len) break;
+    }
+    return buf;
+  }
+
+  /** Descarta os blocos inteiros anteriores ao instante `t` (o que já foi lido no overdub), para não acumular. */
+  dropBefore(t: number) {
+    if (this.t0 < 0) return;
+    const sr = this.ctx.sampleRate;
+    const latency = this.ctx.baseLatency + (this.ctx.outputLatency || 0);
+    let keep = Math.round((t - this.t0 + latency) * sr) - this.dropped;
+    while (this.chunks.length && this.chunks[0].length <= keep) {
+      keep -= this.chunks[0].length;
+      this.dropped += this.chunks[0].length;
+      this.chunks.shift();
+    }
   }
 }
