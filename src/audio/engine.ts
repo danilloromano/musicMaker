@@ -308,6 +308,10 @@ class Engine {
 
   stop() {
     this.pendingPlay++; // cancela um play que esperava os sons carregarem
+    if (useStore.getState().clipRec) {
+      if (this.playing) this.finishClipRecord();
+      else this.cancelClipRecord();
+    }
     if (useStore.getState().recording) this.finishRecording();
     if (!this.playing) {
       // clipes pedidos com o transporte parado (esperando o play) são cancelados
@@ -450,6 +454,9 @@ class Engine {
     const punch = useStore.getState().recording?.punch;
     const tail = ((this.ctx.baseLatency + (this.ctx.outputLatency || 0) + 0.15) * this.bpm) / 60;
     if (punch && this.getBeat() >= punch.end + tail) this.finishRecording();
+    // fim da gravação do clipe (no áudio, espera a latência para o finzinho chegar ao gravador)
+    const cr = useStore.getState().clipRec;
+    if (cr?.stopAt !== undefined && this.contBeat() >= cr.stopAt + (this.clipRecorder ? tail : 0)) this.finishClipRecord();
     let loop = this.activeLoop();
     let until = this.startBeat + ((this.ctx.currentTime + LOOKAHEAD - this.startTime) * this.bpm) / 60;
     // agenda até o fim do trecho e já emenda a próxima volta, sem buraco no som
@@ -596,11 +603,7 @@ class Engine {
       if (Object.values(want).some(Boolean)) this.play();
       return;
     }
-    // próximo compasso que ainda não foi agendado
-    const bb = barBeats(s.project);
-    const done = this.scheduledUntil + this.contOff;
-    let q = Math.ceil(this.contBeat() / bb - 1e-6) * bb;
-    while (q < done - 1e-9) q += bb;
+    const q = this.nextBar();
     for (const [id, clip] of Object.entries(want)) {
       const cur = session[id];
       if (!cur?.clip && !clip) {
@@ -664,7 +667,7 @@ class Engine {
   }
 
   /** Agenda as voltas do clipe que começou em `at` (tempo contínuo) que caem em [cf, cu). */
-  private playClip(track: Track, dest: AudioNode, clipId: string, at: number, cf: number, cu: number) {
+  private playClip(track: Track, dest: AudioNode, clipId: string, at: number, cf: number, cu: number, resume = false) {
     const clip = useStore.getState().project.clips?.find((c) => c.id === clipId);
     if (!clip || cu <= cf) return;
     const len = regionLen(clip, this.bpm);
@@ -680,9 +683,10 @@ class Engine {
           if (abs < cf || abs >= cu || n.start >= len) continue;
           triggerNote(this.ctx, dest, track.kind, track.instrument, n.pitch, this.timeAt(abs - off), Math.min(n.duration, len - n.start) * spb, n.velocity);
         }
-      } else if (clip.bufferId && base >= cf) {
+      } else if (clip.bufferId && (base >= cf || (resume && base + len > cf))) {
+        // resume: a volta que já começou entra no meio (clipe recém-gravado que precisa tocar na hora)
         const buf = this.buffers.get(clip.bufferId);
-        const src = buf && playAudioRegion(this.ctx, dest, clip, buf, this.timeAt(base - off));
+        const src = buf && playAudioRegion(this.ctx, dest, clip, buf, this.timeAt(Math.max(base, cf) - off), Math.max(0, cf - base) * spb);
         if (src) this.clipSrc.set(track.id, [...(this.clipSrc.get(track.id) ?? []), src]);
       }
     }
@@ -692,6 +696,196 @@ class Engine {
   private cutClip(trackId: string, at: number) {
     for (const src of this.clipSrc.get(trackId) ?? []) stopAt(src, this.timeAt(at - this.contOff));
     this.clipSrc.delete(trackId);
+  }
+
+  // ---------- Gravar num clipe (Session View) ----------
+
+  private clipRecNotes: Note[] = [];
+  /** notas seguradas na gravação do clipe: começo (em tempos desde o início do clipe) e força */
+  private clipRecHeld = new Map<number, { start: number; vel: number }>();
+  private clipRecorder: Recorder | null = null;
+
+  /** Tempo contínuo → instante no relógio do áudio (o tempo contínuo não volta no loop, então é uma reta). */
+  private contTime(c: number) {
+    return this.ctx.currentTime + ((c - this.contBeat()) * 60) / this.bpm;
+  }
+
+  /** Próximo compasso (no tempo contínuo) que ainda não foi agendado. */
+  private nextBar() {
+    const bb = barBeats(useStore.getState().project);
+    const done = this.scheduledUntil + this.contOff;
+    let q = Math.ceil(this.contBeat() / bb - 1e-6) * bb;
+    while (q < done - 1e-9) q += bb;
+    return q;
+  }
+
+  /** A trilha deixa de tocar o arranjo a partir do tempo contínuo `at` (como quando dispara um clipe). */
+  private muteArrangement(trackId: string, at: number) {
+    if (this.override.has(trackId)) return;
+    this.override.set(trackId, at);
+    for (const a of this.arrSrc) if (a.trackId === trackId) stopAt(a.src, Math.max(this.ctx.currentTime, this.contTime(at)));
+  }
+
+  /**
+   * Grava um clipe novo na célula vazia (trilha × cena): tocando, começa no próximo compasso; parado, começa a
+   * tocar (com a contagem, se ligada). Chamar de novo na mesma célula pede o fim (ver stopClipRecord).
+   */
+  async recordClip(trackId: string, slot: number) {
+    const s = useStore.getState();
+    const cr = s.clipRec;
+    if (cr) {
+      if (cr.trackId === trackId && cr.slot === slot) this.stopClipRecord();
+      return; // um clipe gravando por vez
+    }
+    if (s.recording) return;
+    const track = s.project.tracks.find((t) => t.id === trackId);
+    if (!track || track.kind === 'bus') return;
+    // a célula já tem clipe (ex.: o mesmo botão do controlador de novo): dispara o clipe
+    const has = s.project.clips?.find((c) => c.trackId === trackId && c.slot === slot);
+    if (has) return this.launchClip(trackId, has.id);
+    this.ensure();
+    if (this.mixer.frozenOf(s.project, track)) {
+      alert(tr().engine.frozenNoRecord);
+      return;
+    }
+    const loading = this.preload();
+    if (loading) await withLoading(tr().engine.loadingInstruments, () => loading.catch(() => {}));
+    let rec: Recorder | null = null;
+    if (track.kind === 'audio') {
+      if (!useStore.getState().inputOpen && !(await this.openInput())) return;
+      rec = new Recorder(this.ctx, this.inputBus);
+      try {
+        await rec.start();
+      } catch (e) {
+        alert(tr().engine.recordFailed((e as Error).message));
+        return;
+      }
+    }
+    // enquanto esperava o microfone/os sons, outra gravação pode ter começado
+    if (useStore.getState().clipRec || useStore.getState().recording) {
+      rec?.stop();
+      return;
+    }
+    this.clipRecorder = rec;
+    this.clipRecNotes = [];
+    this.clipRecHeld.clear();
+    let at: number;
+    if (this.playing) {
+      at = this.nextBar();
+      // o clipe que a trilha tocava para quando a gravação começa
+      const session = { ...useStore.getState().session };
+      const cur = session[trackId];
+      if (cur?.clip) {
+        session[trackId] = { ...cur, next: { clip: null, at } };
+        useStore.getState().set({ session });
+      }
+    } else {
+      if (s.countIn) {
+        const spb = 60 / this.bpm;
+        const t0 = this.ctx.currentTime + 0.1;
+        for (let i = 0; i < COUNT_IN_CLICKS; i++) this.click(t0 + i * spb, i === 0 ? 0 : 1);
+        this.play(0.1 + COUNT_IN_CLICKS * spb);
+      } else this.play();
+      at = this.startBeat + this.contOff;
+    }
+    this.muteArrangement(trackId, at);
+    // o teclado do PC, o da tela e o controlador MIDI tocam na trilha que está gravando
+    useStore.getState().set({ clipRec: { trackId, slot, at }, selectedTrackId: trackId });
+  }
+
+  /** Pede o fim da gravação do clipe: termina no próximo compasso (no mínimo um compasso de clipe). */
+  stopClipRecord() {
+    const s = useStore.getState();
+    const cr = s.clipRec;
+    if (!cr || cr.stopAt !== undefined) return;
+    if (!this.playing || this.contBeat() < cr.at) return this.cancelClipRecord();
+    // fecha em compassos inteiros contados do começo do clipe (que pode ter começado no meio de um compasso,
+    // quando a gravação deu o play), no primeiro ponto ainda não agendado
+    const bb = barBeats(s.project);
+    const done = Math.max(this.contBeat(), this.scheduledUntil + this.contOff);
+    const bars = Math.max(1, Math.ceil((done - cr.at) / bb - 1e-6));
+    s.set({ clipRec: { ...cr, stopAt: cr.at + bars * bb } });
+  }
+
+  /** Desiste da gravação que ainda não começou (esperando o compasso). */
+  private cancelClipRecord() {
+    this.clipRecorder?.stop();
+    this.clipRecorder = null;
+    this.clipRecNotes = [];
+    this.clipRecHeld.clear();
+    useStore.getState().set({ clipRec: null });
+  }
+
+  /** Tempo (desde o começo do clipe) de uma nota tocada agora na trilha que grava clipe; null = fora da gravação. */
+  private clipRecBeat(trackId: string): number | null {
+    const cr = useStore.getState().clipRec;
+    if (!cr || cr.trackId !== trackId || !this.playing) return null;
+    // contagem antes de começar a tocar: as notas ainda não entram (o cursor fica parado no começo)
+    if (!this.prevSeg && this.ctx.currentTime < this.startTime - (0.25 * 60) / this.bpm) return null;
+    const now = this.contBeat();
+    // uma nota um pouquinho antes do compasso conta como no começo
+    if (now < cr.at - 0.25 || (cr.stopAt !== undefined && now >= cr.stopAt)) return null;
+    return Math.max(0, now - cr.at);
+  }
+
+  /**
+   * Fecha a gravação: vira um clipe na célula. Quando acabou no compasso pedido, o clipe já entra tocando em loop
+   * dali; se o transporte parou no meio, o clipe fica com o que foi gravado (arredondado para compassos inteiros).
+   */
+  private finishClipRecord() {
+    const s = useStore.getState();
+    const cr = s.clipRec;
+    if (!cr) return;
+    const now = this.contBeat();
+    if (now < cr.at) return this.cancelClipRecord();
+    s.set({ clipRec: null });
+    const bb = barBeats(s.project);
+    const end = cr.stopAt ?? cr.at + Math.max(bb, Math.ceil((now - cr.at) / bb - 1e-6) * bb);
+    const len = end - cr.at;
+    const spb = 60 / this.bpm;
+    const count = (s.project.clips ?? []).filter((c) => c.trackId === cr.trackId).length;
+    const base = { trackId: cr.trackId, name: tr().session.clipName(count + 1), start: 0, slot: cr.slot };
+    let clip: Region | null = null;
+
+    if (this.clipRecorder) {
+      const from = this.contTime(cr.at);
+      const got = this.clipRecorder.stop(from, from + len * spb);
+      this.clipRecorder = null;
+      if (got) {
+        // parou antes do fim do compasso: completa com silêncio, para o loop ficar no compasso
+        const buf = new AudioBuffer({ length: Math.round(len * spb * got.sampleRate), numberOfChannels: 1, sampleRate: got.sampleRate });
+        buf.getChannelData(0).set(got.getChannelData(0).subarray(0, buf.length));
+        const bufferId = uid();
+        this.buffers.set(bufferId, buf);
+        void saveBufferLocal(bufferId, buf);
+        clip = { ...base, id: uid(), length: 0, bufferId, offset: 0, duration: buf.duration };
+      }
+    } else {
+      for (const [pitch, h] of this.clipRecHeld) {
+        this.clipRecNotes.push({ id: uid(), pitch, start: h.start, duration: Math.max(0.05, Math.min(now, end) - cr.at - h.start), velocity: h.vel });
+      }
+      const notes = this.clipRecNotes
+        .filter((n) => n.start < len)
+        .map((n) => ({ ...n, duration: Math.min(n.duration, len - n.start) }));
+      if (notes.length) clip = { ...base, id: uid(), length: len, notes };
+    }
+    this.clipRecNotes = [];
+    this.clipRecHeld.clear();
+    if (!clip) return;
+    const made = clip;
+    s.update((p) => ({ ...p, clips: [...(p.clips ?? []), made] }));
+    s.set({ selectedRegionId: made.id, editingRegionId: made.notes ? made.id : useStore.getState().editingRegionId });
+
+    // acabou no compasso pedido e continua tocando: o clipe entra em loop logo ali, sem buraco
+    const track = useStore.getState().project.tracks.find((t) => t.id === cr.trackId);
+    const strip = this.mixer.strips.get(cr.trackId);
+    if (cr.stopAt === undefined || !this.playing || !track || !strip) return;
+    const cur = useStore.getState().session[cr.trackId];
+    if (cur?.next && cur.next.at > cr.stopAt) return; // já pediram outro clipe para depois
+    useStore.getState().set({ session: { ...useStore.getState().session, [cr.trackId]: { clip: made.id, at: cr.stopAt } } });
+    const done = this.scheduledUntil + this.contOff;
+    const cf = Math.max(cr.stopAt, this.contBeat() + 0.02);
+    if (done > cf) this.playClip(track, strip.input, made.id, cr.stopAt, cf, done, true);
   }
 
   // ---------- Tocar ao vivo (teclado do PC, teclado na tela, MIDI) ----------
@@ -707,13 +901,16 @@ class Engine {
     const key = `${track.id}:${pitch}`;
     this.live.get(key)?.release(now);
     const recHere = s.recording?.trackId === track.id;
+    const clipAt = this.clipRecBeat(track.id);
 
     if (track.kind === 'drums') {
       playDrum(this.ctx, strip.input, pitch, now, vel);
       if (recHere) this.recNotes.push({ id: uid(), pitch, start: this.getBeat(), duration: 0.25, velocity: vel });
+      if (clipAt !== null) this.clipRecNotes.push({ id: uid(), pitch, start: clipAt, duration: 0.25, velocity: vel });
       return;
     }
     if (recHere) this.recHeld.set(pitch, { start: this.getBeat(), vel });
+    if (clipAt !== null) this.clipRecHeld.set(pitch, { start: clipAt, vel });
     // arpejador ligado: a nota entra no acorde segurado e quem toca é o relógio do arpejo
     if (track.kind === 'instrument' && track.arp?.on) {
       if (this.arpTrack !== track.id) this.stopArp();
@@ -797,6 +994,12 @@ class Engine {
     const key = `${trackId}:${pitch}`;
     this.live.get(key)?.release(this.ctx.currentTime);
     this.live.delete(key);
+    const ch = this.clipRecHeld.get(pitch);
+    const cr = useStore.getState().clipRec;
+    if (ch && cr && trackId === cr.trackId) {
+      this.clipRecHeld.delete(pitch);
+      this.clipRecNotes.push({ id: uid(), pitch, start: ch.start, duration: Math.max(0.05, this.contBeat() - cr.at - ch.start), velocity: ch.vel });
+    }
     const held = this.recHeld.get(pitch);
     if (held) {
       this.recHeld.delete(pitch);
@@ -855,6 +1058,7 @@ class Engine {
   async toggleRecord() {
     const s = useStore.getState();
     if (s.recording) return this.stop();
+    if (s.clipRec) return this.stopClipRecord();
     const track = s.project.tracks.find((t) => t.id === s.selectedTrackId);
     if (!track) return;
     if (track.kind === 'bus') {

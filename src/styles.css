@@ -1195,3 +1195,24 @@ body.midi-learn [data-midi][data-midi-map]::after {
 .midi-bar-msg { color: var(--text); }
 .midi-bar-count { color: var(--dim); white-space: nowrap; }
 .midi-bar button { font-size: 12px; padding: 3px 10px; white-space: nowrap; }
+
+/* gravar clipe na Session View */
+.sg-cell.sg-empty { position: relative; }
+.sg-rec {
+  position: absolute; inset: 0; margin: auto; width: 22px; height: 22px; padding: 0; border-radius: 50%;
+  border: 1px solid transparent; background: transparent; color: #c0392b; font-size: 13px; line-height: 1; opacity: 0;
+}
+.sg-cell.sg-empty:hover .sg-rec, .sg-rec.armed { opacity: 0.55; }
+.sg-rec:hover:not(:disabled) { opacity: 1 !important; border-color: #e74c3c; color: #ff5a4a; background: rgba(231, 76, 60, 0.12); }
+.sg-rec:disabled { opacity: 0 !important; }
+body.midi-learn .sg-rec { opacity: 0.55; }
+.sg-cell.sg-recording {
+  position: relative; display: flex; align-items: center; gap: 6px; padding: 0 8px; cursor: pointer; overflow: hidden;
+  background: rgba(192, 57, 43, 0.35); border: 1px solid #e74c3c; color: #fff;
+}
+.sg-cell.sg-recording .sg-rec-dot { color: #ff5a4a; animation: sg-rec-pulse 1s steps(2, start) infinite; }
+.sg-cell.sg-recording.queued, .sg-cell.sg-recording.stopping { animation: sg-rec-blink 0.5s steps(2, start) infinite; }
+@keyframes sg-rec-pulse { 50% { opacity: 0.25; } }
+@keyframes sg-rec-blink { 50% { background: rgba(192, 57, 43, 0.12); } }
+.sg-cell.sg-recording .sg-rec-bars { margin-left: auto; font: 10px var(--mono); color: rgba(255, 255, 255, 0.75); white-space: nowrap; }
+.sg-cell.sg-recording .sg-progress { background: #ff5a4a; }
