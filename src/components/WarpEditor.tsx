@@ -229,7 +229,7 @@ export function WarpEditor({ clipId, onClose }: { clipId: string; onClose: () =>
               {t.warp.gridName(g)}
             </button>
           ))}
-          <button title={t.warp.quantizeTitle} onClick={() => put(quantizeMarkers(clip, grid, bpm))}>
+          <button title={t.warp.quantizeTitle} onClick={() => put(quantizeMarkers(clip, grid, bpm, { at: clip.slot !== undefined ? 0 : clip.start - ((clip.offset ?? 0) * bpm) / 60, lockEnd: !!take }))}>
             {t.warp.quantize}
           </button>
           <span className="warp-sep" />
