@@ -32,6 +32,7 @@ function bufferIds(p: Project, frozen = true): string[] {
   for (const r of [...p.regions, ...(p.takes ?? []), ...(p.clips ?? [])]) {
     if (r.bufferId) ids.add(r.bufferId);
     if (r.src) ids.add(r.src.bufferId); // o original (o esticado pode ser refeito a partir dele)
+    if (r.warp) ids.add(r.warp.src); // idem com marcadores de warp
   }
   for (const t of p.tracks) {
     if (t.amp?.irId) ids.add(t.amp.irId);
@@ -77,7 +78,12 @@ export async function loadLocal(buffers: Map<string, AudioBuffer>): Promise<Proj
     if (raw) buffers.set(id, fromRaw(raw));
   }
   // áudio esticado que se perdeu: volta ao original (e é esticado de novo ao abrir)
-  const heal = (r: Region): Region => (r.bufferId && !buffers.has(r.bufferId) && r.src && buffers.has(r.src.bufferId) ? { ...r, bufferId: r.src.bufferId, bufRatio: 1 } : r);
+  // (com marcadores de warp: volta ao original e é renderizado de novo)
+  const heal = (r: Region): Region => {
+    if (!r.bufferId || buffers.has(r.bufferId)) return r;
+    if (r.warp && buffers.has(r.warp.src)) return { ...r, bufferId: r.warp.src, offset: r.warp.markers[0].t };
+    return r.src && buffers.has(r.src.bufferId) ? { ...r, bufferId: r.src.bufferId, bufRatio: 1 } : r;
+  };
   p.regions = p.regions.map(heal).filter((r) => !r.bufferId || buffers.has(r.bufferId));
   if (p.takes) p.takes = p.takes.map(heal).filter((r) => !r.bufferId || buffers.has(r.bufferId));
   if (p.clips) p.clips = p.clips.map(heal).filter((r) => !r.bufferId || buffers.has(r.bufferId));
@@ -116,7 +122,12 @@ export function download(blob: Blob, filename: string) {
 
 export function saveProjectFile(p: Project, buffers: Map<string, AudioBuffer>) {
   // áudio esticado para o andamento não vai no arquivo (só o original; ao abrir, é esticado de novo)
-  const orig = (r: Region): Region => (r.src && r.bufferId !== r.src.bufferId ? { ...r, bufferId: r.src.bufferId, bufRatio: 1 } : r);
+  const orig = (r: Region): Region =>
+    r.warp && r.bufferId !== r.warp.src
+      ? { ...r, bufferId: r.warp.src, offset: r.warp.markers[0].t }
+      : r.src && r.bufferId !== r.src.bufferId
+        ? { ...r, bufferId: r.src.bufferId, bufRatio: 1 }
+        : r;
   p = { ...p, regions: p.regions.map(orig), takes: p.takes?.map(orig), clips: p.clips?.map(orig) };
   const out: Record<string, { sampleRate: number; channels: string[] }> = {};
   for (const id of bufferIds(p, false)) {

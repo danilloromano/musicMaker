@@ -42,8 +42,16 @@ export interface Region {
   bufRatio?: number;
   /** não segue o andamento: mudar o BPM não estica esta região */
   fixedTempo?: boolean;
+  /** marcadores de warp (clipes de áudio): áudio original e os pontos dele presos a tempos (ver audio/warp.ts) */
+  warp?: { src: string; markers: WarpMarker[] };
   /** clipe da Session View (fica em Project.clips): linha (cena) da grade; `start` não é usado */
   slot?: number;
+}
+
+/** Marcador de warp: o ponto `t` (segundos) do áudio original toca no tempo `beat` do clipe. */
+export interface WarpMarker {
+  t: number;
+  beat: number;
 }
 
 /** Trecho tocado em repetição (em tempos). */

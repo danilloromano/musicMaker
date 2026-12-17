@@ -5,6 +5,8 @@ import { Fragment, useEffect, useRef, useState } from 'react';
 import { engine } from '../audio/engine';
 import { midiTarget } from '../audio/midiMap';
 import { fitBeats, guessBars, needsStretch, originalTempo, setOriginalTempo, setRatio } from '../audio/tempo';
+import { clearWarp, initWarp, needsWarp } from '../audio/warp';
+import { WarpEditor } from './WarpEditor';
 import { useStore } from '../store';
 import { Region, Track, barBeats, regionLen, sceneCount, uid } from '../types';
 import { useT } from '../i18n';
@@ -32,6 +34,7 @@ export function SessionView() {
   const clipRec = useStore((s) => s.clipRec);
   const overdub = useStore((s) => s.overdub);
   const sessionRec = useStore((s) => s.sessionRec);
+  const warpEditId = useStore((s) => s.warpEditId);
   const t = useT();
   const [menu, setMenu] = useState<Menu | null>(null);
 
@@ -265,6 +268,8 @@ export function SessionView() {
         </div>
       </div>
 
+      {warpEditId && <WarpEditor clipId={warpEditId} onClose={() => useStore.getState().set({ warpEditId: null })} />}
+
       {menu && (
         <div className="sg-menu" style={{ left: menu.x, top: menu.y }} onPointerDown={(e) => e.stopPropagation()}>
           {menu.clip ? (
@@ -316,7 +321,7 @@ function ClipMenu({ clip, bb, close, onDuplicate }: { clip: Region; bb: number; 
         </button>
       )}
       {clip.notes && <button onClick={run(() => st.set({ editingRegionId: clip.id, bottomTab: 'editor' }))}>{t.session.edit}</button>}
-      {clip.bufferId && <WarpControls clipId={clip.id} bb={bb} />}
+      {clip.bufferId && <WarpControls clipId={clip.id} bb={bb} close={close} />}
       {clip.notes && (
         <div className="sg-menu-row">
           <span>{t.session.length}</span>
@@ -345,7 +350,7 @@ function ClipMenu({ clip, bb, close, onDuplicate }: { clip: Region; bb: number; 
  * Warp do clipe de áudio: seguir o andamento do projeto (esticando sem mudar a altura), dizer em que BPM o
  * áudio foi gravado ou encaixá-lo num número de compassos. O áudio esticado é feito em segundo plano.
  */
-function WarpControls({ clipId, bb }: { clipId: string; bb: number }) {
+function WarpControls({ clipId, bb, close }: { clipId: string; bb: number; close: () => void }) {
   const clip = useStore((s) => s.project.clips?.find((c) => c.id === clipId));
   const bpm = useStore((s) => s.project.bpm);
   const t = useT();
@@ -366,10 +371,10 @@ function WarpControls({ clipId, bb }: { clipId: string; bb: number }) {
         <input
           type="checkbox"
           checked={warp}
-          onChange={(e) => (e.target.checked ? put({ ...clip, fixedTempo: undefined }) : put({ ...setRatio(clip, 1), fixedTempo: true }))}
+          onChange={(e) => (e.target.checked ? put({ ...clip, fixedTempo: undefined }) : put({ ...setRatio(clearWarp(clip), 1), fixedTempo: true }))}
         />
         <span>{t.session.warp}</span>
-        {needsStretch(clip) && <em>{t.session.stretching}</em>}
+        {(needsStretch(clip) || needsWarp(clip, bpm)) && <em>{t.session.stretching}</em>}
       </label>
       {warp && (
         <>
@@ -402,6 +407,17 @@ function WarpControls({ clipId, bb }: { clipId: string; bb: number }) {
               </button>
             ))}
           </div>
+          <button
+            className="sg-warp-open"
+            title={t.session.markersTitle}
+            onClick={() => {
+              if (!clip.warp) put(initWarp(clip, bpm));
+              useStore.getState().set({ warpEditId: clip.id });
+              close();
+            }}
+          >
+            {clip.warp ? t.session.markersEdit(clip.warp.markers.length) : t.session.markers}
+          </button>
         </>
       )}
     </>
