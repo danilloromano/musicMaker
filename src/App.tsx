@@ -10,6 +10,7 @@ import { Transport, saveProject } from './components/Transport';
 import { setView, useStore } from './store';
 import { handleMidi } from './audio/midiMap';
 import { MidiLearnBar } from './components/MidiLearn';
+import { WarpEditor } from './components/WarpEditor';
 import { findRegion } from './types';
 
 const isTyping = (el: EventTarget | null) => {
@@ -177,7 +178,14 @@ export function App() {
         {lyricsOpen && <LyricsSide />}
       </div>
       <MidiLearnBar />
+      <WarpEditorHost />
       <LoadingOverlay />
     </div>
   );
+}
+
+/** Editor de marcadores de warp (região da timeline ou clipe da Session View), quando aberto. */
+function WarpEditorHost() {
+  const id = useStore((s) => s.warpEditId);
+  return id ? <WarpEditor clipId={id} onClose={() => useStore.getState().set({ warpEditId: null })} /> : null;
 }

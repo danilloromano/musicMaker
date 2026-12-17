@@ -81,7 +81,7 @@ export async function loadLocal(buffers: Map<string, AudioBuffer>): Promise<Proj
   // (com marcadores de warp: volta ao original e é renderizado de novo)
   const heal = (r: Region): Region => {
     if (!r.bufferId || buffers.has(r.bufferId)) return r;
-    if (r.warp && buffers.has(r.warp.src)) return { ...r, bufferId: r.warp.src, offset: r.warp.markers[0].t };
+    if (r.warp && buffers.has(r.warp.src)) return { ...r, bufferId: r.warp.src };
     return r.src && buffers.has(r.src.bufferId) ? { ...r, bufferId: r.src.bufferId, bufRatio: 1 } : r;
   };
   p.regions = p.regions.map(heal).filter((r) => !r.bufferId || buffers.has(r.bufferId));
@@ -124,7 +124,7 @@ export function saveProjectFile(p: Project, buffers: Map<string, AudioBuffer>) {
   // áudio esticado para o andamento não vai no arquivo (só o original; ao abrir, é esticado de novo)
   const orig = (r: Region): Region =>
     r.warp && r.bufferId !== r.warp.src
-      ? { ...r, bufferId: r.warp.src, offset: r.warp.markers[0].t }
+      ? { ...r, bufferId: r.warp.src }
       : r.src && r.bufferId !== r.src.bufferId
         ? { ...r, bufferId: r.src.bufferId, bufRatio: 1 }
         : r;

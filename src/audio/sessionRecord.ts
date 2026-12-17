@@ -73,8 +73,8 @@ function clearRange(regions: Region[], trackId: string, a: number, b: number, bp
 function clipRegions(clip: Region, seg: SessionSeg, toTimeline: (c: number) => number, bpm: number): Region[] {
   const len = regionLen(clip, bpm);
   if (len < 0.05) return [];
-  // clipe não segue acordes; com marcadores, a região usa o áudio já renderizado (vira o original dela)
-  const base: Region = { ...clip, slot: undefined, take: undefined, harmony: undefined, warp: undefined };
+  // clipe não segue acordes; com marcadores, a região leva os marcadores (offset/duration são a janela)
+  const base: Region = { ...clip, slot: undefined, take: undefined, harmony: undefined };
   const out: Region[] = [];
   for (let k = Math.max(0, Math.floor((seg.from - seg.at) / len)); seg.at + k * len < seg.to; k++) {
     const lap = seg.at + k * len;
