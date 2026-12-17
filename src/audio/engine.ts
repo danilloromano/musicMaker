@@ -14,6 +14,7 @@ import { Recorder } from './recorder';
 import { Held, arpStep, playedNotes } from './arp';
 import { withLoading } from '../loading';
 import { addRecordedTakes, trackTakes } from './takes';
+import { SessionMute, SessionSeg, writeSessionTake } from './sessionRecord';
 import { IrEntry, addIrFiles, loadIrBuffer } from './irLibrary';
 import { applyStretched, needsStretch, retimeAudio, stretchBuffer, stretchedId } from './tempo';
 import { micSettingsPath } from '../platform';
@@ -313,6 +314,9 @@ class Engine {
       if (this.playing) this.finishClipRecord();
       else this.cancelClipRecord();
     }
+    // depois do overdub e do clipe gravando: a timeline recebe o áudio/as notas finais deles
+    if (this.sessRec && this.playing) this.finishSessionRec();
+    this.sessRec = null;
     if (useStore.getState().recording) this.finishRecording();
     if (!this.playing) {
       // clipes pedidos com o transporte parado (esperando o play) são cancelados
@@ -444,7 +448,7 @@ class Engine {
     const s = useStore.getState();
     const l = s.project.loop;
     // gravando: o loop só vale para áudio sem punch-in (cada volta vira um take); MIDI e punch tocam reto
-    if (!l?.on || (s.recording && (s.recording.punch || !this.recorder)) || l.end - l.start < 0.25 || this.startBeat >= l.end) return null;
+    if (!l?.on || (s.sessionRec && this.playing) || (s.recording && (s.recording.punch || !this.recorder)) || l.end - l.start < 0.25 || this.startBeat >= l.end) return null;
     return l;
   }
 
@@ -632,6 +636,7 @@ class Engine {
       this.override.set(id, this.startBeat);
     }
     s.set({ session });
+    if (s.sessionRec) this.beginSessionRec(this.startBeat);
   }
 
   private stopSession() {
@@ -662,6 +667,7 @@ class Engine {
           for (const a of this.arrSrc) if (a.trackId === id) stopAt(a.src, this.timeAt(next.at - this.contOff));
         }
         (session ??= { ...s.session })[id] = { clip: next.clip, at: next.at };
+        this.sessSwitch(id, next.clip, next.at);
         if (next.clip) this.playClip(track, strip.input, next.clip, next.at, Math.max(cf, next.at), cu);
       } else if (st.clip) this.playClip(track, strip.input, st.clip, st.at, cf, cu);
     }
@@ -886,9 +892,60 @@ class Engine {
     const cur = useStore.getState().session[cr.trackId];
     if (cur?.next && cur.next.at > cr.stopAt) return; // já pediram outro clipe para depois
     useStore.getState().set({ session: { ...useStore.getState().session, [cr.trackId]: { clip: made.id, at: cr.stopAt } } });
+    this.sessSwitch(cr.trackId, made.id, cr.stopAt);
     const done = this.scheduledUntil + this.contOff;
     const cf = Math.max(cr.stopAt, this.contBeat() + 0.02);
     if (done > cf) this.playClip(track, strip.input, made.id, cr.stopAt, cf, done, true);
+  }
+
+  // ---------- Gravar a Session na timeline ----------
+
+  /** gravando: começo (tempo contínuo), trechos já fechados e o clipe aberto de cada trilha */
+  private sessRec: { from: number; segs: SessionSeg[]; open: Map<string, { clipId: string; at: number; from: number }> } | null = null;
+
+  /** Liga/desliga a gravação da Session na timeline. Tocando, começa/fecha na hora; parado, vale no próximo play. */
+  toggleSessionRec() {
+    const s = useStore.getState();
+    if (s.sessionRec) {
+      if (this.playing) this.finishSessionRec();
+      useStore.getState().set({ sessionRec: false });
+      return;
+    }
+    useStore.getState().set({ sessionRec: true });
+    if (this.playing) this.beginSessionRec(this.contBeat());
+  }
+
+  private beginSessionRec(from: number) {
+    this.sessRec = { from, segs: [], open: new Map() };
+    for (const [id, st] of Object.entries(useStore.getState().session)) {
+      if (st.clip) this.sessRec.open.set(id, { clipId: st.clip, at: st.at, from: Math.max(from, st.at) });
+    }
+  }
+
+  /** A trilha troca de clipe (ou para) no tempo contínuo `at`. */
+  private sessSwitch(trackId: string, clipId: string | null, at: number) {
+    const r = this.sessRec;
+    if (!r) return;
+    const o = r.open.get(trackId);
+    if (o) r.segs.push({ trackId, ...o, to: at });
+    r.open.delete(trackId);
+    if (clipId) r.open.set(trackId, { clipId, at, from: Math.max(at, r.from) });
+  }
+
+  /** Fecha a gravação no ponto atual e escreve a performance na timeline (uma etapa de desfazer). */
+  private finishSessionRec() {
+    const r = this.sessRec;
+    this.sessRec = null;
+    if (!r) return;
+    const end = this.contBeat();
+    const segs = [...r.segs, ...[...r.open].map(([trackId, o]) => ({ trackId, ...o, to: end }))]
+      .map((sg) => ({ ...sg, to: Math.min(sg.to, end) }))
+      .filter((sg) => sg.to - sg.from > 0.01);
+    // onde o arranjo das trilhas ficou mudo (tocaram clipes), a timeline também fica: como foi ouvido
+    const mutes: SessionMute[] = [...this.override].map(([trackId, at]) => ({ trackId, from: Math.max(at, r.from), to: end }));
+    if (!segs.length && !mutes.some((m) => m.to > m.from)) return;
+    const off = this.contOff;
+    useStore.getState().update((p) => writeSessionTake(p, segs, mutes, off));
   }
 
   // ---------- Overdub num clipe MIDI (Session View) ----------

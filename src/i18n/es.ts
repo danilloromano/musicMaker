@@ -609,6 +609,8 @@ export const es: Messages = {
     overdub: 'Overdub',
     overdubTitle: 'Overdub: lo que toques (notas o la entrada de audio) entra en este clip mientras suena en bucle; cada vuelta suma encima',
     overdubStop: 'Detener el overdub',
+    recArrange: 'Grabar en la línea de tiempo',
+    recArrangeTitle: 'Activado, lo que toquen los clips (lanzar, cambiar y detener clips y escenas) se convierte en regiones de la línea de tiempo al detener o apagar, en lugar de lo que tenían las pistas ahí. Luego solo exporta. El bucle de la línea de tiempo queda apagado mientras graba.',
     newMidi: 'Nuevo clip MIDI',
     pasteRegion: (name: string) => `Pegar "${name}" de la línea de tiempo`,
     edit: 'Editar notas',
@@ -619,7 +621,7 @@ export const es: Messages = {
     renamePrompt: 'Nombre del clip',
     remove: 'Borrar',
     noTracks: 'Crea una pista para empezar a usar la sesión.',
-    hint: 'Los clips se repiten y siempre entran en el próximo compás. No se exportan: el archivo sale de la línea de tiempo.',
+    hint: 'Los clips se repiten y siempre entran en el próximo compás. La exportación sale de la línea de tiempo: para exportar la sesión, activa ● Grabar en la línea de tiempo y toca.',
   },
   midiLearn: {
     button: 'MIDI Learn',

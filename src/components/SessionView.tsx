@@ -30,6 +30,7 @@ export function SessionView() {
   const selectedTrackId = useStore((s) => s.selectedTrackId);
   const clipRec = useStore((s) => s.clipRec);
   const overdub = useStore((s) => s.overdub);
+  const sessionRec = useStore((s) => s.sessionRec);
   const t = useT();
   const [menu, setMenu] = useState<Menu | null>(null);
 
@@ -121,6 +122,14 @@ export function SessionView() {
       <div className="session-bar">
         <button data-midi={midiTarget.stopAll} onClick={() => engine.stopAllClips()} title={t.session.stopAllTitle} disabled={!playing}>■ {t.session.stopAll}</button>
         <button onClick={() => engine.backToArrangement()} title={t.session.backToArrangeTitle} disabled={!playing}>⤺ {t.session.backToArrange}</button>
+        <button
+          className={`sg-arrange-rec ${sessionRec ? (playing ? 'on live' : 'on') : ''}`}
+          data-midi={midiTarget.sessionRec}
+          title={t.session.recArrangeTitle}
+          onClick={() => engine.toggleSessionRec()}
+        >
+          ● {t.session.recArrange}
+        </button>
         <span className="session-hint">{t.session.hint}</span>
       </div>
       <div className="session-scroll">

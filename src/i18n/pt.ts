@@ -610,6 +610,8 @@ export const pt = {
     overdub: 'Overdub',
     overdubTitle: 'Overdub: o que você tocar (notas ou a entrada de áudio) entra neste clipe enquanto ele toca em loop; cada volta soma por cima',
     overdubStop: 'Parar o overdub',
+    recArrange: 'Gravar na timeline',
+    recArrangeTitle: 'Ligado, o que os clipes tocarem (disparar, trocar e parar clipes e cenas) vira regiões na timeline quando você parar ou desligar, no lugar do que as trilhas tinham ali. Aí é só exportar. O loop da timeline fica desligado enquanto grava.',
     newMidi: 'Novo clipe MIDI',
     pasteRegion: (name: string) => `Colar "${name}" da timeline`,
     edit: 'Editar notas',
@@ -620,7 +622,7 @@ export const pt = {
     renamePrompt: 'Nome do clipe',
     remove: 'Apagar',
     noTracks: 'Crie uma trilha para começar a usar a sessão.',
-    hint: 'Os clipes tocam em repetição e sempre entram no próximo compasso. Eles não vão para a exportação: o arquivo sai da timeline.',
+    hint: 'Os clipes tocam em repetição e sempre entram no próximo compasso. A exportação sai da timeline: para exportar a sessão, ligue ● Gravar na timeline e toque.',
   },
   midiLearn: {
     button: 'MIDI Learn',
