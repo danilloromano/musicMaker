@@ -78,3 +78,61 @@ export async function stretchBuffer(buf: AudioBuffer, ratio: number): Promise<Au
   out.forEach((c, i) => res.getChannelData(i).set(c));
   return res;
 }
+
+// ---------- warp de clipe (Session View) ----------
+
+const RATIO_MIN = 0.25, RATIO_MAX = 4;
+
+/** Quanto o áudio da região está esticado em relação ao original (1 = velocidade natural). */
+export const regionRatio = (r: Region) => r.src?.ratio ?? 1;
+
+/**
+ * Andamento original do áudio da região: o BPM em que ele toca na velocidade natural, com os mesmos tempos
+ * que ocupa agora. (Tocando a `bpm` com o áudio esticado `ratio` vezes, ele soava a `ratio × bpm`.)
+ */
+export const originalTempo = (r: Region, bpm: number) => regionRatio(r) * bpm;
+
+/**
+ * Estica/encolhe a região de áudio para durar `ratio` vezes o original (sem mudar a altura), mantendo o ponto
+ * do original onde ela começa. O áudio esticado de verdade é feito depois, em segundo plano (como no BPM).
+ */
+export function setRatio(r: Region, ratio: number): Region {
+  if (!r.bufferId) return r;
+  ratio = Math.min(RATIO_MAX, Math.max(RATIO_MIN, ratio));
+  const f = ratio / regionRatio(r);
+  if (Math.abs(f - 1) < 1e-9) return r;
+  return {
+    ...r,
+    offset: (r.offset ?? 0) * f,
+    duration: (r.duration ?? 0) * f,
+    fadeIn: r.fadeIn && r.fadeIn * f,
+    fadeOut: r.fadeOut && r.fadeOut * f,
+    src: { bufferId: r.src?.bufferId ?? r.bufferId, ratio },
+  };
+}
+
+/** Faz o áudio tocar como se tivesse sido gravado a `tempo` BPM (no andamento `bpm` do projeto). */
+export const setOriginalTempo = (r: Region, tempo: number, bpm: number) => setRatio(r, tempo / bpm);
+
+/** Estica a região para durar exatamente `beats` tempos (ex.: encaixar um loop em N compassos). */
+export function fitBeats(r: Region, beats: number, bpm: number): Region {
+  const now = ((r.duration ?? 0) * bpm) / 60;
+  return now > 0 ? setRatio(r, (regionRatio(r) * beats) / now) : r;
+}
+
+/**
+ * Quantos compassos o loop provavelmente tem: o número (1, 2, 4, 8 ou 16) que dá ao áudio original um
+ * andamento mais perto do projeto, dentro de uma faixa de música real (60–200 BPM).
+ */
+export function guessBars(r: Region, bpm: number, barBeats: number): number {
+  const orig = (r.duration ?? 0) / regionRatio(r); // segundos do trecho na velocidade natural
+  if (orig <= 0) return 1;
+  let best = 1, bestErr = Infinity;
+  for (const n of [1, 2, 4, 8, 16]) {
+    const tempo = (n * barBeats * 60) / orig;
+    if (tempo < 60 || tempo > 200) continue;
+    const err = Math.abs(Math.log(tempo / bpm));
+    if (err < bestErr) [best, bestErr] = [n, err];
+  }
+  return best;
+}

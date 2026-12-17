@@ -1232,3 +1232,8 @@ body.midi-learn .sg-dub { opacity: 0.7; }
 /* gravar a Session na timeline */
 .sg-arrange-rec.on { color: #ff5a4a; border-color: #e74c3c; background: rgba(231, 76, 60, 0.12); }
 .sg-arrange-rec.on.live { animation: sg-rec-blink 1s steps(2, start) infinite; }
+
+/* warp do clipe de áudio */
+.sg-warp { cursor: pointer; color: var(--text); }
+.sg-warp em { flex: none; font-style: normal; font-size: 10px; color: var(--solo); }
+.sg-tempo { width: 62px; padding: 1px 4px; font: 11px var(--mono); }

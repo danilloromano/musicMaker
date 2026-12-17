@@ -1083,7 +1083,8 @@ class Engine {
     const bufferId = uid();
     this.buffers.set(bufferId, out);
     void saveBufferLocal(bufferId, out);
-    s.updateRegion(clip.id, { bufferId, offset: 0, duration: n / sr }, false);
+    // o áudio somado passa a ser o original do clipe (no andamento atual): um BPM novo estica a partir dele
+    s.updateRegion(clip.id, { bufferId, offset: 0, duration: n / sr, src: undefined, bufRatio: undefined }, false);
 
     // a volta que já está tocando passa para o áudio novo no mesmo ponto: a camada nova já toca nela
     const st = useStore.getState().session[clip.trackId];

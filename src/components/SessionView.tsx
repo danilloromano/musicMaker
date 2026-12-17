@@ -4,6 +4,7 @@
 import { Fragment, useEffect, useRef, useState } from 'react';
 import { engine } from '../audio/engine';
 import { midiTarget } from '../audio/midiMap';
+import { fitBeats, guessBars, needsStretch, originalTempo, setOriginalTempo, setRatio } from '../audio/tempo';
 import { useStore } from '../store';
 import { Region, Track, barBeats, regionLen, sceneCount, uid } from '../types';
 import { useT } from '../i18n';
@@ -315,6 +316,7 @@ function ClipMenu({ clip, bb, close, onDuplicate }: { clip: Region; bb: number; 
         </button>
       )}
       {clip.notes && <button onClick={run(() => st.set({ editingRegionId: clip.id, bottomTab: 'editor' }))}>{t.session.edit}</button>}
+      {clip.bufferId && <WarpControls clipId={clip.id} bb={bb} />}
       {clip.notes && (
         <div className="sg-menu-row">
           <span>{t.session.length}</span>
@@ -335,6 +337,73 @@ function ClipMenu({ clip, bb, close, onDuplicate }: { clip: Region; bb: number; 
         {t.session.rename}
       </button>
       <button className="danger" onClick={run(() => st.removeRegion(clip.id))}>{t.session.remove}</button>
+    </>
+  );
+}
+
+/**
+ * Warp do clipe de áudio: seguir o andamento do projeto (esticando sem mudar a altura), dizer em que BPM o
+ * áudio foi gravado ou encaixá-lo num número de compassos. O áudio esticado é feito em segundo plano.
+ */
+function WarpControls({ clipId, bb }: { clipId: string; bb: number }) {
+  const clip = useStore((s) => s.project.clips?.find((c) => c.id === clipId));
+  const bpm = useStore((s) => s.project.bpm);
+  const t = useT();
+  const [text, setText] = useState<string | null>(null);
+  if (!clip?.bufferId) return null;
+  const warp = !clip.fixedTempo;
+  const tempo = originalTempo(clip, bpm);
+  const beats = regionLen(clip, bpm);
+  const put = (r: Region) => useStore.getState().updateRegion(clip.id, r);
+  const applyText = () => {
+    const v = parseFloat((text ?? '').replace(',', '.'));
+    setText(null);
+    if (v > 0 && Math.abs(v - tempo) > 0.01) put(setOriginalTempo(clip, v, bpm));
+  };
+  return (
+    <>
+      <label className="sg-menu-row sg-warp" title={t.session.warpTitle}>
+        <input
+          type="checkbox"
+          checked={warp}
+          onChange={(e) => (e.target.checked ? put({ ...clip, fixedTempo: undefined }) : put({ ...setRatio(clip, 1), fixedTempo: true }))}
+        />
+        <span>{t.session.warp}</span>
+        {needsStretch(clip) && <em>{t.session.stretching}</em>}
+      </label>
+      {warp && (
+        <>
+          <div className="sg-menu-row" title={t.session.origTempoTitle}>
+            <span>{t.session.origTempo}</span>
+            <input
+              className="sg-tempo"
+              type="number"
+              min={10}
+              max={999}
+              step={0.1}
+              value={text ?? tempo.toFixed(1)}
+              onChange={(e) => setText(e.target.value)}
+              onBlur={applyText}
+              onKeyDown={(e) => {
+                e.stopPropagation();
+                if (e.key === 'Enter') e.currentTarget.blur();
+                if (e.key === 'Escape') setText(null);
+              }}
+            />
+            <button title={t.session.halfTitle} onClick={() => put(setOriginalTempo(clip, tempo / 2, bpm))}>:2</button>
+            <button title={t.session.doubleTitle} onClick={() => put(setOriginalTempo(clip, tempo * 2, bpm))}>×2</button>
+          </div>
+          <div className="sg-menu-row" title={t.session.fitTitle}>
+            <span>{t.session.fit}</span>
+            <button title={t.session.fitAutoTitle} onClick={() => put(fitBeats(clip, guessBars(clip, bpm, bb) * bb, bpm))}>{t.session.fitAuto}</button>
+            {LENGTHS.map((n) => (
+              <button key={n} className={Math.abs(beats - n * bb) < 0.01 ? 'on' : ''} title={t.session.bars(n)} onClick={() => put(fitBeats(clip, n * bb, bpm))}>
+                {n}
+              </button>
+            ))}
+          </div>
+        </>
+      )}
     </>
   );
 }
