@@ -3,6 +3,7 @@ import { engine } from '../audio/engine';
 import { pref, savePref, useStore } from '../store';
 import { AUDIO_GRIDS, detectOnsets, quantizeAudioRegion } from '../audio/quantizeAudio';
 import { clearWarp, rebaseWarp } from '../audio/warp';
+import { openTakeWarp, takeWarpKey, unwarpTake } from '../audio/takes';
 import { Region, barBeats, regionGainAt } from '../types';
 import { gainDb } from './Timeline';
 import { Slider, useRaf } from './ui';
@@ -536,10 +537,17 @@ export function AudioEditor() {
             <input
               type="checkbox"
               checked={!region.fixedTempo}
-              onChange={(e) =>
+              onChange={(e) => {
                 // sem seguir o andamento não há marcadores de warp (eles prendem o áudio à grade)
-                e.target.checked ? st.updateRegion(region.id, { fixedTempo: undefined }) : st.updateRegion(region.id, { ...clearWarp(region, bpm), fixedTempo: true })
-              }
+                if (e.target.checked) return st.updateRegion(region.id, { fixedTempo: undefined });
+                const n = region.take;
+                if (n === undefined || !region.warp) return st.updateRegion(region.id, { ...clearWarp(region, bpm), fixedTempo: true });
+                // pedaço de take: o take inteiro perde os marcadores (eles são do take)
+                st.update((p) => {
+                  const q = unwarpTake(p, region.trackId, n);
+                  return { ...q, regions: q.regions.map((r) => (r.id === region.id ? { ...r, fixedTempo: true } : r)) };
+                });
+              }}
             />
             {T.audioEditor.followBpm}
           </label>
@@ -561,6 +569,13 @@ export function AudioEditor() {
             title={T.audioEditor.warpTitle}
             className={region.warp ? 'on' : ''}
             onClick={() => {
+              // pedaço de um take: os marcadores são do take inteiro (o comp continua alinhado)
+              const n = region.take;
+              if (n !== undefined) {
+                st.update((p) => openTakeWarp(p, region.trackId, n));
+                st.set({ warpEditId: takeWarpKey(region.trackId, n) });
+                return;
+              }
               st.updateRegion(region.id, rebaseWarp(region, bpm));
               st.set({ warpEditId: region.id });
             }}

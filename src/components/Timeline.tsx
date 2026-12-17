@@ -10,7 +10,7 @@ import { activeLanes, autoParams, laneOf } from '../audio/routing';
 import { KIND_ICON, Meter, Slider, Spectrum, useRaf } from './ui';
 import { MarkerLane, MarkerLines, jumpMarker } from './Markers';
 import { ChordLane, ChordTools } from './ChordLane';
-import { clearUnusedTakes, compRange, deleteTake, takePieces, trackTakes, pickWholeTake } from '../audio/takes';
+import { clearUnusedTakes, compRange, deleteTake, openTakeWarp, takePieces, takeWarpKey, takeWarped, trackTakes, pickWholeTake } from '../audio/takes';
 import { useT } from '../i18n';
 
 const HEADER_W = 264;
@@ -702,6 +702,16 @@ function TakeRows({ track: t, width, ppb }: { track: Track; width: number; ppb: 
             <div className="th take-th" style={{ width: HEADER_W, ['--c' as string]: t.color }}>
               <span className={`take-label ${playing ? 'on' : ''}`}>{T.timeline.take(n)}</span>
               <button title={T.timeline.useTakeTitle} onClick={() => st.update((p) => pickWholeTake(p, t.id, n))}>{T.timeline.useTake}</button>
+              <button
+                className={takeWarped(project, t.id, n) ? 'on' : ''}
+                title={T.timeline.warpTakeTitle}
+                onClick={() => {
+                  st.update((p) => openTakeWarp(p, t.id, n));
+                  st.set({ warpEditId: takeWarpKey(t.id, n) });
+                }}
+              >
+                {T.timeline.warpTake}
+              </button>
               <button className="x" title={T.timeline.deleteTake} onClick={() => st.update((p) => deleteTake(p, t.id, n))}>✕</button>
               {i === 0 && (project.takes ?? []).some((r) => r.trackId === t.id) && (
                 <button title={T.timeline.clearTakesTitle} onClick={() => st.update((p) => clearUnusedTakes(p, t.id))}>

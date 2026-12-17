@@ -132,6 +132,8 @@ export const en: Messages = {
     fadeOut: 'Fade-out: drag to the left (double-click resets)',
     take: (n: number) => `Take ${n}`,
     useTake: 'Use',
+    warpTake: 'Warp',
+    warpTakeTitle: 'Warp markers for the whole take: all its pieces (playing or stored) follow the same markers, so the comp stays aligned',
     useTakeTitle: 'Use this whole take',
     deleteTake: 'Delete this take (where it played, the newest take with audio there takes over)',
     clearTakes: 'Clean up',

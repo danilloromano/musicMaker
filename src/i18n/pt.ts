@@ -134,6 +134,8 @@ export const pt = {
     fadeOut: 'Fade-out: arraste para a esquerda (duplo clique zera)',
     take: (n: number) => `Take ${n}`,
     useTake: 'Usar',
+    warpTake: 'Warp',
+    warpTakeTitle: 'Marcadores de warp do take inteiro: os pedaços (tocando ou guardados) seguem os mesmos marcadores, então o comp continua alinhado',
     useTakeTitle: 'Usar este take inteiro',
     deleteTake: 'Apagar este take (onde ele tocava, entra o take mais novo que tem áudio ali)',
     clearTakes: 'Limpar',

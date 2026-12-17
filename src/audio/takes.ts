@@ -6,6 +6,7 @@
 // reprodução, da exportação e do congelamento). Escolher um trecho de um take divide as regiões nas bordas
 // do trecho: o pedaço daquele take entra no comp e os pedaços dos outros saem para a gaveta.
 import { Project, Region, fitFades, uid } from '../types';
+import { timeAtBeat } from './warp';
 
 const EPS = 1e-6;
 
@@ -192,4 +193,113 @@ export function addRecordedTakes(p: Project, trackId: string, recs: Region[]): P
     out = compRange(out, trackId, n, r.start, endOf(r, bpm));
   }
   return out;
+}
+
+// ---------- Warp no take inteiro ----------
+//
+// Os pedaços de um take (tocando ou guardados) dividem os mesmos marcadores, que cobrem a gravação toda: o
+// áudio é renderizado uma vez e cada pedaço toca a sua janela dele (offset = distância do começo do take).
+// Assim o comp continua encaixando: trocar de take num trecho não desalinha nada.
+
+type Warp = NonNullable<Region['warp']>;
+
+/** Id usado em `warpEditId` para editar os marcadores de um take. */
+export const takeWarpKey = (trackId: string, n: number) => `take:${trackId}:${n}`;
+
+/** `[trackId, n]` de um id de `takeWarpKey` (ou null se for o id de uma região). */
+export function parseTakeWarpKey(id: string): [string, number] | null {
+  const m = /^take:(.+):(\d+)$/.exec(id);
+  return m ? [m[1], Number(m[2])] : null;
+}
+
+const sameWarp = (a: Warp | undefined, b: Warp | undefined) => !!a && !!b && JSON.stringify(a) === JSON.stringify(b);
+
+/** Os pedaços já dividem os mesmos marcadores, cada um na sua janela. */
+function sharedWarp(ps: Region[], start: number, bpm: number): boolean {
+  const spb = 60 / bpm;
+  return ps.every((r) => sameWarp(r.warp, ps[0].warp) && Math.abs((r.offset ?? 0) - (r.start - start) * spb) < 1e-4);
+}
+
+/** Pedaço com marcadores de volta a um trecho do original esticado por igual (como soa na média). */
+function flatten(r: Region, m: Warp['markers'], src: string, bpm: number): Region {
+  const spb = 60 / bpm;
+  const b0 = (r.offset ?? 0) / spb;
+  const t0 = timeAtBeat(m, b0), t1 = timeAtBeat(m, b0 + (r.duration ?? 0) / spb);
+  const ratio = (r.duration ?? 0) / Math.max(1e-6, t1 - t0);
+  return { ...r, warp: undefined, bufferId: src, offset: t0 * ratio, src: { bufferId: src, ratio }, bufRatio: 1 };
+}
+
+/**
+ * O take inteiro como uma região só (do começo do primeiro pedaço ao fim do último), com os marcadores que os
+ * pedaços dividem; se ainda não têm, os das pontas (como o take toca agora). Não fica no projeto: é o que o
+ * editor de marcadores mostra e edita.
+ */
+export function takeWhole(p: Project, trackId: string, n: number): Region | undefined {
+  const ps = takePieces(p, trackId, n).map((x) => x.region);
+  const span = takeSpan(p, trackId, n);
+  if (!ps.length || !span) return undefined;
+  const spb = 60 / p.bpm;
+  const name = `Take ${n}`;
+  if (sharedWarp(ps, span[0], p.bpm)) {
+    const w = ps[0].warp!;
+    return { ...ps[0], name, start: span[0], offset: 0, duration: w.markers[w.markers.length - 1].beat * spb };
+  }
+  // sem marcadores em comum: parte do primeiro pedaço como ele toca (esticado por igual) e cobre o take todo
+  const r0 = ps[0].warp ? flatten(ps[0], ps[0].warp.markers, ps[0].warp.src, p.bpm) : ps[0];
+  const duration = (span[1] - span[0]) * spb;
+  const ratio = r0.src?.ratio ?? 1;
+  const t0 = (r0.offset ?? 0) / ratio;
+  const src = r0.src?.bufferId ?? r0.bufferId!;
+  return {
+    ...r0,
+    name,
+    start: span[0],
+    bufferId: src,
+    offset: 0,
+    duration,
+    src: undefined,
+    bufRatio: undefined,
+    fixedTempo: undefined,
+    warp: { src, markers: [{ t: t0, beat: 0 }, { t: t0 + duration / ratio, beat: duration / spb }] },
+  };
+}
+
+/** Põe os marcadores `warp` (do take inteiro, como `takeWhole` dá) em todos os pedaços do take `n`. */
+export function warpTake(p: Project, trackId: string, n: number, warp: Warp): Project {
+  const span = takeSpan(p, trackId, n);
+  if (!span) return p;
+  const spb = 60 / p.bpm;
+  const fix = (r: Region): Region =>
+    r.trackId === trackId && r.take === n && r.bufferId
+      ? {
+          ...r,
+          // o áudio renderizado entra quando ficar pronto (até lá toca o original)
+          bufferId: sameWarp(r.warp, warp) ? r.bufferId : warp.src,
+          offset: (r.start - span[0]) * spb,
+          src: undefined,
+          bufRatio: undefined,
+          fixedTempo: undefined,
+          warp,
+        }
+      : r;
+  return { ...p, regions: p.regions.map(fix), takes: p.takes?.map(fix) };
+}
+
+/** Prepara o take `n` para editar os marcadores (cria os das pontas, se faltar). */
+export function openTakeWarp(p: Project, trackId: string, n: number): Project {
+  const whole = takeWhole(p, trackId, n);
+  return whole?.warp ? warpTake(p, trackId, n, whole.warp) : p;
+}
+
+/** Tira os marcadores do take: cada pedaço volta a ser um trecho do original esticado por igual. */
+export function unwarpTake(p: Project, trackId: string, n: number): Project {
+  const fix = (r: Region): Region =>
+    r.trackId === trackId && r.take === n && r.warp ? flatten(r, r.warp.markers, r.warp.src, p.bpm) : r;
+  return { ...p, regions: p.regions.map(fix), takes: p.takes?.map(fix) };
+}
+
+/** O take `n` tem marcadores (em todos os pedaços). */
+export function takeWarped(p: Project, trackId: string, n: number): boolean {
+  const ps = takePieces(p, trackId, n);
+  return ps.length > 0 && ps.every((x) => !!x.region.warp);
 }

@@ -1251,3 +1251,4 @@ body.midi-learn .sg-dub { opacity: 0.7; }
 .warp-hint { margin: 0; font-size: 11px; color: var(--dim); }
 .sg-warp-open { text-align: left; }
 .aed-tempo button.on { border-color: #ffd65a; color: #ffd65a; }
+.take-th button.on { border-color: #ffd65a; color: #ffd65a; }
