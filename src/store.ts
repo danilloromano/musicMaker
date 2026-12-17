@@ -80,6 +80,8 @@ interface State {
   view: 'arrange' | 'session';
   /** clipes tocando e trocas pedidas, por trilha (só durante a reprodução; não vai no projeto) */
   session: Record<string, ClipPlay>;
+  /** gravação num clipe da Session View: trilha, cena, quando começa e (pedido o fim) quando termina, no tempo contínuo */
+  clipRec: { trackId: string; slot: number; at: number; stopAt?: number } | null;
   /** MIDI learn: modo ligado e o parâmetro escolhido esperando o controlador (ver audio/midiMap.ts) */
   midiLearn: { on: boolean; target: string | null };
   /** quantos controladores MIDI estão conectados (só no app desktop) */
@@ -203,6 +205,7 @@ export const useStore = create<State>((set, get) => ({
   bottomTab: 'loops',
   view: pref('mm.view') === 'session' ? 'session' : 'arrange',
   session: {},
+  clipRec: null,
   midiLearn: { on: false, target: null },
   midiInputs: 0,
   lyricsOpen: pref('mm.lyricsOpen') === '1',

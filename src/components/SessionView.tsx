@@ -28,6 +28,7 @@ export function SessionView() {
   const playing = useStore((s) => s.playing);
   const selectedId = useStore((s) => s.selectedRegionId);
   const selectedTrackId = useStore((s) => s.selectedTrackId);
+  const clipRec = useStore((s) => s.clipRec);
   const t = useT();
   const [menu, setMenu] = useState<Menu | null>(null);
 
@@ -37,9 +38,26 @@ export function SessionView() {
   const clips = project.clips ?? [];
   const clipAt = (trackId: string, slot: number) => clips.find((c) => c.trackId === trackId && c.slot === slot);
 
+  // célula gravando: quantos compassos já foram e a barra dentro do compasso
+  const recInfo = useRef<HTMLSpanElement>(null);
+  const recBar = useRef<HTMLDivElement>(null);
   // barra de progresso de cada clipe tocando (atualizada a cada quadro, sem re-renderizar)
   const bars = useRef(new Map<string, HTMLDivElement>());
   useRaf(() => {
+    const cr = useStore.getState().clipRec;
+    if (cr && recInfo.current && recBar.current) {
+      const b = engine.contBeat() - cr.at;
+      const bbNow = barBeats(useStore.getState().project);
+      const live = b >= 0 && cr.stopAt === undefined;
+      recInfo.current.textContent = live ? t.session.recBars(Math.floor(b / bbNow) + 1) : '';
+      recBar.current.style.width = b < 0 ? '0' : `${((b % bbNow) / bbNow) * 100}%`;
+      // começou de fato (o compasso chegou): sai do "na fila" sem esperar outra renderização
+      const cell = recBar.current.parentElement!;
+      if (cr.stopAt === undefined && b >= 0 && cell.classList.contains('queued')) {
+        cell.classList.remove('queued');
+        cell.querySelector('.sg-name')!.textContent = t.session.recording;
+      }
+    }
     for (const [id, el] of bars.current) {
       const c = useStore.getState().project.clips?.find((x) => x.id === id);
       const b = engine.clipBeat(id);
@@ -126,6 +144,24 @@ export function SessionView() {
               </button>
               {tracks.map((tr) => {
                 const c = clipAt(tr.id, slot);
+                if (clipRec?.trackId === tr.id && clipRec.slot === slot) {
+                  const phase = clipRec.stopAt !== undefined ? 'stopping' : playing && engine.contBeat() >= clipRec.at ? '' : 'queued';
+                  return (
+                    <div
+                      key={tr.id}
+                      className={`sg-cell sg-recording ${phase}`}
+                      title={t.session.recStopTitle}
+                      onClick={() => engine.stopClipRecord()}
+                    >
+                      <span className="sg-rec-dot">●</span>
+                      <span className="sg-name">
+                        {phase === 'stopping' ? t.session.recStopping : phase === 'queued' ? t.session.recQueued : t.session.recording}
+                      </span>
+                      <span className="sg-rec-bars" ref={recInfo} />
+                      <div className="sg-progress" ref={recBar} />
+                    </div>
+                  );
+                }
                 if (!c)
                   return (
                     <div
@@ -137,7 +173,18 @@ export function SessionView() {
                         e.preventDefault();
                         setMenu({ x: e.clientX, y: e.clientY, track: tr, slot });
                       }}
-                    />
+                    >
+                      <button
+                        className={`sg-rec ${tr.id === selectedTrackId ? 'armed' : ''}`}
+                        data-midi={midiTarget.recClip(tr.id, slot)}
+                        title={t.session.record}
+                        disabled={!!clipRec}
+                        onClick={() => void engine.recordClip(tr.id, slot)}
+                        onDoubleClick={(e) => e.stopPropagation()}
+                      >
+                        ●
+                      </button>
+                    </div>
                   );
                 return (
                   <div
@@ -207,6 +254,7 @@ export function SessionView() {
             />
           ) : (
             <>
+              <button disabled={!!clipRec} onClick={() => { void engine.recordClip(menu.track.id, menu.slot); setMenu(null); }}>{t.session.recordHere}</button>
               {isMidi(menu.track) && (
                 <button onClick={() => { newMidiClip(menu.track, menu.slot); setMenu(null); }}>{t.session.newMidi}</button>
               )}
