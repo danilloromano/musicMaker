@@ -458,6 +458,7 @@ class Engine {
     // fim da gravação do clipe (no áudio, espera a latência para o finzinho chegar ao gravador)
     const cr = useStore.getState().clipRec;
     if (cr?.stopAt !== undefined && this.contBeat() >= cr.stopAt + (this.clipRecorder ? tail : 0)) this.finishClipRecord();
+    this.dubTick(tail);
     let loop = this.activeLoop();
     let until = this.startBeat + ((this.ctx.currentTime + LOOKAHEAD - this.startTime) * this.bpm) / 60;
     // agenda até o fim do trecho e já emenda a próxima volta, sem buraco no som
@@ -904,19 +905,159 @@ class Engine {
   toggleOverdub(clipId: string) {
     const s = useStore.getState();
     const clip = s.project.clips?.find((c) => c.id === clipId);
-    if (!clip?.notes) return;
+    if (!clip || (!clip.notes && !clip.bufferId)) return;
     if (s.overdub?.clipId === clipId) return this.stopOverdub();
     if (s.clipRec) return;
     this.stopOverdub();
-    const p = s.session[clip.trackId];
-    if (!this.playing || p?.clip !== clipId || (p.next && p.next.clip !== clipId)) this.launchClip(clip.trackId, clipId);
+    if (clip.bufferId) return void this.startAudioDub(clip);
+    this.launchForDub(clip);
     this.dubSnapped = false;
     useStore.getState().set({ overdub: { clipId }, selectedTrackId: clip.trackId, selectedRegionId: clipId, editingRegionId: clipId });
+  }
+
+  /** Dispara o clipe do overdub se ele não está tocando (ou está de saída). */
+  private launchForDub(clip: Region) {
+    const p = useStore.getState().session[clip.trackId];
+    if (!this.playing || p?.clip !== clip.id || (p.next && p.next.clip !== clip.id)) this.launchClip(clip.trackId, clip.id);
+  }
+
+  // ---------- Overdub de áudio ----------
+
+  private dubRec: Recorder | null = null;
+  /** tempo contínuo até onde o que foi gravado já entrou no clipe (null = o clipe ainda não começou) */
+  private dubFrom: number | null = null;
+  /** tempo contínuo em que a gravação do overdub começou (parado: -Infinity, vale o começo do clipe) */
+  private dubStart = -Infinity;
+  /** início (tempo contínuo) da vez em que o clipe foi disparado: as voltas contam a partir dele */
+  private dubAt = 0;
+
+  /** Overdub num clipe de áudio: grava a entrada e, a cada volta, soma o que foi tocado ao áudio do clipe. */
+  private async startAudioDub(clip: Region) {
+    const track = useStore.getState().project.tracks.find((t) => t.id === clip.trackId);
+    if (!track || track.kind !== 'audio' || !clip.bufferId || !this.buffers.get(clip.bufferId)) return;
+    this.ensure();
+    if (!useStore.getState().inputOpen && !(await this.openInput())) return;
+    const rec = new Recorder(this.ctx, this.inputBus);
+    try {
+      await rec.start();
+    } catch (e) {
+      alert(tr().engine.recordFailed((e as Error).message));
+      return;
+    }
+    // enquanto o microfone abria, outra gravação pode ter começado
+    const s = useStore.getState();
+    if (s.overdub || s.clipRec || s.recording) {
+      rec.stop();
+      return;
+    }
+    this.dubRec = rec;
+    this.dubFrom = null;
+    this.dubStart = this.playing ? this.contBeat() : -Infinity;
+    this.dubSnapped = false;
+    this.launchForDub(clip);
+    useStore.getState().set({ overdub: { clipId: clip.id }, selectedTrackId: clip.trackId, selectedRegionId: clip.id });
+  }
+
+  /**
+   * Relógio do overdub de áudio (a cada tick): quando uma volta do clipe termina (e o finzinho já chegou ao
+   * gravador), soma o que foi gravado nela ao clipe. Se o clipe saiu (outro clipe, parar a trilha), fecha ali.
+   */
+  private dubTick(tail: number) {
+    const s = useStore.getState();
+    const od = s.overdub;
+    if (!od || !this.dubRec) return;
+    const clip = s.project.clips?.find((c) => c.id === od.clipId);
+    if (!clip?.bufferId) return this.stopOverdub();
+    const st = s.session[clip.trackId];
+    const now = this.contBeat();
+    let leaving = Infinity;
+    if (st?.clip === clip.id) {
+      if (this.dubFrom === null) {
+        this.dubAt = st.at;
+        if (now < st.at) return;
+        this.dubFrom = Math.max(st.at, this.dubStart);
+      }
+      this.dubAt = st.at;
+      if (st.next && st.next.clip !== clip.id) leaving = st.next.at;
+    } else if (this.dubFrom === null) {
+      // ainda esperando o clipe entrar (pedido no próximo compasso ou esperando o play)
+      if (st?.next?.clip === clip.id) return;
+      return this.stopOverdub();
+    } else leaving = st?.at ?? now; // o clipe já saiu da trilha: a troca foi em st.at
+    const len = regionLen(clip, this.bpm);
+    if (len <= 0) return this.stopOverdub();
+    const lapEnd = this.dubAt + (Math.floor((this.dubFrom - this.dubAt) / len + 1e-9) + 1) * len;
+    const end = Math.min(lapEnd, leaving);
+    if (now < end + tail) return;
+    this.commitDub(clip, this.dubFrom, end);
+    this.dubFrom = end;
+    if (end >= leaving) this.stopOverdub();
+  }
+
+  /** Soma ao clipe o que foi gravado no trecho [from, to) do tempo contínuo (dentro de uma volta dele). */
+  private commitDub(clip: Region, from: number, to: number) {
+    const rec = this.dubRec;
+    const cur = clip.bufferId ? this.buffers.get(clip.bufferId) : undefined;
+    if (!rec || !cur || to - from < 0.01) return;
+    const t0 = this.contTime(from);
+    const got = rec.peek(t0, this.contTime(to));
+    rec.dropBefore(t0);
+    if (!got) return;
+    const sr = cur.sampleRate;
+    const off = Math.round((clip.offset ?? 0) * sr);
+    const n = Math.max(1, Math.min(cur.length - off, Math.round((clip.duration ?? cur.duration) * sr)));
+    const out = new AudioBuffer({ length: n, numberOfChannels: cur.numberOfChannels, sampleRate: sr });
+    const len = regionLen(clip, this.bpm);
+    const pos = (((from - this.dubAt) % len) + len) % len;
+    const start = Math.round(((pos * 60) / this.bpm) * sr);
+    const src = got.getChannelData(0);
+    const ratio = got.sampleRate / sr; // a gravação está no relógio do áudio; o clipe pode ter outra taxa
+    const count = Math.min(n, Math.floor(src.length / ratio));
+    for (let ch = 0; ch < out.numberOfChannels; ch++) {
+      const o = out.getChannelData(ch);
+      o.set(cur.getChannelData(ch).subarray(off, off + n));
+      for (let i = 0; i < count; i++) o[(start + i) % n] += src[Math.floor(i * ratio)];
+    }
+    const s = useStore.getState();
+    if (!this.dubSnapped) {
+      s.snapshot(); // o overdub inteiro vira uma única etapa de desfazer (volta para o áudio de antes)
+      this.dubSnapped = true;
+    }
+    const bufferId = uid();
+    this.buffers.set(bufferId, out);
+    void saveBufferLocal(bufferId, out);
+    s.updateRegion(clip.id, { bufferId, offset: 0, duration: n / sr }, false);
+
+    // a volta que já está tocando passa para o áudio novo no mesmo ponto: a camada nova já toca nela
+    const st = useStore.getState().session[clip.trackId];
+    const track = useStore.getState().project.tracks.find((t) => t.id === clip.trackId);
+    const strip = this.mixer.strips.get(clip.trackId);
+    if (!this.playing || st?.clip !== clip.id || !track || !strip) return;
+    const cf = this.contBeat() + 0.02;
+    const done = this.scheduledUntil + this.contOff;
+    const until = st.next ? Math.min(done, st.next.at) : done;
+    if (until <= cf) return;
+    this.cutClip(clip.trackId, cf);
+    this.playClip(track, strip.input, clip.id, st.at, cf, until, true);
   }
 
   stopOverdub() {
     const od = useStore.getState().overdub;
     if (!od) return;
+    if (this.dubRec) {
+      // o que já chegou ao gravador (até agora menos a latência) entra no clipe
+      const clip = useStore.getState().project.clips?.find((c) => c.id === od.clipId);
+      if (clip && this.dubFrom !== null && this.playing) {
+        const lat = ((this.ctx.baseLatency + (this.ctx.outputLatency || 0) + 0.05) * this.bpm) / 60;
+        const len = regionLen(clip, this.bpm);
+        const lapEnd = this.dubAt + (Math.floor((this.dubFrom - this.dubAt) / len + 1e-9) + 1) * len;
+        const end = Math.min(lapEnd, this.contBeat() - lat);
+        if (end > this.dubFrom) this.commitDub(clip, this.dubFrom, end);
+      }
+      this.dubRec.stop();
+      this.dubRec = null;
+      this.dubFrom = null;
+    }
     for (const pitch of [...this.dubHeld.keys()]) this.closeDubNote(pitch);
     this.dubHeld.clear();
     useStore.getState().set({ overdub: null });
@@ -1124,6 +1265,7 @@ class Engine {
     const s = useStore.getState();
     if (s.recording) return this.stop();
     if (s.clipRec) return this.stopClipRecord();
+    this.stopOverdub();
     const track = s.project.tracks.find((t) => t.id === s.selectedTrackId);
     if (!track) return;
     if (track.kind === 'bus') {
