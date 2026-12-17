@@ -876,108 +876,108 @@ export const RIG_PRESETS: { name: string; make: () => AmpRig }[] = tlAll([
   // Tempo do delay livre = 60 ms + botão × 940 ms; Tipo do reverb = índice / 8 (Mola 0, Placa 0,25, Hall 0,75, Sala 1).
   // John Mayer em "Gravity": boutique limpo com o master alto (encorpado e quente, agudo um pouco fechado), overdrive
   // verde de pouco drive só para o solo cantar com sustain, mola funda do amp e um eco analógico lento bem no fundo
-  { name: 'Estilo John Mayer (Gravity)', make: () => preset('tworock', { gain: 0.5, bass: 0.55, mid: 0.6, treble: 0.45, master: 0.7 }, '2x12', {
+  { name: 'Estilo JM (Gravity)', make: () => preset('tworock', { gain: 0.5, bass: 0.55, mid: 0.6, treble: 0.45, master: 0.7 }, '2x12', {
     overdrive: { model: 'odGreen', p: [0.35, 0.4, 0.65] },
     delay: [0.42, 0.25, 0.14, 0.15, 2, 0, 0, 0],
     reverb: [0.55, 0.45, 0.3, 0],
   }) },
   // Stevie Ray Vaughan: combo americano alto em 4x10, overdrive verde com pouco drive e muito nível, mola
-  { name: 'Estilo Stevie Ray Vaughan', make: () => preset('deluxe', { gain: 0.55, bass: 0.5, mid: 0.55, treble: 0.6, master: 0.75 }, '4x10', {
+  { name: 'Estilo SRV', make: () => preset('deluxe', { gain: 0.55, bass: 0.5, mid: 0.55, treble: 0.6, master: 0.75 }, '4x10', {
     overdrive: { model: 'odGreen', p: [0.2, 0.55, 0.85] },
     reverb: [0.35, 0.5, 0.25, 0],
   }) },
   // B.B. King: limpo encorpado de médios, quase sem quebra, compressão leve e sala
-  { name: 'Estilo B.B. King', make: () => preset('clean', { gain: 0.35, bass: 0.5, mid: 0.65, treble: 0.5 }, '2x12', {
+  { name: 'Estilo BBK', make: () => preset('clean', { gain: 0.35, bass: 0.5, mid: 0.65, treble: 0.5 }, '2x12', {
     comp: [0.4, 0.5],
     reverb: [0.3, 0.45, 0.2, 1],
   }) },
   // Eric Clapton (anos 60): britânico pequeno no talo com o agudo bem fechado, o "woman tone"
-  { name: 'Estilo Eric Clapton', make: () => preset('plexi50', { gain: 0.65, bass: 0.55, mid: 0.65, treble: 0.35, master: 0.85 }, '4x12v', {
+  { name: 'Estilo EC', make: () => preset('plexi50', { gain: 0.65, bass: 0.55, mid: 0.65, treble: 0.35, master: 0.85 }, '4x12v', {
     reverb: [0.25, 0.4, 0.15, 1],
   }) },
   // Gary Moore: britânico com master empurrado por overdrive, sustain de solo, eco analógico e hall
-  { name: 'Estilo Gary Moore', make: () => preset('brit80', { gain: 0.6, bass: 0.5, mid: 0.65, treble: 0.55, master: 0.65 }, '4x12', {
+  { name: 'Estilo GM', make: () => preset('brit80', { gain: 0.6, bass: 0.5, mid: 0.65, treble: 0.55, master: 0.65 }, '4x12', {
     gate: [0.4, 0.3],
     overdrive: { model: 'odGreen', p: [0.4, 0.55, 0.7] },
     delay: [0.4, 0.3, 0.2, 0.1, 2, 0, 0, 0],
     reverb: [0.5, 0.5, 0.25, 0.75],
   }) },
   // Jimi Hendrix: plexi de 100 W no talo, fuzz de germânio e univibe
-  { name: 'Estilo Jimi Hendrix', make: () => preset('vintage', { gain: 0.6, bass: 0.5, mid: 0.6, treble: 0.6, master: 0.8 }, '4x12v', {
+  { name: 'Estilo JH', make: () => preset('vintage', { gain: 0.6, bass: 0.5, mid: 0.6, treble: 0.6, master: 0.8 }, '4x12v', {
     fuzzbox: { model: 'fuzzGerm', p: [0.75, 0.55] },
     univibe: [0.35, 0.65, 0.5],
     reverb: [0.25, 0.45, 0.15, 1],
   }) },
   // Slash: britânico de lead com diodos, médios na frente, caixa vintage e eco para os solos
-  { name: 'Estilo Slash', make: () => preset('jubilee', { gain: 0.7, bass: 0.55, mid: 0.7, treble: 0.55, master: 0.65 }, '4x12v', {
+  { name: 'Estilo SH', make: () => preset('jubilee', { gain: 0.7, bass: 0.55, mid: 0.7, treble: 0.55, master: 0.65 }, '4x12v', {
     gate: [0.4, 0.25],
     delay: [0.36, 0.25, 0.18, 0.1, 2, 0, 0, 0],
     reverb: [0.3, 0.45, 0.15, 1],
   }) },
   // Eddie Van Halen: plexi modificado ("brown sound"), phaser de 4 estágios lento, placa
-  { name: 'Estilo Eddie Van Halen', make: () => preset('plexiMod', { gain: 0.75, bass: 0.5, mid: 0.6, treble: 0.6, master: 0.7 }, '4x12', {
+  { name: 'Estilo EVH', make: () => preset('plexiMod', { gain: 0.75, bass: 0.5, mid: 0.6, treble: 0.6, master: 0.7 }, '4x12', {
     gate: [0.4, 0.25],
     phaser: [0.2, 0.6, 0.5, 0.25, 0, 0],
     delay: [0.3, 0.2, 0.15, 0.1, 2, 0, 0, 0],
     reverb: [0.45, 0.5, 0.25, 0.25],
   }) },
   // Jimmy Page: plexi com o pré de eco de fita como booster, sala
-  { name: 'Estilo Jimmy Page', make: () => preset('vintage', { gain: 0.55, bass: 0.5, mid: 0.6, treble: 0.6, master: 0.75 }, '4x12v', {
+  { name: 'Estilo JP', make: () => preset('vintage', { gain: 0.55, bass: 0.5, mid: 0.6, treble: 0.6, master: 0.75 }, '4x12v', {
     boost: { model: 'boostTape', p: [0.6, 0.6, 0.6] },
     reverb: [0.35, 0.45, 0.2, 1],
   }) },
   // David Gilmour: britânico de palco com folga, fuzz de sustain para o solo, eco de ~440 ms e hall grande
-  { name: 'Estilo David Gilmour', make: () => preset('stage', { gain: 0.5, bass: 0.5, mid: 0.55, treble: 0.6, master: 0.7 }, '4x12', {
+  { name: 'Estilo DG', make: () => preset('stage', { gain: 0.5, bass: 0.5, mid: 0.55, treble: 0.6, master: 0.7 }, '4x12', {
     fuzzbox: { model: 'fuzzMuff', p: [0.55, 0.55, 0.5] },
     delay: [0.4, 0.35, 0.3, 0.1, 1, 1, 0, 0],
     reverb: [0.6, 0.5, 0.3, 0.75],
   }) },
   // Angus Young: plexi sem muito ganho, médios-agudos na cara, só a sujeira do amp no volume
-  { name: 'Estilo Angus Young', make: () => preset('vintage', { gain: 0.5, bass: 0.45, mid: 0.65, treble: 0.65, master: 0.85 }, '4x12', {
+  { name: 'Estilo AY', make: () => preset('vintage', { gain: 0.5, bass: 0.45, mid: 0.65, treble: 0.65, master: 0.85 }, '4x12', {
     boost: { model: 'boostTape', p: [0.45, 0.55, 0.55] },
     reverb: [0.2, 0.45, 0.1, 1],
   }) },
   // James Hetfield: lead californiano com médios cavados, grave cheio e gate firme
-  { name: 'Estilo James Hetfield', make: () => preset('mark', { gain: 0.65, bass: 0.6, mid: 0.3, treble: 0.6, presence: 0.6 }, '4x12', {
+  { name: 'Estilo JAH', make: () => preset('mark', { gain: 0.65, bass: 0.6, mid: 0.3, treble: 0.6, presence: 0.6 }, '4x12', {
     gate: [0.55, 0.15],
   }) },
   // Dimebag Darrell: muito ganho, médios bem cavados, grave e agudo altos, gate cortando seco
-  { name: 'Estilo Dimebag Darrell', make: () => preset('metal', { gain: 0.65, bass: 0.65, mid: 0.2, treble: 0.65, presence: 0.65 }, '4x12', {
+  { name: 'Estilo DD', make: () => preset('metal', { gain: 0.65, bass: 0.65, mid: 0.2, treble: 0.65, presence: 0.65 }, '4x12', {
     gate: [0.6, 0.1],
     overdrive: { model: 'odGreen', p: [0, 0.6, 0.85] },
   }) },
   // Zakk Wylde: britânico dos anos 80 empurrado por overdrive amarelo (assimétrico), harmônicos artificiais na cara
-  { name: 'Estilo Zakk Wylde', make: () => preset('brit80', { gain: 0.75, bass: 0.55, mid: 0.65, treble: 0.6, master: 0.6 }, '4x12', {
+  { name: 'Estilo ZW', make: () => preset('brit80', { gain: 0.75, bass: 0.55, mid: 0.65, treble: 0.6, master: 0.6 }, '4x12', {
     gate: [0.5, 0.2],
     overdrive: { model: 'odYellow', p: [0.2, 0.55, 0.85] },
   }) },
   // Kirk Hammett: lead californiano com wah aberto para os solos e eco
-  { name: 'Estilo Kirk Hammett', make: () => preset('mark', { gain: 0.7, bass: 0.55, mid: 0.45, treble: 0.6 }, '4x12', {
+  { name: 'Estilo KH', make: () => preset('mark', { gain: 0.7, bass: 0.55, mid: 0.45, treble: 0.6 }, '4x12', {
     gate: [0.5, 0.2],
     wah: [0.55, 0.5, 0.55, 0, 0],
     delay: [0.38, 0.25, 0.18, 0.1, 1, 0, 0, 0],
   }) },
   // The Edge: classe A quebrando de leve, eco digital estéreo em colcheia pontuada no andamento e placa
-  { name: 'Estilo The Edge', make: () => preset('classA', { gain: 0.4, bass: 0.45, mid: 0.5, treble: 0.65 }, '2x12', {
+  { name: 'Estilo TE', make: () => preset('classA', { gain: 0.4, bass: 0.45, mid: 0.5, treble: 0.65 }, '2x12', {
     delay: [0.625, 0.45, 0.45, 0.1, 1, 1, 0, 1],
     reverb: [0.45, 0.55, 0.25, 0.25],
   }) },
   // Tom Morello: britânico com master, ganho médio, seco e com gate
-  { name: 'Estilo Tom Morello', make: () => preset('brit80', { gain: 0.55, bass: 0.55, mid: 0.6, treble: 0.55, master: 0.6 }, '4x12', {
+  { name: 'Estilo TM', make: () => preset('brit80', { gain: 0.55, bass: 0.55, mid: 0.6, treble: 0.55, master: 0.6 }, '4x12', {
     gate: [0.5, 0.15],
   }) },
   // Kurt Cobain: amp limpo com distorção laranja na frente e chorus profundo
-  { name: 'Estilo Kurt Cobain', make: () => preset('clean', { gain: 0.3, bass: 0.55, mid: 0.45, treble: 0.55 }, '4x12', {
+  { name: 'Estilo KC', make: () => preset('clean', { gain: 0.3, bass: 0.55, mid: 0.45, treble: 0.55 }, '4x12', {
     gate: [0.4, 0.25],
     distortion: { model: 'distOrange', p: [0.65, 0.5, 0.55] },
     chorus: [0.3, 0.55, 0.45, 3, 0],
   }) },
   // John Frusciante: plexi quebrando de leve, funk sujo e aberto, sala
-  { name: 'Estilo John Frusciante', make: () => preset('vintage', { gain: 0.45, bass: 0.5, mid: 0.6, treble: 0.6, master: 0.7 }, '4x12v', {
+  { name: 'Estilo JF', make: () => preset('vintage', { gain: 0.45, bass: 0.5, mid: 0.6, treble: 0.6, master: 0.7 }, '4x12v', {
     reverb: [0.3, 0.5, 0.15, 1],
   }) },
   // Mark Knopfler: combo americano limpo, compressão, agudo brilhante e placa
-  { name: 'Estilo Mark Knopfler', make: () => preset('deluxe', { gain: 0.3, bass: 0.45, mid: 0.5, treble: 0.65 }, '1x12', {
+  { name: 'Estilo MK', make: () => preset('deluxe', { gain: 0.3, bass: 0.45, mid: 0.5, treble: 0.65 }, '1x12', {
     comp: [0.55, 0.5],
     reverb: [0.4, 0.5, 0.25, 0.25],
   }) },
