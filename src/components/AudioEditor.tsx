@@ -2,8 +2,8 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { engine } from '../audio/engine';
 import { pref, savePref, useStore } from '../store';
 import { AUDIO_GRIDS, detectOnsets, quantizeAudioRegion } from '../audio/quantizeAudio';
-import { clearWarp, rebaseWarp } from '../audio/warp';
-import { openTakeWarp, takeWarpKey, unwarpTake } from '../audio/takes';
+import { addMarker, beatAtTime, clearWarp, markTransients, moveMarker, needsWarp, quantizeMarkers, rebaseWarp, removeMarker, timeAtBeat } from '../audio/warp';
+import { openTakeWarp, takeWhole, unwarpTake, warpTake } from '../audio/takes';
 import { Region, barBeats, regionGainAt } from '../types';
 import { gainDb } from './Timeline';
 import { Slider, useRaf } from './ui';
@@ -13,6 +13,7 @@ import { tr, useT } from '../i18n';
 const RULER_H = 20;
 const HANDLE = 10; // alça de fade (px)
 const EDGE = 5; // distância (px) para agarrar a borda de uma região
+const MK_H = 12; // alça dos marcadores de warp (px, embaixo da forma de onda)
 const MAX_PPS = 40000; // pixels por segundo no zoom máximo (amostras individuais visíveis)
 const MAX_WIDTH = 30_000_000; // limite de largura de elemento do navegador
 const STEPS = [0.001, 0.002, 0.005, 0.01, 0.02, 0.05, 0.1, 0.2, 0.5, 1, 2, 5, 10, 15, 30, 60, 120, 300];
@@ -43,6 +44,11 @@ export function AudioEditor() {
   const sel = useStore((s) => s.audioSel);
   const [size, setSize] = useState({ w: 0, h: 0 });
   const anchor = useRef<{ sec: number; x: number } | null>(null);
+
+  // marcadores de warp na própria forma de onda (região selecionada; num pedaço de take, os do take inteiro)
+  const [warpMode, setWarpMode] = useState(false);
+  const [hoverMk, setHoverMk] = useState<number | null>(null);
+  const showWarp = warpMode && !!region?.warp;
 
   // quantização: grade, força e sensibilidade (lembradas entre sessões)
   const [qGrid, setQGrid] = useState(() => +(pref('mm.aqGrid') ?? 0.25) || 0.25);
@@ -190,12 +196,21 @@ export function AudioEditor() {
       g.fillRect(x0, top, x1 - x0, H - top);
       g.globalAlpha = 1;
 
-      const data = buf.getChannelData(0);
-      const sr = buf.sampleRate;
       const off = r.offset ?? 0;
-      const sampleAt = (sec: number) => (sec - rs + off) * sr; // posição (fracionária) da amostra
-      const first = Math.floor(off * sr);
-      const last = Math.min(data.length, Math.floor((off + dur) * sr));
+      // com marcadores de warp, desenha o original passando pelos marcadores: a onda muda na hora ao arrastar
+      // (o áudio renderizado fica pronto depois). O tempo 0 dos marcadores está em rs - off.
+      const m = r.warp?.markers;
+      const orig = r.warp && engine.buffers.get(r.warp.src);
+      const src = m && orig ? orig : buf;
+      const data = src.getChannelData(0);
+      const sr = src.sampleRate;
+      const origin = rs - off;
+      /** posição (fracionária) da amostra que toca no segundo `sec` da música */
+      const sampleAt = m && orig ? (sec: number) => timeAtBeat(m, (sec - origin) / spb) * sr : (sec: number) => (sec - rs + off) * sr;
+      /** segundo da música em que toca a amostra `i` */
+      const secOf = m && orig ? (i: number) => origin + beatAtTime(m, i / sr) * spb : (i: number) => rs + (i / sr - off);
+      const first = Math.max(0, Math.floor(sampleAt(rs)));
+      const last = Math.min(data.length, Math.floor(sampleAt(rs + dur)));
       g.fillStyle = sel ? '#eef1f6' : '#9aa1ae';
       g.strokeStyle = g.fillStyle;
       const per = sr / dpps; // amostras por pixel
@@ -221,9 +236,9 @@ export function AudioEditor() {
         // zoom além de 1 amostra por pixel: liga as amostras com linhas (e marca cada uma quando há espaço)
         const a = Math.max(first, Math.floor(sampleAt(view0 + x0 / dpps)) - 1);
         const b = Math.min(last - 1, Math.ceil(sampleAt(view0 + x1 / dpps)) + 1);
-        const xs = (i: number) => xOf(rs + (i / sr - off));
+        const xs = (i: number) => xOf(secOf(i));
         const ys = (i: number) =>
-          mid - Math.max(-1, Math.min(1, data[i] * regionGainAt(r, i / sr - off) * vzoom)) * (amp / vzoom);
+          mid - Math.max(-1, Math.min(1, data[i] * regionGainAt(r, secOf(i) - rs) * vzoom)) * (amp / vzoom);
         g.lineWidth = Math.max(1, dpr);
         g.beginPath();
         for (let i = a; i <= b; i++) (i === a ? g.moveTo : g.lineTo).call(g, xs(i), ys(i));
@@ -231,8 +246,8 @@ export function AudioEditor() {
         if (1 / per >= 8) for (let i = a; i <= b; i++) g.fillRect(xs(i) - 1.5 * dpr, ys(i) - 1.5 * dpr, 3 * dpr, 3 * dpr);
       }
 
-      // ataques detectados (o que a quantização vai puxar para a grade)
-      if (sel) {
+      // ataques detectados (o que a quantização vai puxar para a grade); com os marcadores à vista, só eles
+      if (sel && !showWarp) {
         g.fillStyle = 'rgba(255, 207, 63, 0.85)';
         for (const t of onsets) {
           const x = Math.round(xOf(rs + t));
@@ -275,6 +290,33 @@ export function AudioEditor() {
     g.fillStyle = 'rgba(255,255,255,0.12)';
     g.fillRect(0, Math.round(mid), W, 1);
 
+    // marcadores de warp da região selecionada: linha amarela e alça embaixo (o primeiro fica preso no começo)
+    const wr = showWarp ? trackRegions.find((r) => r.id === selId) : undefined;
+    if (wr?.warp) {
+      const origin = wr.start * spb - (wr.offset ?? 0);
+      const ms = wr.warp.markers;
+      const ht = MK_H * dpr;
+      ms.forEach((mk, i) => {
+        const x = Math.round(xOf(origin + mk.beat * spb)) + 0.5;
+        if (x < -10 || x > W + 10) return;
+        const fixed = i === 0 || (wr.take !== undefined && i === ms.length - 1);
+        g.strokeStyle = i === hoverMk ? '#ffffff' : fixed ? 'rgba(255,214,90,0.5)' : '#ffd65a';
+        g.lineWidth = (i === hoverMk ? 2 : 1) * dpr;
+        g.beginPath();
+        g.moveTo(x, top);
+        g.lineTo(x, H - ht);
+        g.stroke();
+        g.fillStyle = g.strokeStyle;
+        g.beginPath();
+        g.moveTo(x - 6 * dpr, H);
+        g.lineTo(x + 6 * dpr, H);
+        g.lineTo(x, H - ht);
+        g.closePath();
+        g.fill();
+      });
+      g.lineWidth = dpr;
+    }
+
     // trecho selecionado
     if (sel && sel.trackId === track.id) {
       const a = xOf(sel.start * spb);
@@ -300,7 +342,7 @@ export function AudioEditor() {
       g.fillText(fmt(t + 1e-9, step), x + 3 * dpr, 13 * dpr);
       for (let k = 1; k < 5; k++) g.fillRect(Math.round(xOf(t + (k * step) / 5)), top - 3 * dpr, 1, 3 * dpr);
     }
-  }, [track, trackRegions, pps, vzoom, spb, size, sel, onsets]);
+  }, [track, trackRegions, pps, vzoom, spb, size, sel, onsets, showWarp, hoverMk]);
 
   useEffect(() => draw());
   useEffect(() => {
@@ -317,6 +359,103 @@ export function AudioEditor() {
       cancelAnimationFrame(raf);
     };
   }, [draw]);
+
+  // ---------- marcadores de warp ----------
+  /** Região aberta no editor (a da loja, sempre atual). */
+  const liveRegion = () => {
+    const s = useStore.getState();
+    return s.project.regions.find((x) => x.id === s.audioEditId);
+  };
+  /** O que os marcadores editam: a região aberta ou, num pedaço de take, o take inteiro. */
+  const warpBase = (): Region | undefined => {
+    const r = liveRegion();
+    if (!r?.warp) return undefined;
+    return r.take !== undefined ? takeWhole(useStore.getState().project, r.trackId, r.take) : r;
+  };
+  const saveWarp = (next: Region | undefined, history = true) => {
+    const r = liveRegion();
+    if (!r || !next?.warp) return;
+    const n = r.take;
+    if (n !== undefined) st.update((p) => warpTake(p, r.trackId, n, next.warp!), history);
+    else st.updateRegion(r.id, next, history);
+  };
+  /** Segundo da música onde fica o tempo 0 dos marcadores. */
+  const warpOrigin = (r: Region) => r.start * spb - (r.offset ?? 0);
+  const secAtX = (clientX: number) => {
+    const sc = scroll.current!;
+    return (clientX - sc.getBoundingClientRect().left + sc.scrollLeft) / pps;
+  };
+
+  /** Marcador sob o mouse (-1: nenhum). Na alça de baixo pega qualquer um; no meio da onda, só os de dentro. */
+  const markerAt = (clientX: number, clientY: number): number => {
+    const r = liveRegion();
+    if (!showWarp || !r?.warp) return -1;
+    const sc = scroll.current!;
+    const my = clientY - sc.getBoundingClientRect().top;
+    if (my < RULER_H) return -1;
+    const inStrip = my >= sc.clientHeight - MK_H - 4;
+    const ms = r.warp.markers;
+    const mx = secAtX(clientX) * pps;
+    let best = -1;
+    let d = inStrip ? 8 : 4;
+    ms.forEach((mk, i) => {
+      if (i === 0 || (r.take !== undefined && i === ms.length - 1)) return; // presos
+      if (!inStrip && i === ms.length - 1) return; // fora da alça, a ponta é a borda da região (aparar)
+      const dx = Math.abs((warpOrigin(r) + mk.beat * spb) * pps - mx);
+      if (dx < d) [best, d] = [i, dx];
+    });
+    return best;
+  };
+
+  /** Arrasta o marcador `i`: gruda na grade da música (Alt/Shift: livre). O arrasto inteiro é um desfazer. */
+  const dragMarker = (i: number) => {
+    const r = liveRegion()!;
+    const at = warpOrigin(r) / spb; // tempo da música do marcador 0
+    let snapped = false;
+    const move = (ev: PointerEvent) => {
+      const song = secAtX(ev.clientX) / spb;
+      const beat = (ev.altKey || ev.shiftKey ? song : Math.round(song / qGrid) * qGrid) - at;
+      const base = warpBase();
+      if (!base) return;
+      if (!snapped) {
+        st.snapshot();
+        snapped = true;
+      }
+      saveWarp(moveMarker(base, i, beat, bpm), false);
+    };
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', () => window.removeEventListener('pointermove', move), { once: true });
+  };
+
+  /** Duplo clique: no marcador, apaga; dentro da região, cria um (prende o ponto do áudio que toca ali). */
+  const dblWarp = (e: React.MouseEvent) => {
+    const r = liveRegion();
+    const base = warpBase();
+    if (!showWarp || !r || !base) return;
+    const i = markerAt(e.clientX, e.clientY);
+    if (i > 0) return saveWarp(removeMarker(base, i, bpm));
+    const sec = secAtX(e.clientX);
+    if (sec <= r.start * spb || sec >= r.start * spb + (r.duration ?? 0)) return;
+    saveWarp(addMarker(base, (sec - warpOrigin(r)) / spb, bpm));
+  };
+
+  // Delete com o mouse sobre um marcador apaga o marcador (e não chega ao atalho global, que apagaria a região)
+  const hoverRef = useRef<number | null>(null);
+  hoverRef.current = showWarp ? hoverMk : null;
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => {
+      const i = hoverRef.current;
+      if ((e.key !== 'Delete' && e.key !== 'Backspace') || i === null) return;
+      if ((e.target as HTMLElement | null)?.closest?.('input, textarea, select')) return;
+      e.stopImmediatePropagation();
+      e.preventDefault();
+      const base = warpBase();
+      if (base) saveWarp(removeMarker(base, i, bpm));
+      setHoverMk(null);
+    };
+    window.addEventListener('keydown', key, true);
+    return () => window.removeEventListener('keydown', key, true);
+  });
 
   // cursor de reprodução; acompanha a música quando sai da tela
   useRaf(() => {
@@ -401,6 +540,8 @@ export function AudioEditor() {
    */
   const press = (e: React.PointerEvent) => {
     if (e.button !== 0 || !track) return;
+    const mk = markerAt(e.clientX, e.clientY);
+    if (mk > 0) return dragMarker(mk);
     const grab = grabAt(e.clientX, e.clientY);
     if (grab) return dragGrab(e, grab);
     const sc = scroll.current!;
@@ -437,8 +578,10 @@ export function AudioEditor() {
   // cursor do mouse indica o que dá para arrastar
   const hover = (e: React.PointerEvent) => {
     if (e.buttons) return;
-    const g = grabAt(e.clientX, e.clientY);
-    e.currentTarget.setAttribute('style', g ? 'cursor: ew-resize' : '');
+    const mk = markerAt(e.clientX, e.clientY);
+    if ((mk < 0 ? null : mk) !== hoverMk) setHoverMk(mk < 0 ? null : mk);
+    const g = mk < 0 && grabAt(e.clientX, e.clientY);
+    e.currentTarget.setAttribute('style', mk >= 0 || g ? 'cursor: ew-resize' : '');
   };
 
   if (!region || !track) {
@@ -483,6 +626,31 @@ export function AudioEditor() {
       return;
     }
     st.update(() => project);
+  };
+
+  /** Liga/desliga os marcadores na onda. Ligar prepara a região (ou o take inteiro) para eles. */
+  const toggleWarp = () => {
+    if (showWarp) return setWarpMode(false);
+    const n = region.take;
+    if (n !== undefined) st.update((p) => openTakeWarp(p, region.trackId, n));
+    else st.updateRegion(region.id, rebaseWarp(region, bpm));
+    setWarpMode(true);
+  };
+  const detectWarp = () => {
+    const base = warpBase();
+    const orig = base?.warp && engine.buffers.get(base.warp.src);
+    if (base && orig) saveWarp(markTransients(base, orig, bpm));
+  };
+  const quantizeWarp = () => {
+    const base = warpBase();
+    if (!base) return;
+    const at = base.start - ((base.offset ?? 0) * bpm) / 60;
+    saveWarp(quantizeMarkers(base, qGrid, bpm, { at, strength: qStrength, lockEnd: base.take !== undefined }));
+  };
+  const resetWarp = () => {
+    const base = warpBase();
+    const ms = base?.warp?.markers;
+    if (base && ms) saveWarp({ ...base, warp: { ...base.warp!, markers: [ms[0], ms[ms.length - 1]] } });
   };
 
   const hasSel = !!sel && sel.trackId === track.id;
@@ -562,33 +730,50 @@ export function AudioEditor() {
             <option value={0.5}>{T.audioEditor.sensMid}</option>
             <option value={0.8}>{T.audioEditor.sensHigh}</option>
           </select>
-          <button title={T.audioEditor.quantizeTitle(onsets.length)} onClick={quantize}>
-            {T.audioEditor.quantize}
+          {!showWarp && (
+            <button title={T.audioEditor.quantizeTitle(onsets.length)} onClick={quantize}>
+              {T.audioEditor.quantize}
+            </button>
+          )}
+          <button title={T.audioEditor.warpTitle} className={showWarp ? 'on' : ''} onClick={toggleWarp}>
+            {T.audioEditor.warp}
+            {region.warp ? ` (${region.warp.markers.length})` : ''}
           </button>
-          <button
-            title={T.audioEditor.warpTitle}
-            className={region.warp ? 'on' : ''}
-            onClick={() => {
-              // pedaço de um take: os marcadores são do take inteiro (o comp continua alinhado)
-              const n = region.take;
-              if (n !== undefined) {
-                st.update((p) => openTakeWarp(p, region.trackId, n));
-                st.set({ warpEditId: takeWarpKey(region.trackId, n) });
-                return;
-              }
-              st.updateRegion(region.id, rebaseWarp(region, bpm));
-              st.set({ warpEditId: region.id });
-            }}
-          >
-            {region.warp ? T.audioEditor.warpEdit(region.warp.markers.length) : T.audioEditor.warp}
-          </button>
+          {showWarp && (
+            <>
+              <button title={T.warp.detectTitle} onClick={detectWarp}>
+                {T.warp.detect}
+              </button>
+              <button title={T.audioEditor.warpQuantizeTitle} onClick={quantizeWarp}>
+                {T.audioEditor.warpQuantize}
+              </button>
+              <button title={T.warp.resetTitle} disabled={(region.warp?.markers.length ?? 0) <= 2} onClick={resetWarp}>
+                {T.warp.reset}
+              </button>
+              {needsWarp(region, bpm) && <small className="aed-info">{T.warp.rendering}</small>}
+            </>
+          )}
         </div>
         <span className="hint">
-          {T.audioEditor.hint}
+          {showWarp ? T.audioEditor.warpHint : T.audioEditor.hint}
         </span>
       </div>
       <div className="aed-view">
-        <div className="aed-scroll" ref={scroll} onPointerDown={press} onPointerMove={hover}>
+        <div
+          className="aed-scroll"
+          ref={scroll}
+          onPointerDown={press}
+          onPointerMove={hover}
+          onPointerLeave={() => hoverMk !== null && setHoverMk(null)}
+          onDoubleClick={dblWarp}
+          onContextMenu={(e) => {
+            const i = markerAt(e.clientX, e.clientY);
+            const base = warpBase();
+            if (i <= 0 || !base) return;
+            e.preventDefault();
+            saveWarp(removeMarker(base, i, bpm));
+          }}
+        >
           <div style={{ width: totalSec * pps, height: '100%' }}>
             <canvas ref={canvas} className="aed-canvas" />
           </div>

@@ -123,13 +123,23 @@ export function removeMarker(r: Region, i: number, bpm: number): Region {
   return withMarkers(r, m.filter((_, j) => j !== i), bpm);
 }
 
-/** Puxa cada marcador para a grade (`grid` em tempos), sem passar por cima dos vizinhos. */
-export function quantizeMarkers(r: Region, grid: number, bpm: number): Region {
+/**
+ * Puxa cada marcador para a grade (`grid` em tempos), sem passar por cima dos vizinhos. `at`: tempo da música
+ * onde fica o marcador 0 (a grade é a da música, não a da região); `strength`: quanto puxar (1 = até a grade);
+ * `lockEnd`: o último fica onde está (take: os pedaços têm tamanho fixo).
+ */
+export function quantizeMarkers(
+  r: Region,
+  grid: number,
+  bpm: number,
+  { at = 0, strength = 1, lockEnd = false }: { at?: number; strength?: number; lockEnd?: boolean } = {},
+): Region {
   const m = r.warp?.markers;
   if (!m) return r;
   const out: WarpMarker[] = [m[0]];
   for (let i = 1; i < m.length; i++) {
-    const q = Math.max(grid, Math.round(m[i].beat / grid) * grid);
+    const g = Math.round((m[i].beat + at) / grid) * grid - at;
+    const q = lockEnd && i === m.length - 1 ? m[i].beat : Math.max(MIN_GAP, m[i].beat + (g - m[i].beat) * strength);
     // dois marcadores caindo no mesmo ponto da grade: fica o primeiro (o outro sairia do lugar)
     if (q <= out[out.length - 1].beat + MIN_GAP / 2) {
       if (i === m.length - 1) out[out.length - 1] = { ...m[i], beat: Math.max(q, out[out.length - 1].beat) };
