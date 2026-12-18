@@ -86,6 +86,8 @@ interface State {
   overdub: { clipId: string } | null;
   /** gravar a Session na timeline ligado (o que os clipes tocarem vira regiões na timeline ao parar) */
   sessionRec: boolean;
+  /** cena disparada que está valendo na Session View (a das follow actions de cena), ou null */
+  scene: number | null;
   /** clipe de áudio com o editor de marcadores de warp aberto */
   warpEditId: string | null;
   /** MIDI learn: modo ligado e o parâmetro escolhido esperando o controlador (ver audio/midiMap.ts) */
@@ -214,6 +216,7 @@ export const useStore = create<State>((set, get) => ({
   clipRec: null,
   overdub: null,
   sessionRec: false,
+  scene: null,
   warpEditId: null,
   midiLearn: { on: false, target: null },
   midiInputs: 0,

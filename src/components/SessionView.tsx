@@ -7,7 +7,7 @@ import { midiTarget } from '../audio/midiMap';
 import { fitBeats, guessBars, needsStretch, originalTempo, setOriginalTempo, setRatio } from '../audio/tempo';
 import { clearWarp, needsWarp, rebaseWarp } from '../audio/warp';
 import { useStore } from '../store';
-import { FOLLOW_ACTIONS, FollowAction, FollowActions, Region, Track, barBeats, hasFollow, regionLen, sceneCount, uid } from '../types';
+import { FOLLOW_ACTIONS, FollowAction, FollowActions, Project, Region, Track, barBeats, hasFollow, regionLen, sceneCount, uid } from '../types';
 import { useT } from '../i18n';
 import { KIND_ICON, useRaf } from './ui';
 
@@ -35,6 +35,10 @@ export function SessionView() {
   const sessionRec = useStore((s) => s.sessionRec);
   const t = useT();
   const [menu, setMenu] = useState<Menu | null>(null);
+  /** menu da cena (botão direito no botão da cena) */
+  const [sceneMenu, setSceneMenu] = useState<{ x: number; y: number; slot: number } | null>(null);
+  const scene = useStore((s) => s.scene);
+  const sceneFollow = useStore((s) => s.project.sceneFollow);
 
   const tracks = project.tracks.filter((x) => x.kind !== 'bus');
   const rows = sceneCount(project);
@@ -71,15 +75,18 @@ export function SessionView() {
   });
 
   useEffect(() => {
-    if (!menu) return;
-    const close = () => setMenu(null);
+    if (!menu && !sceneMenu) return;
+    const close = () => {
+      setMenu(null);
+      setSceneMenu(null);
+    };
     window.addEventListener('pointerdown', close);
     window.addEventListener('blur', close);
     return () => {
       window.removeEventListener('pointerdown', close);
       window.removeEventListener('blur', close);
     };
-  }, [menu]);
+  }, [menu, sceneMenu]);
 
   const st = useStore.getState();
   const select = (c: Region) => {
@@ -151,8 +158,23 @@ export function SessionView() {
 
           {Array.from({ length: rows }, (_, slot) => (
             <Fragment key={slot}>
-              <button className="sg-scene" data-midi={midiTarget.scene(slot)} title={t.session.launchScene} onClick={() => engine.launchScene(slot)}>
+              <button
+                className={`sg-scene ${playing && scene === slot ? 'on' : ''}`}
+                data-midi={midiTarget.scene(slot)}
+                title={t.session.launchScene}
+                onClick={() => engine.launchScene(slot)}
+                onContextMenu={(e) => {
+                  e.preventDefault();
+                  setMenu(null);
+                  setSceneMenu({ x: e.clientX, y: e.clientY, slot });
+                }}
+              >
                 ▶ {t.session.scene(slot + 1)}
+                {sceneFollow?.[slot] && hasFollow({ follow: sceneFollow[slot] }) && (
+                  <span className="sg-follow" title={t.follow.badge(t.follow.sceneActions[sceneFollow[slot].a], t.follow.sceneActions[sceneFollow[slot].b], Math.round(sceneFollow[slot].chance * 100))}>
+                    {' '}↪
+                  </span>
+                )}
               </button>
               {tracks.map((tr) => {
                 const c = clipAt(tr.id, slot);
@@ -183,6 +205,7 @@ export function SessionView() {
                       onDoubleClick={() => isMidi(tr) && newMidiClip(tr, slot)}
                       onContextMenu={(e) => {
                         e.preventDefault();
+                        setSceneMenu(null);
                         setMenu({ x: e.clientX, y: e.clientY, track: tr, slot });
                       }}
                     >
@@ -208,6 +231,7 @@ export function SessionView() {
                     onContextMenu={(e) => {
                       e.preventDefault();
                       select(c);
+                      setSceneMenu(null);
                       setMenu({ x: e.clientX, y: e.clientY, track: tr, slot, clip: c });
                     }}
                   >
@@ -271,6 +295,19 @@ export function SessionView() {
         </div>
       </div>
 
+      {sceneMenu && (
+        <div className="sg-menu" style={{ left: sceneMenu.x, top: sceneMenu.y }} onPointerDown={(e) => e.stopPropagation()}>
+          <button
+            onClick={() => {
+              engine.launchScene(sceneMenu.slot);
+              setSceneMenu(null);
+            }}
+          >
+            ▶ {t.session.launchSceneMenu(sceneMenu.slot + 1)}
+          </button>
+          <SceneFollowControls slot={sceneMenu.slot} />
+        </div>
+      )}
       {menu && (
         <div className="sg-menu" style={{ left: menu.x, top: menu.y }} onPointerDown={(e) => e.stopPropagation()}>
           {menu.clip ? (
@@ -436,20 +473,75 @@ function FollowControls({ clipId }: { clipId: string }) {
   const t = useT();
   const clip = useStore((s) => s.project.clips?.find((c) => c.id === clipId));
   if (!clip) return null;
-  const f = clip.follow;
-  const on = !!f && hasFollow(clip);
-  const put = (patch: Partial<FollowActions> | null) =>
-    useStore.getState().updateRegion(clip.id, { follow: patch === null ? undefined : { a: 'next', b: 'none', chance: 1, ...f, ...patch } });
+  return (
+    <FollowEditor
+      value={clip.follow}
+      onChange={(follow) => useStore.getState().updateRegion(clip.id, { follow })}
+      labels={t.follow.actions}
+      onTitle={t.follow.onTitle}
+      loopTitle={t.follow.loopTitle}
+      allLabel={t.follow.allTrack}
+      onAll={(f) => useStore.getState().update((p) => ({ ...p, clips: (p.clips ?? []).map((c) => (c.trackId === clip.trackId ? { ...c, follow: { ...f } } : c)) }))}
+    />
+  );
+}
+
+/**
+ * Follow action da cena: depois de um tempo (a volta do clipe mais longo dela ou N compassos), sorteia entre a ação
+ * A e a B e dispara outra cena, a mesma de novo ou para tudo.
+ */
+function SceneFollowControls({ slot }: { slot: number }) {
+  const t = useT();
+  const value = useStore((s) => s.project.sceneFollow?.[slot]);
+  const put = (p: Project, k: number, f: FollowActions | undefined) => {
+    const next = { ...p.sceneFollow };
+    if (f) next[k] = f;
+    else delete next[k];
+    return { ...p, sceneFollow: Object.keys(next).length ? next : undefined };
+  };
+  return (
+    <FollowEditor
+      value={value}
+      onChange={(f) => useStore.getState().update((p) => put(p, slot, f))}
+      labels={t.follow.sceneActions}
+      onTitle={t.follow.sceneOnTitle}
+      loopTitle={t.follow.sceneLoopTitle}
+      allLabel={t.follow.allScenes}
+      onAll={(f) =>
+        useStore.getState().update((p) => {
+          let q = p;
+          for (let k = 0; k < sceneCount(p); k++) q = put(q, k, { ...f });
+          return q;
+        })
+      }
+    />
+  );
+}
+
+/** Controles de uma follow action (do clipe ou da cena): liga, ações A e B, chance da A e depois de quanto tempo. */
+function FollowEditor(props: {
+  value: FollowActions | undefined;
+  onChange: (f: FollowActions | undefined) => void;
+  labels: Record<string, string>;
+  onTitle: string;
+  loopTitle: string;
+  allLabel: string;
+  onAll: (f: FollowActions) => void;
+}) {
+  const t = useT();
+  const f = props.value;
+  const on = !!f && hasFollow({ follow: f });
+  const put = (patch: Partial<FollowActions> | null) => props.onChange(patch === null ? undefined : { a: 'next', b: 'none', chance: 1, ...f, ...patch });
   const pick = (k: 'a' | 'b') => (
     <select value={f?.[k] ?? 'none'} onChange={(e) => put({ [k]: e.target.value as FollowAction })}>
       {FOLLOW_ACTIONS.map((a) => (
-        <option key={a} value={a}>{t.follow.actions[a]}</option>
+        <option key={a} value={a}>{props.labels[a]}</option>
       ))}
     </select>
   );
   return (
     <div className="sg-follow-box">
-      <label className="sg-menu-row" title={t.follow.onTitle}>
+      <label className="sg-menu-row" title={props.onTitle}>
         <input type="checkbox" checked={on} onChange={(e) => put(e.target.checked ? { a: f?.a && f.a !== 'none' ? f.a : 'next' } : null)} />
         <span>↪ {t.follow.title}</span>
       </label>
@@ -470,20 +562,15 @@ function FollowControls({ clipId }: { clipId: string }) {
           </div>
           <div className="sg-menu-row">
             <span>{t.follow.after}</span>
-            <button className={!f.bars ? 'on' : ''} title={t.follow.loopTitle} onClick={() => put({ bars: undefined })}>{t.follow.loop}</button>
+            <button className={!f.bars ? 'on' : ''} title={props.loopTitle} onClick={() => put({ bars: undefined })}>{t.follow.loop}</button>
             {FOLLOW_BARS.map((n) => (
               <button key={n} className={f.bars === n ? 'on' : ''} title={t.session.bars(n)} onClick={() => put({ bars: n })}>
                 {n}
               </button>
             ))}
           </div>
-          <button
-            className="sg-follow-all"
-            onClick={() =>
-              useStore.getState().update((p) => ({ ...p, clips: (p.clips ?? []).map((c) => (c.trackId === clip.trackId ? { ...c, follow: { ...f } } : c)) }))
-            }
-          >
-            {t.follow.allTrack}
+          <button className="sg-follow-all" onClick={() => props.onAll(f)}>
+            {props.allLabel}
           </button>
         </>
       )}
