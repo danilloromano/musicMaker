@@ -1,6 +1,6 @@
 import { tr } from '../i18n';
 import { ClipPlay, pref, savePref, useStore } from '../store';
-import { MasterSettings, barBeats, barClicks, meterOf, Note, Project, Region, Track, freezeKey, projectEnd, regionGainAt, regionLen, uid, hasFollow, followTarget, Tempo, beatAt, beatAfter, bpmAt, secAt } from '../types';
+import { MasterSettings, barBeats, barClicks, meterOf, Note, Project, Region, Track, freezeKey, projectEnd, regionGainAt, regionLen, uid, hasFollow, followTarget, followScenes, Tempo, beatAt, beatAfter, bpmAt, secAt } from '../types';
 import { PRESETS, Voice, loadInstruments, playDrum, startVoice, triggerNote } from './instruments';
 import { loadDrumSamples, warmDrumKit } from './drumKit';
 import { DEFAULT_MASTER, ensureWorklets, masterOf } from './master';
@@ -632,6 +632,7 @@ class Engine {
 
   /** Dispara um clipe (null = para a trilha) no próximo compasso. Parado: começa a tocar com ele já no início. */
   launchClip(trackId: string, clipId: string | null) {
+    this.setScene(null); // disparo avulso: a follow action de cena deixa de valer
     this.launch({ [trackId]: clipId });
   }
 
@@ -640,11 +641,59 @@ class Engine {
     const p = useStore.getState().project;
     const want: Record<string, string | null> = {};
     for (const t of p.tracks) if (t.kind !== 'bus') want[t.id] = p.clips?.find((c) => c.trackId === t.id && c.slot === slot)?.id ?? null;
+    // parado, a cena começa junto com o play (startSession troca o -1 pelo tempo do começo)
+    this.setScene(this.playing ? { slot, at: this.nextBar() } : { slot, at: -1 });
     this.launch(want);
+  }
+
+  /** cena que está valendo (follow actions de cena): a linha e o tempo contínuo em que ela entrou */
+  private sceneNow: { slot: number; at: number } | null = null;
+  /** o `at` da cena cuja follow action já foi decidida */
+  private sceneDone: number | null = null;
+
+  private setScene(sc: { slot: number; at: number } | null) {
+    this.sceneNow = sc;
+    this.sceneDone = null;
+    const slot = sc?.slot ?? null;
+    if (useStore.getState().scene !== slot) useStore.getState().set({ scene: slot });
+  }
+
+  /**
+   * Follow action da cena que está valendo, se o tempo dela vence em [cf, cu): sorteia a ação A ou B e pede a troca
+   * de todas as trilhas (a outra cena, ou parar tudo) para o tempo em que venceu.
+   */
+  private sceneFollow(cf: number, cu: number) {
+    const sc = this.sceneNow;
+    if (!sc || sc.at < 0 || this.sceneDone === sc.at) return;
+    const s = useStore.getState();
+    const f = s.project.sceneFollow?.[sc.slot];
+    if (!f || (f.a === 'none' && f.b === 'none') || s.clipRec || s.overdub) return;
+    const inScene = (s.project.clips ?? []).filter((c) => c.slot === sc.slot);
+    const after = f.bars ? f.bars * barBeats(s.project) : Math.max(barBeats(s.project), ...inScene.map((c) => regionLen(c, this.bpm)));
+    const at = sc.at + Math.max(1, Math.ceil((cf - sc.at - 1e-9) / after)) * after;
+    if (at >= cu) return;
+    this.sceneDone = sc.at;
+    const action = Math.random() < f.chance ? f.a : f.b;
+    if (action === 'none') return;
+    const list = followScenes(s.project, sc.slot).map((n) => ({ id: String(n) }) as Region);
+    const target = followTarget(action, { id: String(sc.slot) } as Region, list);
+    const session = { ...s.session };
+    for (const t of s.project.tracks) {
+      if (t.kind === 'bus') continue;
+      const clip = target === null ? null : (s.project.clips?.find((c) => c.trackId === t.id && c.slot === +target)?.id ?? null);
+      const cur = session[t.id];
+      if (!cur?.clip && !clip) continue;
+      session[t.id] = { clip: cur?.clip ?? null, at: cur?.at ?? 0, next: { clip, at } };
+    }
+    s.set({ session });
+    this.sceneNow = target === null ? null : { slot: +target, at };
+    this.sceneDone = null;
+    s.set({ scene: target === null ? null : +target });
   }
 
   /** Para todos os clipes no próximo compasso (as trilhas ficam em silêncio até voltar ao arranjo). */
   stopAllClips() {
+    this.setScene(null);
     this.launch(Object.fromEntries(Object.keys(useStore.getState().session).map((id) => [id, null])));
   }
 
@@ -677,6 +726,8 @@ class Engine {
 
   /** Começo da reprodução: os clipes pedidos com o transporte parado entram já no primeiro tempo. */
   private startSession() {
+    if (this.sceneNow?.at === -1) this.sceneNow = { ...this.sceneNow, at: this.startBeat };
+    else if (this.sceneNow) this.setScene(null);
     this.contOff = 0;
     this.followDone.clear();
     this.prevOff = 0;
@@ -695,6 +746,7 @@ class Engine {
   }
 
   private stopSession() {
+    this.setScene(null);
     for (const list of this.clipSrc.values()) for (const src of list) stopAt(src);
     this.clipSrc.clear();
     this.override.clear();
@@ -704,6 +756,7 @@ class Engine {
 
   /** Agenda os clipes no trecho [cf, cu) do tempo contínuo, fazendo as trocas pedidas que caem nele. */
   private scheduleSession(cf: number, cu: number) {
+    this.sceneFollow(cf, cu);
     const s = useStore.getState();
     const entries = Object.entries(s.session);
     if (!entries.length || cu <= cf) return;

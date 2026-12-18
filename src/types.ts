@@ -329,6 +329,11 @@ export interface Project {
   midiMap?: MidiBinding[];
   /** quantas cenas (linhas) a grade da Session View mostra (ausente = SCENES_DEFAULT) */
   scenes?: number;
+  /**
+   * follow actions de cena (chave = a linha): depois de um tempo, dispara outra cena (a de baixo, a de cima, uma
+   * qualquer…), a mesma de novo ou para tudo. `bars` ausente = a volta do clipe mais longo da cena.
+   */
+  sceneFollow?: Record<string, FollowActions>;
 }
 
 export const SCENES_DEFAULT = 8;
@@ -639,4 +644,11 @@ export function followTarget(action: FollowAction, cur: Region, list: Region[], 
     }
     default: return cur.id; // again (e none, que nem chega aqui)
   }
+}
+
+/** Cenas que entram no sorteio das follow actions de cena: as que têm clipe (mais a atual), em ordem. */
+export function followScenes(p: Pick<Project, 'clips'>, cur: number): number[] {
+  const set = new Set((p.clips ?? []).map((c) => c.slot ?? 0));
+  set.add(cur);
+  return [...set].sort((a, b) => a - b);
 }
