@@ -27,7 +27,8 @@ jobs:
           - os: macos-latest
             target: --mac
             files: release/*.dmg
-            assets: release/*.dmg
+            # o .zip e o latest-mac.yml são o que o app do Mac lê para se atualizar sozinho (electron/macUpdate.cjs)
+            assets: release/*.dmg release/*.zip release/latest-mac.yml
     runs-on: ${{ matrix.os }}
     env:
       # assinatura com certificado (ver docs/assinatura.md): só fora de PR e só se os segredos existirem
@@ -128,6 +129,10 @@ jobs:
           else
             echo "o app fechou sozinho:"; cat app.log; exit 1
           fi
+
+      - name: Testar a atualização automática do Mac (baixa, confere, troca o app e abre)
+        if: runner.os == 'macOS'
+        run: node build/test-mac-update.cjs
 
       - name: Guardar o instalador
         uses: actions/upload-artifact@v4

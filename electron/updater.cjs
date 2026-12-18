@@ -1,10 +1,12 @@
 // Atualização automática a partir das Releases do GitHub.
 // - Windows: o electron-updater baixa a versão nova em segundo plano (lê o latest.yml anexado à Release) e, pronta,
 //   a interface oferece "Reiniciar e atualizar"; se a pessoa só fechar o app, instala ao sair.
-// - Mac: sem certificado pago da Apple o app não pode se substituir sozinho. Só avisa que há versão nova e abre a
-//   página de download da Release.
+// - Mac: sem certificado da Apple o electron-updater não serve; o próprio app baixa o .zip da Release, confere e se
+//   troca ao reiniciar (electron/macUpdate.cjs). Se não der para trocar (app aberto do .dmg, sem permissão na pasta,
+//   Release antiga sem o latest-mac.yml), só avisa e abre a página de download.
 // Só funciona no app instalado (no `npm run dev`/`npm start` não há para onde atualizar).
 const { app, BrowserWindow, ipcMain, net, shell } = require('electron');
+const path = require('path');
 
 const OWNER = 'danilloromano';
 const REPO = 'musicMaker';
@@ -28,8 +30,8 @@ function newer(a, b) {
   return false;
 }
 
-/** Mac: pergunta à API do GitHub qual é a última Release publicada. */
-async function checkMac() {
+/** Mac, quando não dá para trocar sozinho: pergunta à API do GitHub qual é a última Release publicada. */
+async function checkMacNotify() {
   try {
     const res = await net.fetch(`https://api.github.com/repos/${OWNER}/${REPO}/releases/latest`, {
       headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'AlienStudio-Updater' },
@@ -41,6 +43,61 @@ async function checkMac() {
   } catch {
     // sem internet: tenta na próxima
   }
+}
+
+function setupMac() {
+  const mu = require('./macUpdate.cjs');
+  const dir = path.join(app.getPath('userData'), 'updates');
+  const bundle = mu.appBundlePath(process.execPath);
+  /** app novo já baixado e conferido, esperando a troca */
+  let next = null;
+  let swapping = false;
+  mu.cleanup(dir, null);
+
+  const swap = (relaunch) => {
+    if (!next || swapping) return;
+    swapping = true;
+    mu.scheduleSwap({ pid: process.pid, bundle, next, relaunch });
+  };
+  ipcMain.on('app-update-install', () => {
+    if (status.state !== 'ready') return;
+    swap(true);
+    app.isQuitting = true;
+    app.quit();
+  });
+  // baixou e a pessoa só fechou o app: troca ao sair (abre na versão nova da próxima vez)
+  app.on('will-quit', () => swap(false));
+
+  return async () => {
+    try {
+      const res = await net.fetch(`https://github.com/${OWNER}/${REPO}/releases/latest/download/latest-mac.yml`, {
+        headers: { 'User-Agent': 'AlienStudio-Updater' },
+      });
+      // Release sem o latest-mac.yml (anteriores à 0.7.4): só avisa
+      if (!res.ok) return checkMacNotify();
+      const info = mu.parseLatestYml(await res.text());
+      if (!info.version || !/^\d+\.\d+\.\d+/.test(info.version) || !newer(info.version, app.getVersion())) return;
+      const page = `https://github.com/${OWNER}/${REPO}/releases/tag/v${info.version}`;
+      const file = mu.pickFile(info.files, process.arch);
+      if (!file || !mu.canReplace(bundle)) return send({ state: 'available', version: info.version, url: page });
+      send({ state: 'downloading', version: info.version, percent: 0 });
+      mu.cleanup(dir, info.version);
+      next = await mu.prepare({
+        url: `https://github.com/${OWNER}/${REPO}/releases/download/v${info.version}/${file.url}`,
+        file,
+        version: info.version,
+        dir,
+        fetchFn: net.fetch,
+        onProgress: (percent) => status.state === 'downloading' && send({ ...status, percent }),
+      });
+      send({ state: 'ready', version: info.version });
+    } catch (e) {
+      // sem internet, download cortado ou arquivo que não confere: tenta na próxima verificação
+      console.warn('[atualização]', e?.message ?? e);
+      next = null;
+      if (status.state === 'downloading') send({ state: 'idle' });
+    }
+  };
 }
 
 function setupWindows() {
@@ -74,7 +131,7 @@ function setupUpdater() {
   if (!app.isPackaged) return;
   let check = null;
   if (process.platform === 'win32') check = setupWindows();
-  else if (process.platform === 'darwin') check = checkMac;
+  else if (process.platform === 'darwin') check = setupMac();
   if (!check) return;
   const run = () => {
     // já baixou ou já avisou: não precisa perguntar de novo

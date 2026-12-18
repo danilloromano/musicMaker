@@ -55,5 +55,5 @@ o instalador, antes do `latest.yml` ser calculado. O workflow baixa o CodeSignTo
 de `build/entitlements.mac.plist` (JIT do JavaScript, módulo nativo de áudio e entrada de áudio) e manda o app para a
 Apple notarizar. Depois confere com `spctl` se o Gatekeeper aceita o app sem aviso.
 
-Com o Mac assinado, também dá para ligar a atualização automática completa no Mac (hoje ele só avisa e abre o
-download). Isso fica para quando o certificado existir.
+A atualização automática do Mac não depende do certificado: o próprio app baixa o `.zip` da Release, confere e se
+troca (`electron/macUpdate.cjs`). Com o Developer ID, a troca continua igual e o app passa a abrir sem nenhum aviso.

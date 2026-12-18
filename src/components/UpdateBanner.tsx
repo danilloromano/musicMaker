@@ -1,5 +1,6 @@
-// Aviso de versão nova do app (só no app instalado; ver electron/updater.cjs). No Windows a versão é baixada
-// sozinha e o aviso oferece reiniciar para instalar; no Mac, abre a página de download.
+// Aviso de versão nova do app (só no app instalado; ver electron/updater.cjs). No Windows e no Mac a versão é
+// baixada sozinha e o aviso oferece reiniciar para instalar; quando o Mac não consegue se trocar (app aberto do
+// .dmg, sem permissão na pasta), o aviso abre a página de download.
 import { useEffect, useState } from 'react';
 import { useT } from '../i18n';
 
