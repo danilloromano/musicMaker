@@ -46,6 +46,8 @@ export interface Region {
   warp?: { src: string; markers: WarpMarker[] };
   /** clipe da Session View (fica em Project.clips): linha (cena) da grade; `start` não é usado */
   slot?: number;
+  /** follow action (clipe da Session View): o que a trilha faz depois que o clipe toca um tempo */
+  follow?: FollowActions;
   /**
    * andamento para o qual o áudio está esticado agora (música com mudanças de BPM: o da posição da região).
    * Ausente = o do lugar onde ela está. Ver audio/tempo.ts (retimeTo).
@@ -595,3 +597,46 @@ export const beatAfter = (tempo: Tempo, beat: number, sec: number) =>
   typeof tempo === 'number' ? beat + (sec * tempo) / 60 : beatAt(tempo, secAt(tempo, beat) + sec);
 /** A música tem mudanças de andamento. */
 export const hasTempoChanges = (p: Pick<Project, 'tempoChanges'>) => !!p.tempoChanges?.length;
+
+// ---------- follow actions (Session View) ----------
+
+/**
+ * O que a trilha faz quando vence o tempo do clipe: parar, tocar de novo, ir para o clipe de cima/baixo,
+ * o primeiro/último, um qualquer ou outro qualquer da trilha. 'none' = continua tocando o mesmo.
+ */
+export type FollowAction = 'none' | 'stop' | 'again' | 'prev' | 'next' | 'first' | 'last' | 'any' | 'other';
+export const FOLLOW_ACTIONS: FollowAction[] = ['none', 'stop', 'again', 'prev', 'next', 'first', 'last', 'any', 'other'];
+
+export interface FollowActions {
+  /** ação A e ação B; sorteia entre elas com `chance` (0..1) de ser a A */
+  a: FollowAction;
+  b: FollowAction;
+  chance: number;
+  /** depois de quantos compassos (ausente = uma volta do clipe) */
+  bars?: number;
+}
+
+/** O clipe tem follow action valendo. */
+export const hasFollow = (r: Pick<Region, 'follow'>) => !!r.follow && (r.follow.a !== 'none' || r.follow.b !== 'none');
+
+/**
+ * Clipe para onde a follow action leva (null = parar a trilha), entre os clipes `list` da trilha (ordenados pela
+ * cena). `rnd` sorteia (0..1).
+ */
+export function followTarget(action: FollowAction, cur: Region, list: Region[], rnd: () => number = Math.random): string | null {
+  const n = list.length;
+  const i = Math.max(0, list.findIndex((c) => c.id === cur.id));
+  switch (action) {
+    case 'stop': return null;
+    case 'prev': return list[(i - 1 + n) % n].id;
+    case 'next': return list[(i + 1) % n].id;
+    case 'first': return list[0].id;
+    case 'last': return list[n - 1].id;
+    case 'any': return list[Math.min(n - 1, Math.floor(rnd() * n))].id;
+    case 'other': {
+      const rest = list.filter((c) => c.id !== cur.id);
+      return rest.length ? rest[Math.min(rest.length - 1, Math.floor(rnd() * rest.length))].id : cur.id;
+    }
+    default: return cur.id; // again (e none, que nem chega aqui)
+  }
+}
