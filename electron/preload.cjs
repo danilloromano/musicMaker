@@ -27,3 +27,14 @@ contextBridge.exposeInMainWorld('appUpdate', {
   install: () => ipcRenderer.send('app-update-install'),
   open: () => ipcRenderer.send('app-update-open'),
 });
+
+// Relato de erros (ver errors.cjs): erros do processo principal e do áudio, e dados do app para o relato.
+contextBridge.exposeInMainWorld('appErrors', {
+  list: () => ipcRenderer.invoke('app-errors'),
+  info: () => ipcRenderer.invoke('app-info'),
+  onError: (cb) => {
+    const h = (_e, err) => cb(err);
+    ipcRenderer.on('app-error', h);
+    return () => ipcRenderer.off('app-error', h);
+  },
+});

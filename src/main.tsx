@@ -1,6 +1,8 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './App';
+import { CrashScreen } from './components/ErrorReport';
+import { installErrorLog, logError } from './errorLog';
 import { engine } from './audio/engine';
 import { loadLocal, saveProjectLocal } from './audio/persist';
 import { initLowLatency } from './audio/lowLatency';
@@ -9,10 +11,16 @@ import { useStore } from './store';
 import './styles.css';
 
 async function boot() {
+  installErrorLog();
   // a tela aparece já com a nave; o projeto salvo carrega por trás
-  createRoot(document.getElementById('root')!).render(
+  createRoot(document.getElementById('root')!, {
+    // erros que o React pega ao desenhar também entram no relato (a tela de erro mostra o aviso)
+    onUncaughtError: (e) => logError('ui', e),
+  }).render(
     <StrictMode>
-      <App />
+      <CrashScreen>
+        <App />
+      </CrashScreen>
     </StrictMode>,
   );
 

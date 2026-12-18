@@ -14,6 +14,7 @@ import { exportMidi } from '../audio/midiProject';
 import { SongGenModal } from './SongGenModal';
 import { redoShortcut, shortcut } from '../platform';
 import { setTempoAt } from '../audio/tempo';
+import { openReport, useErrors } from '../errorLog';
 import { midiTarget } from '../audio/midiMap';
 
 export function saveProject() {
@@ -35,6 +36,7 @@ export function Transport() {
   const st = useStore.getState();
   const t = useT();
   const lang = useLang((s) => s.lang);
+  const errCount = useErrors((s) => s.entries.length);
 
   const lcd = useRef<HTMLSpanElement>(null);
   const clock = useRef<HTMLSpanElement>(null);
@@ -247,6 +249,9 @@ export function Transport() {
       >
         {LANGS.map((l) => <option key={l.id} value={l.id}>🌐 {l.name}</option>)}
       </select>
+      <button className="report-btn" title={t.report.buttonTitle} onClick={openReport}>
+        🐞{errCount > 0 && <i>{errCount}</i>}
+      </button>
       <div className="group">
         <button title={t.transport.importTitle} onClick={() => importRef.current?.click()}>
           {t.transport.import}

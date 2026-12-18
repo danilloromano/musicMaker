@@ -2,6 +2,10 @@ const { app, BrowserWindow, Menu, ipcMain, session, systemPreferences } = requir
 const { fork } = require('child_process');
 const path = require('path');
 const { setupUpdater } = require('./updater.cjs');
+const { setupErrors, reportError } = require('./errors.cjs');
+
+// antes de tudo: um erro já na abertura também entra no relato
+setupErrors();
 
 // O app se chamava MusicMaker e os projetos salvos (IndexedDB) moram na pasta de dados com esse nome.
 // Mantém a pasta antiga para ninguém perder o que já fez depois da troca de nome para Alien Studio.
@@ -30,6 +34,7 @@ function startAudioHost() {
   audioHost.on('exit', (code) => {
     audioHost = null;
     if (app.isQuitting) return;
+    reportError('host', `O processo de áudio parou (código ${code})`);
     // caiu (driver travou, placa arrancada no meio): sobe de novo e avisa a interface
     for (const w of BrowserWindow.getAllWindows()) {
       w.webContents.send('audio-host', { type: 'status', running: false, deviceId: null, buffer: 0, rate: 0, latencyMs: 0, error: `O processo de áudio parou (código ${code}). Ligue a monitoração de novo.` });
