@@ -22,9 +22,12 @@ jobs:
           - os: windows-latest
             target: --win
             files: release/*.exe
+            # o latest.yml e o .blockmap são o que a atualização automática do app lê (electron-updater)
+            assets: release/*.exe release/*.exe.blockmap release/latest.yml
           - os: macos-latest
             target: --mac
             files: release/*.dmg
+            assets: release/*.dmg
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -84,6 +87,6 @@ jobs:
       - name: Anexar à Release
         if: github.event_name == 'release'
         shell: bash
-        run: gh release upload "${{ github.event.release.tag_name }}" ${{ matrix.files }} --clobber
+        run: gh release upload "${{ github.event.release.tag_name }}" ${{ matrix.assets }} --clobber
         env:
           GH_TOKEN: ${{ github.token }}

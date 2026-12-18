@@ -22,6 +22,17 @@ export const es: Messages = {
     inputSettingsMac: 'Ajustes del Sistema › Sonido › Entrada',
     inputSettingsWin: 'con la tecla de micrófono del teclado o en Configuración › Sistema › Sonido › Entrada',
   },
+  update: {
+    downloading: (v: string, pct: number) => `Descargando la versión ${v}… ${pct}%`,
+    downloadingTitle: 'Se está descargando una versión nueva de Alien Studio en segundo plano',
+    ready: (v: string) => `La versión ${v} de Alien Studio está lista para instalar.`,
+    available: (v: string) => `Salió la versión ${v} de Alien Studio.`,
+    install: 'Reiniciar y actualizar',
+    installTitle: 'Guarda el proyecto antes: la app se cierra, instala la versión nueva y se abre de nuevo',
+    download: 'Descargar',
+    later: 'Después',
+    laterReadyTitle: 'La actualización se instala cuando cierres la app',
+  },
   transport: {
     projectName: 'Nombre del proyecto',
     toStart: 'Volver al inicio (Enter o Esc)',

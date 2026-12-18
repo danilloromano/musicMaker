@@ -15,3 +15,15 @@ contextBridge.exposeInMainWorld('audioHost', {
 contextBridge.exposeInMainWorld('appLang', {
   set: (lang) => ipcRenderer.send('app-lang', String(lang)),
 });
+
+// Atualização automática (ver updater.cjs): estado, instalar a versão baixada (Windows) ou abrir o download (Mac).
+contextBridge.exposeInMainWorld('appUpdate', {
+  status: () => ipcRenderer.invoke('app-update-status'),
+  onStatus: (cb) => {
+    const h = (_e, s) => cb(s);
+    ipcRenderer.on('app-update', h);
+    return () => ipcRenderer.off('app-update', h);
+  },
+  install: () => ipcRenderer.send('app-update-install'),
+  open: () => ipcRenderer.send('app-update-open'),
+});
