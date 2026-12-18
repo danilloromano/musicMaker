@@ -3,6 +3,7 @@ import { engine } from './audio/engine';
 import { BottomPanel, KEY_ROW } from './components/BottomPanel';
 import { LoadingOverlay } from './components/ShipProgress';
 import { UpdateBanner } from './components/UpdateBanner';
+import { ErrorToast, ReportDialog } from './components/ErrorReport';
 import { jumpMarker } from './components/Markers';
 import { Timeline } from './components/Timeline';
 import { SessionView } from './components/SessionView';
@@ -181,6 +182,8 @@ export function App() {
       <MidiLearnBar />
       <WarpEditorHost />
       <UpdateBanner />
+      <ErrorToast />
+      <ReportDialog />
       <LoadingOverlay />
     </div>
   );
