@@ -2,7 +2,7 @@ import { create } from 'zustand';
 import type { ExportReport } from './audio/export';
 import type { Analysis } from './audio/analysis';
 import type { HostStatus, LowLatencyDevice } from './audio/lowLatencyProtocol';
-import { Marker, barBeats, Note, Project, Region, Track, TrackKind, fitFades, regionLen, uid } from './types';
+import { Marker, barBeats, Note, Project, Region, Track, TrackKind, fitFades, regionLen, secBetween, uid } from './types';
 import { sectionIndex, tr } from './i18n';
 
 const COLORS = ['#ff7a45', '#38d9c0', '#b98cff', '#ffcf3f', '#ff5fa2', '#5fb4ff', '#9be15d', '#e0b48a'];
@@ -350,7 +350,7 @@ export const useStore = create<State>((set, get) => ({
     if (!r) return;
     const copy = get().addRegion({
       ...r,
-      start: r.start + regionLen(r, p.bpm),
+      start: r.start + regionLen(r, p),
       notes: r.notes?.map((n) => ({ ...n, id: uid() })),
     });
     set({ selectedRegionId: copy.id });
@@ -360,12 +360,12 @@ export const useStore = create<State>((set, get) => ({
     const p = get().project;
     const r = p.regions.find((x) => x.id === id);
     if (!r) return;
-    const len = regionLen(r, p.bpm);
+    const len = regionLen(r, p);
     const cut = beat - r.start;
     if (cut <= 0.01 || cut >= len - 0.01) return;
     let left: Region, right: Region;
     if (r.bufferId) {
-      const cutSec = (cut * 60) / p.bpm;
+      const cutSec = secBetween(p, r.start, beat);
       // o fade-in fica na parte da esquerda e o fade-out na da direita
       left = fitFades({ ...r, duration: cutSec, fadeOut: 0 });
       right = fitFades({ ...r, id: uid(), start: beat, offset: (r.offset ?? 0) + cutSec, duration: (r.duration ?? 0) - cutSec, fadeIn: 0 });
@@ -391,20 +391,19 @@ export const useStore = create<State>((set, get) => ({
 
   deleteAudioRange: (trackId, a, b) => {
     const p = get().project;
-    const spb = 60 / p.bpm;
     let changed = false;
     const regions = p.regions.flatMap((r): Region[] => {
       if (r.trackId !== trackId || !r.bufferId) return [r];
       const rs = r.start;
-      const re = rs + regionLen(r, p.bpm);
+      const re = rs + regionLen(r, p);
       if (re <= a || rs >= b) return [r];
       changed = true;
       const out: Region[] = [];
       // pedaço antes do trecho (mantém o id e o fade-in)
-      if (rs < a) out.push(fitFades({ ...r, duration: (a - rs) * spb, fadeOut: 0 }));
+      if (rs < a) out.push(fitFades({ ...r, duration: secBetween(p, rs, a), fadeOut: 0 }));
       // pedaço depois do trecho (mantém o fade-out)
       if (re > b) {
-        const cut = (b - rs) * spb;
+        const cut = secBetween(p, rs, b);
         out.push(
           fitFades({
             ...r,
@@ -442,7 +441,7 @@ export const useStore = create<State>((set, get) => ({
       punch = p.loop
         ? { start: p.loop.start, end: p.loop.end, on: false }
         : r
-          ? { start: r.start, end: r.start + Math.max(1, regionLen(r, p.bpm)), on: false }
+          ? { start: r.start, end: r.start + Math.max(1, regionLen(r, p)), on: false }
           : { start: bar, end: bar + 2 * bb, on: false };
     }
     s.update((pr) => ({ ...pr, punch: { ...punch, on: !punch.on } }), false);
@@ -474,7 +473,7 @@ export const useStore = create<State>((set, get) => ({
       const bb = barBeats(p);
       const bar = (b: number, up: boolean) => (up ? Math.ceil(b / bb - 1e-6) : Math.floor(b / bb + 1e-6)) * bb;
       const start = r ? bar(r.start, false) : bar(cursorBeat, false);
-      const end = r ? Math.max(start + bb, bar(r.start + regionLen(r, p.bpm), true)) : start + 4 * bb;
+      const end = r ? Math.max(start + bb, bar(r.start + regionLen(r, p), true)) : start + 4 * bb;
       loop = { start, end, on: false };
     }
     s.update((pr) => ({ ...pr, loop: { ...loop, on: !loop.on } }), false);

@@ -3,7 +3,7 @@ import { engine, renderWav } from '../audio/engine';
 import { masterOf } from '../audio/master';
 import { download, openProjectFile, saveProjectFile } from '../audio/persist';
 import { defaultProject, savePref, setView, useStore } from '../store';
-import { KEY_LETTERS, barBeatLabel, barBeats, keyLabel } from '../types';
+import { KEY_LETTERS, barBeatLabel, barBeats, bpmAt, keyLabel, secAt } from '../types';
 import { LANGS, Lang, useLang, useT } from '../i18n';
 import { importFiles } from '../audio/importFiles';
 import { withLoading } from '../loading';
@@ -13,7 +13,7 @@ import { MetronomeMenu } from './MetronomeMenu';
 import { exportMidi } from '../audio/midiProject';
 import { SongGenModal } from './SongGenModal';
 import { redoShortcut, shortcut } from '../platform';
-import { retimeAudio } from '../audio/tempo';
+import { setTempoAt } from '../audio/tempo';
 import { midiTarget } from '../audio/midiMap';
 
 export function saveProject() {
@@ -40,20 +40,33 @@ export function Transport() {
   const clock = useRef<HTMLSpanElement>(null);
   useRaf(() => {
     const b = engine.getBeat();
-    const sec = (b * 60) / project.bpm;
+    const sec = secAt(project, b);
     if (lcd.current) lcd.current.textContent = barBeatLabel(project, b);
     if (clock.current) {
       clock.current.textContent = `${Math.floor(sec / 60)}:${(sec % 60).toFixed(1).padStart(4, '0')}`;
     }
+    // BPM do trecho que está tocando (com mudanças de BPM ao longo da música, ele muda com o cursor)
+    const now = bpmAt(project, b);
+    if (!bpmFocus.current && String(now) !== bpmShown.current) {
+      bpmShown.current = String(now);
+      setBpmText(String(now));
+    }
   });
 
   const [bpmText, setBpmText] = useState(String(project.bpm));
-  useEffect(() => setBpmText(String(project.bpm)), [project.bpm]);
+  const bpmShown = useRef(String(project.bpm));
+  const bpmFocus = useRef(false);
+  /** tempo da música onde o cursor estava ao começar a editar (é o trecho que muda) */
+  const bpmBeat = useRef(0);
   const commitBpm = () => {
+    bpmFocus.current = false;
     const v = Math.round(+bpmText);
+    const p = useStore.getState().project;
+    const cur = bpmAt(p, bpmBeat.current);
     // o áudio vai junto: as regiões continuam na grade (e são esticadas sem mudar a altura)
-    if (v >= 40 && v <= 240 && v !== project.bpm) st.update((p) => retimeAudio(p, v));
-    else setBpmText(String(project.bpm));
+    if (v >= 40 && v <= 240 && v !== cur) st.update((q) => setTempoAt(q, bpmBeat.current, v));
+    else setBpmText(String(cur));
+    bpmShown.current = ''; // o próximo quadro mostra o valor certo
   };
 
   const openRef = useRef<HTMLInputElement>(null);
@@ -119,6 +132,11 @@ export function Transport() {
             value={bpmText}
             onChange={(e) => setBpmText(e.target.value.replace(/\D/g, ''))}
             onBlur={commitBpm}
+            onFocus={() => {
+              bpmFocus.current = true;
+              bpmBeat.current = engine.getBeat();
+            }}
+            title={t.tempo.transportTitle}
             onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
           />
           <small>{t.transport.bpm}</small>

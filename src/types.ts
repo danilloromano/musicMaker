@@ -46,6 +46,11 @@ export interface Region {
   warp?: { src: string; markers: WarpMarker[] };
   /** clipe da Session View (fica em Project.clips): linha (cena) da grade; `start` não é usado */
   slot?: number;
+  /**
+   * andamento para o qual o áudio está esticado agora (música com mudanças de BPM: o da posição da região).
+   * Ausente = o do lugar onde ela está. Ver audio/tempo.ts (retimeTo).
+   */
+  tempoAt?: number;
 }
 
 /** Marcador de warp: o ponto `t` (segundos) do áudio original toca no tempo `beat` do clipe. */
@@ -283,7 +288,10 @@ export interface MasterSettings {
 
 export interface Project {
   name: string;
+  /** andamento do começo da música (e da Session View) */
   bpm: number;
+  /** mudanças de andamento ao longo da música (em ordem; a partir de `beat` vale `bpm`). Ausente = um BPM só */
+  tempoChanges?: TempoChange[];
   /** trilha de acordes (em ordem de posição): os loops com harmonia seguem estes acordes */
   chords?: ChordEvent[];
   /** compasso (ausente = 4/4); o BPM sempre conta semínimas */
@@ -441,8 +449,9 @@ export function barBeatLabel(p: Pick<Project, 'meter'>, beat: number): string {
 export const uid = () => Math.random().toString(36).slice(2, 10);
 
 /** Comprimento da região em tempos (áudio depende do BPM). */
-export function regionLen(r: Region, bpm: number): number {
-  return r.bufferId ? ((r.duration ?? 0) * bpm) / 60 : r.length;
+/** Tamanho em tempos: MIDI = `length`; áudio = os `duration` segundos a partir do começo, pelo mapa de tempo. */
+export function regionLen(r: Region, tempo: Tempo): number {
+  return r.bufferId ? beatAfter(tempo, r.start, r.duration ?? 0) - r.start : r.length;
 }
 
 /** Mantém os fades de uma região de áudio dentro da duração dela (sem se sobreporem). */
@@ -466,7 +475,7 @@ export function regionGainAt(r: Region, x: number): number {
 }
 
 export function projectEnd(p: Project): number {
-  return p.regions.reduce((m, r) => Math.max(m, r.start + regionLen(r, p.bpm)), 0);
+  return p.regions.reduce((m, r) => Math.max(m, r.start + regionLen(r, p)), 0);
 }
 
 /** Cor de uma seção: sempre a mesma para o mesmo nome (todos os "Refrão" iguais). */
@@ -514,3 +523,75 @@ function computeFreezeKey(p: Project, t: Track): string {
 export function activeFreeze(p: Project, t: Track, has: (bufferId: string) => boolean): string | undefined {
   return t.frozen && t.kind !== 'bus' && has(t.frozen.bufferId) && t.frozen.key === freezeKey(p, t) ? t.frozen.bufferId : undefined;
 }
+
+// ---------- Mapa de tempo (mudanças de BPM ao longo da música) ----------
+
+/** A partir do tempo `beat` da música, o andamento é `bpm`. */
+export interface TempoChange {
+  beat: number;
+  bpm: number;
+}
+
+/** Andamento: um BPM só (número) ou o do projeto, com as mudanças ao longo da música. */
+export type Tempo = number | Pick<Project, 'bpm' | 'tempoChanges'>;
+
+interface TempoSeg {
+  beat: number;
+  bpm: number;
+  /** segundos do tempo 0 até `beat` */
+  sec: number;
+}
+
+const segCache = new WeakMap<object, { bpm: number; segs: TempoSeg[] }>();
+const NO_CHANGES: TempoChange[] = [];
+
+/** Trechos de andamento constante, do tempo 0 em diante. */
+function tempoSegs(tempo: Tempo): TempoSeg[] {
+  if (typeof tempo === 'number') return [{ beat: 0, bpm: tempo, sec: 0 }];
+  const changes = tempo.tempoChanges ?? NO_CHANGES;
+  const hit = segCache.get(changes);
+  if (hit && hit.bpm === tempo.bpm) return hit.segs;
+  const segs: TempoSeg[] = [{ beat: 0, bpm: tempo.bpm, sec: 0 }];
+  for (const c of [...changes].sort((a, b) => a.beat - b.beat)) {
+    const last = segs[segs.length - 1];
+    if (c.beat <= last.beat + 1e-9) {
+      last.bpm = c.bpm; // mudança no tempo 0 (ou duas no mesmo lugar): vale a última
+      continue;
+    }
+    segs.push({ beat: c.beat, bpm: c.bpm, sec: last.sec + ((c.beat - last.beat) * 60) / last.bpm });
+  }
+  segCache.set(changes, { bpm: tempo.bpm, segs });
+  return segs;
+}
+
+function segAtBeat(segs: TempoSeg[], beat: number): TempoSeg {
+  let s = segs[0];
+  for (const x of segs) if (x.beat <= beat) s = x;
+  return s;
+}
+
+/** Segundos do começo da música até o tempo `beat`. */
+export function secAt(tempo: Tempo, beat: number): number {
+  if (typeof tempo === 'number') return (beat * 60) / tempo;
+  const s = segAtBeat(tempoSegs(tempo), beat);
+  return s.sec + ((beat - s.beat) * 60) / s.bpm;
+}
+
+/** Tempo da música que toca `sec` segundos depois do começo. */
+export function beatAt(tempo: Tempo, sec: number): number {
+  if (typeof tempo === 'number') return (sec * tempo) / 60;
+  const segs = tempoSegs(tempo);
+  let s = segs[0];
+  for (const x of segs) if (x.sec <= sec) s = x;
+  return s.beat + ((sec - s.sec) * s.bpm) / 60;
+}
+
+/** Andamento no tempo `beat`. */
+export const bpmAt = (tempo: Tempo, beat: number) => (typeof tempo === 'number' ? tempo : segAtBeat(tempoSegs(tempo), beat).bpm);
+/** Segundos entre os tempos `a` e `b`. */
+export const secBetween = (tempo: Tempo, a: number, b: number) => secAt(tempo, b) - secAt(tempo, a);
+/** Tempo em que termina um trecho de `sec` segundos que começa no tempo `beat`. */
+export const beatAfter = (tempo: Tempo, beat: number, sec: number) =>
+  typeof tempo === 'number' ? beat + (sec * tempo) / 60 : beatAt(tempo, secAt(tempo, beat) + sec);
+/** A música tem mudanças de andamento. */
+export const hasTempoChanges = (p: Pick<Project, 'tempoChanges'>) => !!p.tempoChanges?.length;

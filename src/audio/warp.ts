@@ -6,7 +6,7 @@
 // O áudio que toca é renderizado a partir do original (trecho a trecho, sem mudar a altura) e fica guardado
 // com um id que diz de onde veio, com que marcadores e em que BPM: mudou algo, é refeito em segundo plano.
 import { Project, Region, WarpMarker } from '../types';
-import { stretchBuffer } from './tempo';
+import { regionTempo, stretchBuffer } from './tempo';
 
 /** menor distância entre dois marcadores, em tempos */
 export const MIN_GAP = 1 / 16;
@@ -48,7 +48,7 @@ export const needsWarp = (r: Region, bpm: number) => !!r.warp && r.bufferId !== 
  * dividida), por isso não mudam aqui.
  */
 export function applyWarped(p: Project, id: string): Project {
-  const fix = (r: Region): Region => (r.warp && r.bufferId !== id && warpId(r.warp, p.bpm) === id ? { ...r, bufferId: id } : r);
+  const fix = (r: Region): Region => (r.warp && r.bufferId !== id && warpId(r.warp, regionTempo(p, r)) === id ? { ...r, bufferId: id } : r);
   return { ...p, regions: p.regions.map(fix), takes: p.takes?.map(fix), clips: p.clips?.map(fix) };
 }
 

@@ -65,6 +65,8 @@ export interface MidiPart {
 
 export interface MidiSong {
   bpm?: number;
+  /** mudanças de andamento depois do começo (tempos da música) */
+  tempoChanges?: { beat: number; bpm: number }[];
   meter?: Meter;
   markers: { beat: number; name: string }[];
   parts: MidiPart[];
@@ -160,7 +162,12 @@ export function parseMidi(buf: ArrayBuffer): MidiSong {
         const l = r.vlq();
         const data = r.bytes(l);
         if (type === 0x03 && !trackName) trackName = text(data);
-        else if (type === 0x51 && l === 3 && song.bpm === undefined) song.bpm = Math.round((60e6 / ((data[0] << 16) | (data[1] << 8) | data[2])) * 100) / 100;
+        else if (type === 0x51 && l === 3) {
+          const bpm = Math.round((60e6 / ((data[0] << 16) | (data[1] << 8) | data[2])) * 100) / 100;
+          // o primeiro é o andamento do começo; os seguintes, mudanças ao longo da música
+          if (song.bpm === undefined) song.bpm = bpm;
+          else if (tick > 0 && !song.tempoChanges?.some((c) => c.beat === tick / ppq)) (song.tempoChanges ??= []).push({ beat: tick / ppq, bpm });
+        }
         else if (type === 0x58 && l >= 2 && !song.meter) {
           const den = 2 ** data[1];
           if ((den === 4 || den === 8) && data[0] > 0) song.meter = { num: data[0], den };
@@ -283,7 +290,7 @@ export interface MidiTrackOut {
 }
 
 /** Escreve um arquivo MIDI (formato 1, 480 ticks por semínima). */
-export function writeMidi(p: Pick<Project, 'name' | 'bpm' | 'meter' | 'markers' | 'chords'>, tracks: MidiTrackOut[]): Uint8Array<ArrayBuffer> {
+export function writeMidi(p: Pick<Project, 'name' | 'bpm' | 'tempoChanges' | 'meter' | 'markers' | 'chords'>, tracks: MidiTrackOut[]): Uint8Array<ArrayBuffer> {
   const PPQ = 480;
   const tk = (beat: number) => Math.max(0, Math.round(beat * PPQ));
   const chunks: number[][] = [];
@@ -291,8 +298,11 @@ export function writeMidi(p: Pick<Project, 'name' | 'bpm' | 'meter' | 'markers' 
   // trilha de andamento: nome, andamento, compasso, marcadores e cifras
   const head: Ev[] = [];
   head.push({ tick: 0, order: 0, data: meta(0x03, utf8(p.name || 'Alien Studio')) });
-  const us = Math.round(60e6 / p.bpm);
-  head.push({ tick: 0, order: 1, data: meta(0x51, [(us >> 16) & 0xff, (us >> 8) & 0xff, us & 0xff]) });
+  // andamento do começo e cada mudança de BPM ao longo da música
+  for (const c of [{ beat: 0, bpm: p.bpm }, ...(p.tempoChanges ?? [])]) {
+    const us = Math.round(60e6 / c.bpm);
+    head.push({ tick: tk(c.beat), order: 1, data: meta(0x51, [(us >> 16) & 0xff, (us >> 8) & 0xff, us & 0xff]) });
+  }
   const m = p.meter ?? { num: 4, den: 4 };
   head.push({ tick: 0, order: 2, data: meta(0x58, [m.num, Math.log2(m.den), m.den === 8 ? 12 : 24, 8]) });
   for (const mk of p.markers ?? []) head.push({ tick: tk(mk.beat), order: 3, data: meta(0x06, utf8(mk.name)) });

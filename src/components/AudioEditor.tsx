@@ -4,7 +4,8 @@ import { pref, savePref, useStore } from '../store';
 import { AUDIO_GRIDS, detectOnsets, quantizeAudioRegion } from '../audio/quantizeAudio';
 import { addMarker, beatAtTime, clearWarp, markTransients, moveMarker, needsWarp, quantizeMarkers, rebaseWarp, removeMarker, timeAtBeat } from '../audio/warp';
 import { openTakeWarp, takeWhole, unwarpTake, warpTake } from '../audio/takes';
-import { Region, barBeats, regionGainAt } from '../types';
+import { Region, barBeats, beatAt as beatOfSec, bpmAt, regionGainAt, regionLen, secAt as secOfBeat, secBetween } from '../types';
+import { regionTempo } from '../audio/tempo';
 import { gainDb } from './Timeline';
 import { Slider, useRaf } from './ui';
 import { shortcut } from '../platform';
@@ -33,6 +34,7 @@ export function AudioEditor() {
   const track = useStore((s) => s.project.tracks.find((t) => t.id === region?.trackId));
   const regions = useStore((s) => s.project.regions);
   const bpm = useStore((s) => s.project.bpm);
+  const tempoChanges = useStore((s) => s.project.tempoChanges);
   const st = useStore.getState();
   const T = useT();
 
@@ -60,9 +62,14 @@ export function AudioEditor() {
     return buf ? detectOnsets(buf, region.offset ?? 0, region.duration ?? 0, qSens) : [];
   }, [region?.bufferId, region?.offset, region?.duration, qSens]);
 
-  const spb = 60 / bpm;
+  // eixo em segundos da música: tempo da música ↔ segundo pelo mapa de tempo (com as mudanças de BPM)
+  const tempo = useMemo(() => ({ bpm, tempoChanges }), [bpm, tempoChanges]);
+  const sOf = useCallback((b: number) => secOfBeat(tempo, b), [tempo]);
+  const bOf = useCallback((sec: number) => beatOfSec(tempo, sec), [tempo]);
+  /** segundos por tempo dentro do áudio com marcadores (renderizado no andamento da região) */
+  const wspbOf = useCallback((r: Region) => 60 / regionTempo(tempo, r), [tempo]);
   const trackRegions = regions.filter((r) => r.trackId === track?.id && r.bufferId);
-  const endSec = trackRegions.reduce((m, r) => Math.max(m, r.start * spb + (r.duration ?? 0)), 0);
+  const endSec = trackRegions.reduce((m, r) => Math.max(m, sOf(r.start) + (r.duration ?? 0)), 0);
   const totalSec = Math.max(endSec + 2, 4);
   const maxPps = Math.min(MAX_PPS, MAX_WIDTH / totalSec);
   const minPps = Math.max(0.5, size.w / totalSec);
@@ -114,9 +121,9 @@ export function AudioEditor() {
     const r = useStore.getState().project.regions.find((x) => x.id === useStore.getState().audioEditId);
     if (!sc || !r || !sc.clientWidth) return;
     const dur = Math.max(0.05, r.duration ?? 0);
-    const start = r.start * spb;
+    const start = sOf(r.start);
     applyZoom((sc.clientWidth * 0.92) / dur, Math.max(0, start - dur * 0.04), 0);
-  }, [spb, applyZoom]);
+  }, [sOf, applyZoom]);
 
   // ao trocar de região (ou abrir o editor), enquadra a região
   const fitted = useRef<string | null>(null);
@@ -169,14 +176,14 @@ export function AudioEditor() {
     g.fillRect(0, 0, W, H);
 
     // grade de tempos e compassos
-    const beatPx = spb * dpps;
+    const beatPx = (60 / bpmAt(tempo, bOf(view0))) * dpps;
     if (beatPx >= 6) {
-      const b0 = Math.floor(view0 / spb);
-      const b1 = Math.ceil((view0 + W / dpps) / spb);
+      const b0 = Math.floor(bOf(view0));
+      const b1 = Math.ceil(bOf(view0 + W / dpps));
       for (let b = b0; b <= b1; b++) {
         const bb = barBeats(useStore.getState().project);
         g.fillStyle = Math.abs(b / bb - Math.round(b / bb)) < 1e-6 ? '#4b4f56' : '#34373c';
-        g.fillRect(Math.round(xOf(b * spb)), top, 1, H - top);
+        g.fillRect(Math.round(xOf(sOf(b))), top, 1, H - top);
       }
     }
 
@@ -185,7 +192,7 @@ export function AudioEditor() {
     for (const r of trackRegions) {
       const buf = engine.buffers.get(r.bufferId!);
       if (!buf) continue;
-      const rs = r.start * spb;
+      const rs = sOf(r.start);
       const dur = r.duration ?? 0;
       const x0 = Math.max(0, Math.floor(xOf(rs)));
       const x1 = Math.min(W, Math.ceil(xOf(rs + dur)));
@@ -206,9 +213,10 @@ export function AudioEditor() {
       const sr = src.sampleRate;
       const origin = rs - off;
       /** posição (fracionária) da amostra que toca no segundo `sec` da música */
-      const sampleAt = m && orig ? (sec: number) => timeAtBeat(m, (sec - origin) / spb) * sr : (sec: number) => (sec - rs + off) * sr;
+      const wspb = wspbOf(r);
+      const sampleAt = m && orig ? (sec: number) => timeAtBeat(m, (sec - origin) / wspb) * sr : (sec: number) => (sec - rs + off) * sr;
       /** segundo da música em que toca a amostra `i` */
-      const secOf = m && orig ? (i: number) => origin + beatAtTime(m, i / sr) * spb : (i: number) => rs + (i / sr - off);
+      const secOf = m && orig ? (i: number) => origin + beatAtTime(m, i / sr) * wspb : (i: number) => rs + (i / sr - off);
       const first = Math.max(0, Math.floor(sampleAt(rs)));
       const last = Math.min(data.length, Math.floor(sampleAt(rs + dur)));
       g.fillStyle = sel ? '#eef1f6' : '#9aa1ae';
@@ -293,11 +301,12 @@ export function AudioEditor() {
     // marcadores de warp da região selecionada: linha amarela e alça embaixo (o primeiro fica preso no começo)
     const wr = showWarp ? trackRegions.find((r) => r.id === selId) : undefined;
     if (wr?.warp) {
-      const origin = wr.start * spb - (wr.offset ?? 0);
+      const origin = sOf(wr.start) - (wr.offset ?? 0);
+      const wspb = wspbOf(wr);
       const ms = wr.warp.markers;
       const ht = MK_H * dpr;
       ms.forEach((mk, i) => {
-        const x = Math.round(xOf(origin + mk.beat * spb)) + 0.5;
+        const x = Math.round(xOf(origin + mk.beat * wspb)) + 0.5;
         if (x < -10 || x > W + 10) return;
         const fixed = i === 0 || (wr.take !== undefined && i === ms.length - 1);
         g.strokeStyle = i === hoverMk ? '#ffffff' : fixed ? 'rgba(255,214,90,0.5)' : '#ffd65a';
@@ -319,8 +328,8 @@ export function AudioEditor() {
 
     // trecho selecionado
     if (sel && sel.trackId === track.id) {
-      const a = xOf(sel.start * spb);
-      const b = xOf(sel.end * spb);
+      const a = xOf(sOf(sel.start));
+      const b = xOf(sOf(sel.end));
       g.fillStyle = 'rgba(0,212,85,0.18)';
       g.fillRect(a, top, b - a, H - top);
       g.fillStyle = 'rgba(0,212,85,0.9)';
@@ -342,7 +351,7 @@ export function AudioEditor() {
       g.fillText(fmt(t + 1e-9, step), x + 3 * dpr, 13 * dpr);
       for (let k = 1; k < 5; k++) g.fillRect(Math.round(xOf(t + (k * step) / 5)), top - 3 * dpr, 1, 3 * dpr);
     }
-  }, [track, trackRegions, pps, vzoom, spb, size, sel, onsets, showWarp, hoverMk]);
+  }, [track, trackRegions, pps, vzoom, sOf, bOf, wspbOf, tempo, size, sel, onsets, showWarp, hoverMk]);
 
   useEffect(() => draw());
   useEffect(() => {
@@ -380,7 +389,7 @@ export function AudioEditor() {
     else st.updateRegion(r.id, next, history);
   };
   /** Segundo da música onde fica o tempo 0 dos marcadores. */
-  const warpOrigin = (r: Region) => r.start * spb - (r.offset ?? 0);
+  const warpOrigin = (r: Region) => sOf(r.start) - (r.offset ?? 0);
   const secAtX = (clientX: number) => {
     const sc = scroll.current!;
     return (clientX - sc.getBoundingClientRect().left + sc.scrollLeft) / pps;
@@ -401,7 +410,7 @@ export function AudioEditor() {
     ms.forEach((mk, i) => {
       if (i === 0 || (r.take !== undefined && i === ms.length - 1)) return; // presos
       if (!inStrip && i === ms.length - 1) return; // fora da alça, a ponta é a borda da região (aparar)
-      const dx = Math.abs((warpOrigin(r) + mk.beat * spb) * pps - mx);
+      const dx = Math.abs((warpOrigin(r) + mk.beat * wspbOf(r)) * pps - mx);
       if (dx < d) [best, d] = [i, dx];
     });
     return best;
@@ -410,18 +419,21 @@ export function AudioEditor() {
   /** Arrasta o marcador `i`: gruda na grade da música (Alt/Shift: livre). O arrasto inteiro é um desfazer. */
   const dragMarker = (i: number) => {
     const r = liveRegion()!;
-    const at = warpOrigin(r) / spb; // tempo da música do marcador 0
+    const origin = warpOrigin(r); // segundo da música do marcador 0
+    const wspb = wspbOf(r);
+    const wbpm = regionTempo(tempo, r);
     let snapped = false;
     const move = (ev: PointerEvent) => {
-      const song = secAtX(ev.clientX) / spb;
-      const beat = (ev.altKey || ev.shiftKey ? song : Math.round(song / qGrid) * qGrid) - at;
+      const song = bOf(secAtX(ev.clientX));
+      const snappedBeat = ev.altKey || ev.shiftKey ? song : Math.round(song / qGrid) * qGrid;
+      const beat = (sOf(snappedBeat) - origin) / wspb;
       const base = warpBase();
       if (!base) return;
       if (!snapped) {
         st.snapshot();
         snapped = true;
       }
-      saveWarp(moveMarker(base, i, beat, bpm), false);
+      saveWarp(moveMarker(base, i, beat, wbpm), false);
     };
     window.addEventListener('pointermove', move);
     window.addEventListener('pointerup', () => window.removeEventListener('pointermove', move), { once: true });
@@ -433,10 +445,11 @@ export function AudioEditor() {
     const base = warpBase();
     if (!showWarp || !r || !base) return;
     const i = markerAt(e.clientX, e.clientY);
-    if (i > 0) return saveWarp(removeMarker(base, i, bpm));
+    const wbpm = regionTempo(tempo, r);
+    if (i > 0) return saveWarp(removeMarker(base, i, wbpm));
     const sec = secAtX(e.clientX);
-    if (sec <= r.start * spb || sec >= r.start * spb + (r.duration ?? 0)) return;
-    saveWarp(addMarker(base, (sec - warpOrigin(r)) / spb, bpm));
+    if (sec <= sOf(r.start) || sec >= sOf(r.start) + (r.duration ?? 0)) return;
+    saveWarp(addMarker(base, (sec - warpOrigin(r)) / wspbOf(r), wbpm));
   };
 
   // Delete com o mouse sobre um marcador apaga o marcador (e não chega ao atalho global, que apagaria a região)
@@ -450,7 +463,7 @@ export function AudioEditor() {
       e.stopImmediatePropagation();
       e.preventDefault();
       const base = warpBase();
-      if (base) saveWarp(removeMarker(base, i, bpm));
+      if (base) saveWarp(removeMarker(base, i, regionTempo(tempo, base)));
       setHoverMk(null);
     };
     window.addEventListener('keydown', key, true);
@@ -461,7 +474,7 @@ export function AudioEditor() {
   useRaf(() => {
     const sc = scroll.current;
     if (!sc || !head.current) return;
-    const x = engine.getBeat() * spb * pps;
+    const x = sOf(engine.getBeat()) * pps;
     if (useStore.getState().playing && (x > sc.scrollLeft + sc.clientWidth - 20 || x < sc.scrollLeft)) {
       sc.scrollLeft = Math.max(0, x - 40);
     }
@@ -484,7 +497,7 @@ export function AudioEditor() {
     const sel = useStore.getState().audioEditId;
     const list = [...trackRegions].sort((a, b) => (a.id === sel ? -1 : b.id === sel ? 1 : 0));
     for (const r of list) {
-      const rs = r.start * spb;
+      const rs = sOf(r.start);
       const d = r.duration ?? 0;
       if (inHandleRow) {
         const a = px(rs + (r.fadeIn ?? 0));
@@ -495,7 +508,7 @@ export function AudioEditor() {
     }
     if (my < RULER_H) return null;
     for (const r of list) {
-      const rs = r.start * spb;
+      const rs = sOf(r.start);
       if (Math.abs(mx - px(rs)) <= EDGE) return { r, part: 'start' };
       if (Math.abs(mx - px(rs + (r.duration ?? 0))) <= EDGE) return { r, part: 'end' };
     }
@@ -507,7 +520,7 @@ export function AudioEditor() {
     st.set({ audioEditId: r.id, selectedRegionId: r.id, selectedTrackId: r.trackId });
     fitted.current = r.id;
     const x0 = e.clientX;
-    const rs = r.start * spb;
+    const rs = sOf(r.start);
     const off = r.offset ?? 0;
     const d = r.duration ?? 0;
     const bufDur = engine.buffers.get(r.bufferId!)?.duration ?? d + off;
@@ -522,7 +535,7 @@ export function AudioEditor() {
       else {
         // o início não pode passar do começo do áudio gravado nem do zero da música
         const shift = Math.min(d - MIN, Math.max(-off, -rs, dx));
-        patch = { start: (rs + shift) / spb, offset: off + shift, duration: d - shift };
+        patch = { start: bOf(rs + shift), offset: off + shift, duration: d - shift };
       }
       if (!snapped) {
         st.snapshot();
@@ -548,19 +561,19 @@ export function AudioEditor() {
     const secAt = (cx: number) => Math.max(0, (cx - sc.getBoundingClientRect().left + sc.scrollLeft) / pps);
     const sec = secAt(e.clientX);
     const inRuler = e.clientY - sc.getBoundingClientRect().top < RULER_H;
-    const hit = trackRegions.find((r) => sec >= r.start * spb && sec <= r.start * spb + (r.duration ?? 0));
+    const hit = trackRegions.find((r) => sec >= sOf(r.start) && sec <= sOf(r.start) + (r.duration ?? 0));
     if (hit) st.set({ audioEditId: hit.id, selectedRegionId: hit.id, selectedTrackId: hit.trackId });
     fitted.current = hit?.id ?? fitted.current; // não reenquadra ao clicar em outra região
     st.set({ audioSel: null });
-    engine.seek(sec / spb);
+    engine.seek(bOf(sec));
     const x0 = e.clientX;
     let selecting = false;
     const move = (ev: PointerEvent) => {
-      if (inRuler) return engine.seek(secAt(ev.clientX) / spb);
+      if (inRuler) return engine.seek(bOf(secAt(ev.clientX)));
       if (!selecting && Math.abs(ev.clientX - x0) < 4) return; // tremida do clique não vira seleção
       selecting = true;
       const s2 = secAt(ev.clientX);
-      st.set({ audioSel: { trackId: track.id, start: Math.min(sec, s2) / spb, end: Math.max(sec, s2) / spb } });
+      st.set({ audioSel: { trackId: track.id, start: bOf(Math.min(sec, s2)), end: bOf(Math.max(sec, s2)) } });
     };
     window.addEventListener('pointermove', move);
     window.addEventListener(
@@ -594,9 +607,9 @@ export function AudioEditor() {
     const p = useStore.getState().project;
     const sel = useStore.getState().audioEditId;
     const cands = p.regions
-      .filter((r) => r.trackId === track.id && r.bufferId && beat > r.start && beat < r.start + ((r.duration ?? 0) * p.bpm) / 60)
+      .filter((r) => r.trackId === track.id && r.bufferId && beat > r.start && beat < r.start + regionLen(r, p))
       .sort((a, b) => (a.id === sel ? -1 : b.id === sel ? 1 : 0));
-    return cands[0] ? { r: cands[0], cut: ((beat - cands[0].start) * 60) / p.bpm } : null;
+    return cands[0] ? { r: cands[0], cut: secBetween(p, cands[0].start, beat) } : null;
   };
 
   const split = () => {
@@ -633,19 +646,19 @@ export function AudioEditor() {
     if (showWarp) return setWarpMode(false);
     const n = region.take;
     if (n !== undefined) st.update((p) => openTakeWarp(p, region.trackId, n));
-    else st.updateRegion(region.id, rebaseWarp(region, bpm));
+    else st.updateRegion(region.id, rebaseWarp(region, regionTempo(tempo, region)));
     setWarpMode(true);
   };
   const detectWarp = () => {
     const base = warpBase();
     const orig = base?.warp && engine.buffers.get(base.warp.src);
-    if (base && orig) saveWarp(markTransients(base, orig, bpm));
+    if (base && orig) saveWarp(markTransients(base, orig, regionTempo(tempo, base)));
   };
   const quantizeWarp = () => {
     const base = warpBase();
     if (!base) return;
-    const at = base.start - ((base.offset ?? 0) * bpm) / 60;
-    saveWarp(quantizeMarkers(base, qGrid, bpm, { at, strength: qStrength, lockEnd: base.take !== undefined }));
+    const at = bOf(sOf(base.start) - (base.offset ?? 0)); // tempo da música do marcador 0
+    saveWarp(quantizeMarkers(base, qGrid, regionTempo(tempo, base), { at, strength: qStrength, lockEnd: base.take !== undefined }));
   };
   const resetWarp = () => {
     const base = warpBase();
@@ -667,7 +680,7 @@ export function AudioEditor() {
           <button title={T.audioEditor.trimAfterTitle} onClick={trimAfter}>{T.audioEditor.trimAfter}</button>
           {hasSel ? (
             <button className="toggle on" title={T.audioEditor.deleteSelTitle} onClick={deleteSel}>
-              {T.audioEditor.deleteSel(fmtLen((sel.end - sel.start) * spb))}
+              {T.audioEditor.deleteSel(fmtLen(secBetween(tempo, sel.start, sel.end)))}
             </button>
           ) : (
             <button title={T.audioEditor.deleteRegionTitle} onClick={() => st.removeRegion(region.id)}>
@@ -709,7 +722,7 @@ export function AudioEditor() {
                 // sem seguir o andamento não há marcadores de warp (eles prendem o áudio à grade)
                 if (e.target.checked) return st.updateRegion(region.id, { fixedTempo: undefined });
                 const n = region.take;
-                if (n === undefined || !region.warp) return st.updateRegion(region.id, { ...clearWarp(region, bpm), fixedTempo: true });
+                if (n === undefined || !region.warp) return st.updateRegion(region.id, { ...clearWarp(region, regionTempo(tempo, region)), fixedTempo: true });
                 // pedaço de take: o take inteiro perde os marcadores (eles são do take)
                 st.update((p) => {
                   const q = unwarpTake(p, region.trackId, n);
@@ -750,7 +763,7 @@ export function AudioEditor() {
               <button title={T.warp.resetTitle} disabled={(region.warp?.markers.length ?? 0) <= 2} onClick={resetWarp}>
                 {T.warp.reset}
               </button>
-              {needsWarp(region, bpm) && <small className="aed-info">{T.warp.rendering}</small>}
+              {needsWarp(region, regionTempo(tempo, region)) && <small className="aed-info">{T.warp.rendering}</small>}
             </>
           )}
         </div>
@@ -771,7 +784,7 @@ export function AudioEditor() {
             const base = warpBase();
             if (i <= 0 || !base) return;
             e.preventDefault();
-            saveWarp(removeMarker(base, i, bpm));
+            saveWarp(removeMarker(base, i, regionTempo(tempo, base)));
           }}
         >
           <div style={{ width: totalSec * pps, height: '100%' }}>

@@ -5,24 +5,26 @@
 // região; os pedaços dos takes que não estão em uso ficam guardados em `project.takes` (fora da
 // reprodução, da exportação e do congelamento). Escolher um trecho de um take divide as regiões nas bordas
 // do trecho: o pedaço daquele take entra no comp e os pedaços dos outros saem para a gaveta.
-import { Project, Region, fitFades, uid } from '../types';
+import { Project, Region, Tempo, beatAfter, fitFades, secBetween, uid } from '../types';
+import { regionTempo } from './tempo';
 import { timeAtBeat } from './warp';
 
 const EPS = 1e-6;
 
-const endOf = (r: Region, bpm: number) => r.start + ((r.duration ?? 0) * bpm) / 60;
+/** Onde a região de áudio termina (tempos), pelo mapa de tempo. */
+const endOf = (r: Region, bpm: Tempo) => beatAfter(bpm, r.start, r.duration ?? 0);
 const isAudioOf = (trackId: string) => (r: Region) => r.trackId === trackId && !!r.bufferId;
 
 /** Corta uma região de áudio no tempo `beat` (estritamente dentro dela): esquerda e direita, sem fade no corte. */
-function cut(r: Region, beat: number, bpm: number): [Region, Region] {
-  const sec = ((beat - r.start) * 60) / bpm;
+function cut(r: Region, beat: number, bpm: Tempo): [Region, Region] {
+  const sec = secBetween(bpm, r.start, beat);
   const left = fitFades({ ...r, duration: sec, fadeOut: 0 });
   const right = fitFades({ ...r, id: uid(), start: beat, offset: (r.offset ?? 0) + sec, duration: (r.duration ?? 0) - sec, fadeIn: 0 });
   return [left, right];
 }
 
 /** Divide `r` em antes / dentro / depois do trecho [a, b]. */
-function pieces(r: Region, a: number, b: number, bpm: number) {
+function pieces(r: Region, a: number, b: number, bpm: Tempo) {
   let rest: Region | undefined = r;
   let before: Region | undefined, after: Region | undefined;
   if (a > r.start + EPS && a < endOf(r, bpm) - EPS) [before, rest] = cut(r, a, bpm);
@@ -33,7 +35,7 @@ function pieces(r: Region, a: number, b: number, bpm: number) {
 }
 
 /** Junta pedaços vizinhos do mesmo take que continuam o mesmo áudio (sobram depois de várias escolhas). */
-function merge(list: Region[], bpm: number): Region[] {
+function merge(list: Region[], bpm: Tempo): Region[] {
   const out: Region[] = [];
   for (const r of [...list].sort((x, y) => x.start - y.start)) {
     const prev = out[out.length - 1];
@@ -70,7 +72,7 @@ export function takePieces(p: Project, trackId: string, n: number): { region: Re
 export function takeSpan(p: Project, trackId: string, n: number): [number, number] | null {
   const ps = takePieces(p, trackId, n);
   if (!ps.length) return null;
-  return [Math.min(...ps.map((x) => x.region.start)), Math.max(...ps.map((x) => endOf(x.region, p.bpm)))];
+  return [Math.min(...ps.map((x) => x.region.start)), Math.max(...ps.map((x) => endOf(x.region, p)))];
 }
 
 /** Regiões de áudio da trilha ainda sem número de take viram takes (cada arquivo de áudio, um take). */
@@ -92,7 +94,7 @@ function numberUntagged(p: Project, trackId: string, only?: (r: Region) => boole
  */
 export function compRange(p: Project, trackId: string, n: number, a: number, b: number): Project {
   if (b - a < EPS) return p;
-  const bpm = p.bpm;
+  const bpm: Tempo = p;
   let active = p.regions.filter(isAudioOf(trackId));
   let stored = (p.takes ?? []).filter((r) => r.trackId === trackId);
   // trechos onde o take n tem áudio, dentro de [a, b]
@@ -136,7 +138,7 @@ export function pickWholeTake(p: Project, trackId: string, n: number): Project {
  * ficar com buracos).
  */
 export function deleteTake(p: Project, trackId: string, n: number): Project {
-  const holes = p.regions.filter((r) => isAudioOf(trackId)(r) && r.take === n).map((r) => [r.start, endOf(r, p.bpm)] as const);
+  const holes = p.regions.filter((r) => isAudioOf(trackId)(r) && r.take === n).map((r) => [r.start, endOf(r, p)] as const);
   let out: Project = {
     ...p,
     regions: p.regions.filter((r) => !(isAudioOf(trackId)(r) && r.take === n)),
@@ -156,8 +158,8 @@ export function deleteTake(p: Project, trackId: string, n: number): Project {
 /** Partes de [s, e] em que a trilha não tem áudio tocando. */
 function gaps(p: Project, trackId: string, s: number, e: number): [number, number][] {
   const busy = p.regions
-    .filter((r) => isAudioOf(trackId)(r) && r.start < e && endOf(r, p.bpm) > s)
-    .map((r) => [r.start, endOf(r, p.bpm)] as const)
+    .filter((r) => isAudioOf(trackId)(r) && r.start < e && endOf(r, p) > s)
+    .map((r) => [r.start, endOf(r, p)] as const)
     .sort((x, y) => x[0] - y[0]);
   const out: [number, number][] = [];
   let at = s;
@@ -180,7 +182,7 @@ export function clearUnusedTakes(p: Project, trackId: string): Project {
  */
 export function addRecordedTakes(p: Project, trackId: string, recs: Region[]): Project {
   if (!recs.length) return p;
-  const bpm = p.bpm;
+  const bpm: Tempo = p;
   const lo = Math.min(...recs.map((r) => r.start));
   const hi = Math.max(...recs.map((r) => endOf(r, bpm)));
   let out = numberUntagged(p, trackId, (r) => r.start < hi && endOf(r, bpm) > lo);
@@ -238,15 +240,17 @@ export function takeWhole(p: Project, trackId: string, n: number): Region | unde
   const ps = takePieces(p, trackId, n).map((x) => x.region);
   const span = takeSpan(p, trackId, n);
   if (!ps.length || !span) return undefined;
-  const spb = 60 / p.bpm;
+  // o áudio com marcadores é renderizado num andamento só: o da região (o do lugar onde o take está)
+  const wt = regionTempo(p, ps[0]);
+  const spb = 60 / wt;
   const name = `Take ${n}`;
-  if (sharedWarp(ps, span[0], p.bpm)) {
+  if (sharedWarp(ps, span[0], wt)) {
     const w = ps[0].warp!;
     return { ...ps[0], name, start: span[0], offset: 0, duration: w.markers[w.markers.length - 1].beat * spb };
   }
   // sem marcadores em comum: parte do primeiro pedaço como ele toca (esticado por igual) e cobre o take todo
-  const r0 = ps[0].warp ? flatten(ps[0], ps[0].warp.markers, ps[0].warp.src, p.bpm) : ps[0];
-  const duration = (span[1] - span[0]) * spb;
+  const r0 = ps[0].warp ? flatten(ps[0], ps[0].warp.markers, ps[0].warp.src, wt) : ps[0];
+  const duration = secBetween(p, span[0], span[1]);
   const ratio = r0.src?.ratio ?? 1;
   const t0 = (r0.offset ?? 0) / ratio;
   const src = r0.src?.bufferId ?? r0.bufferId!;
@@ -268,7 +272,7 @@ export function takeWhole(p: Project, trackId: string, n: number): Region | unde
 export function warpTake(p: Project, trackId: string, n: number, warp: Warp): Project {
   const span = takeSpan(p, trackId, n);
   if (!span) return p;
-  const spb = 60 / p.bpm;
+  const spb = 60 / regionTempo(p, takePieces(p, trackId, n)[0].region);
   const fix = (r: Region): Region =>
     r.trackId === trackId && r.take === n && r.bufferId
       ? {
@@ -294,7 +298,7 @@ export function openTakeWarp(p: Project, trackId: string, n: number): Project {
 /** Tira os marcadores do take: cada pedaço volta a ser um trecho do original esticado por igual. */
 export function unwarpTake(p: Project, trackId: string, n: number): Project {
   const fix = (r: Region): Region =>
-    r.trackId === trackId && r.take === n && r.warp ? flatten(r, r.warp.markers, r.warp.src, p.bpm) : r;
+    r.trackId === trackId && r.take === n && r.warp ? flatten(r, r.warp.markers, r.warp.src, regionTempo(p, r)) : r;
   return { ...p, regions: p.regions.map(fix), takes: p.takes?.map(fix) };
 }
 
