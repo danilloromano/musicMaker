@@ -29,6 +29,10 @@ jobs:
             files: release/*.dmg
             assets: release/*.dmg
     runs-on: ${{ matrix.os }}
+    env:
+      # assinatura com certificado (ver docs/assinatura.md): só fora de PR e só se os segredos existirem
+      SIGN_WIN: ${{ github.event_name != 'pull_request' && secrets.ES_USERNAME != '' }}
+      SIGN_MAC: ${{ github.event_name != 'pull_request' && secrets.MAC_CSC_LINK != '' }}
     steps:
       - uses: actions/checkout@v4
 
@@ -43,14 +47,58 @@ jobs:
       - name: Compilar o app
         run: npm run build
 
+      - name: Baixar o CodeSignTool (assinatura do Windows)
+        if: runner.os == 'Windows' && env.SIGN_WIN == 'true'
+        shell: pwsh
+        run: |
+          $v = 'v1.3.2'
+          Invoke-WebRequest "https://github.com/SSLcom/CodeSignTool/releases/download/$v/CodeSignTool-$v-windows.zip" -OutFile "$env:RUNNER_TEMP\cst.zip"
+          Expand-Archive "$env:RUNNER_TEMP\cst.zip" -DestinationPath "$env:RUNNER_TEMP\cst"
+          $bat = Get-ChildItem "$env:RUNNER_TEMP\cst" -Recurse -Filter CodeSignTool.bat | Select-Object -First 1
+          if (-not $bat) { throw 'CodeSignTool.bat não veio no zip' }
+          "CODESIGNTOOL_DIR=$($bat.DirectoryName)" >> $env:GITHUB_ENV
+
       - name: Gerar o instalador
-        run: npx electron-builder ${{ matrix.target }} --publish never
+        shell: bash
+        run: |
+          set -euo pipefail
+          ARGS=(${{ matrix.target }} --publish never)
+          if [ "$RUNNER_OS" = macOS ] && [ "$SIGN_MAC" = true ]; then
+            # Developer ID: assinatura com o certificado, hardened runtime e notarização pela Apple
+            export CSC_LINK="$MAC_CSC_LINK" CSC_KEY_PASSWORD="$MAC_CSC_KEY_PASSWORD"
+            ARGS+=(-c.mac.identity="$APPLE_TEAM_ID" -c.mac.hardenedRuntime=true
+              -c.mac.entitlements=build/entitlements.mac.plist -c.mac.entitlementsInherit=build/entitlements.mac.plist)
+          else
+            # sem certificado: o Mac recebe assinatura ad-hoc (identity "-" no package.json) e não vai para a Apple
+            export CSC_IDENTITY_AUTO_DISCOVERY=false
+            unset APPLE_ID APPLE_APP_SPECIFIC_PASSWORD APPLE_TEAM_ID
+          fi
+          # Windows: o build/sign-win.cjs assina com o eSigner quando as variáveis ES_* existem
+          [ "$SIGN_WIN" = true ] || unset ES_USERNAME ES_PASSWORD ES_TOTP_SECRET ES_CREDENTIAL_ID
+          npx electron-builder "${ARGS[@]}"
         env:
-          # sem certificado pago: o Mac recebe assinatura ad-hoc (identity "-" no package.json)
-          CSC_IDENTITY_AUTO_DISCOVERY: false
-          # o electron-builder pula a assinatura em PR; aqui ela é ad-hoc (sem segredo nenhum), então é seguro forçar
+          # o electron-builder pula a assinatura em PR; a ad-hoc não tem segredo nenhum, então é seguro forçar
           # e o teste do PR fica igual ao que vai para a Release
           CSC_FOR_PULL_REQUEST: true
+          ES_USERNAME: ${{ secrets.ES_USERNAME }}
+          ES_PASSWORD: ${{ secrets.ES_PASSWORD }}
+          ES_TOTP_SECRET: ${{ secrets.ES_TOTP_SECRET }}
+          ES_CREDENTIAL_ID: ${{ secrets.ES_CREDENTIAL_ID }}
+          MAC_CSC_LINK: ${{ secrets.MAC_CSC_LINK }}
+          MAC_CSC_KEY_PASSWORD: ${{ secrets.MAC_CSC_KEY_PASSWORD }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+
+      - name: Conferir a assinatura do Windows
+        if: runner.os == 'Windows' && env.SIGN_WIN == 'true'
+        shell: pwsh
+        run: |
+          foreach ($f in Get-ChildItem release\*.exe, "release\win-unpacked\Alien Studio.exe") {
+            $s = Get-AuthenticodeSignature $f.FullName
+            "$($f.Name): $($s.Status) · $($s.SignerCertificate.Subject)"
+            if ($s.Status -ne 'Valid') { throw "$($f.Name) não está assinado" }
+          }
 
       - name: Conferir o app do Mac (permissão do microfone, assinatura e se abre)
         if: runner.os == 'macOS'
@@ -65,7 +113,11 @@ jobs:
             echo "assinatura inválida: o Mac diria que o app está danificado"; exit 1
           fi
           codesign -dv "$APP" 2>&1 | grep -E "Signature|Identifier"
-          echo "assinatura ad-hoc válida"
+          echo "assinatura válida"
+          if [ "$SIGN_MAC" = true ]; then
+            echo "== notarização (o Gatekeeper tem que aceitar sem aviso)"
+            spctl -a -vv --type exec "$APP"
+          fi
           echo "== abrindo o app por 15 s"
           "$APP/Contents/MacOS/Alien Studio" > app.log 2>&1 &
           PID=$!

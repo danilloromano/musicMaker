@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  Permissões do app assinado com Developer ID (hardened runtime, exigido pela notarização da Apple).
+  Sem elas, o Electron não roda (JIT do V8) e a entrada de áudio fica bloqueada mesmo com a permissão do microfone.
+  Só valem na build assinada (ver docs/assinatura.md); a build ad-hoc não usa este arquivo.
+-->
+<plist version="1.0">
+<dict>
+  <!-- JavaScript (V8) e WebAssembly -->
+  <key>com.apple.security.cs.allow-jit</key>
+  <true/>
+  <key>com.apple.security.cs.allow-unsigned-executable-memory</key>
+  <true/>
+  <!-- módulo nativo de áudio (audify) e o processo de áudio filho -->
+  <key>com.apple.security.cs.disable-library-validation</key>
+  <true/>
+  <!-- gravar e monitorar a guitarra / microfone pela interface de áudio -->
+  <key>com.apple.security.device.audio-input</key>
+  <true/>
+</dict>
+</plist>
