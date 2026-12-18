@@ -24,10 +24,13 @@ jobs:
             files: release/*.exe
             # o latest.yml e o .blockmap são o que a atualização automática do app lê (electron-updater)
             assets: release/*.exe release/*.exe.blockmap release/latest.yml
-          - os: macos-latest
+          # Mac Intel: os Apple Silicon do GitHub vivem sem vaga (job cancelado sem rodar). Ele gera os dois apps
+          # (Apple Silicon e Intel) do mesmo jeito; o build/before-pack.cjs põe o binário de áudio certo em cada um
+          - os: macos-15-intel
             target: --mac
             files: release/*.dmg
-            assets: release/*.dmg
+            # o .zip e o latest-mac.yml são o que o app do Mac lê para se atualizar sozinho (electron/macUpdate.cjs)
+            assets: release/*.dmg release/*.zip release/latest-mac.yml
     runs-on: ${{ matrix.os }}
     env:
       # assinatura com certificado (ver docs/assinatura.md): só fora de PR e só se os segredos existirem
@@ -105,7 +108,13 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          APP="release/mac-arm64/Alien Studio.app"
+          # a máquina é Intel: confere e abre o app Intel (o de Apple Silicon não roda nela)
+          APP="release/mac/Alien Studio.app"
+          echo "== motor de áudio (audify) de cada app na arquitetura certa"
+          AUD="Contents/Resources/app.asar.unpacked/node_modules/audify/build/Release/audify.node"
+          test "$(lipo -archs "release/mac-arm64/Alien Studio.app/$AUD")" = arm64
+          test "$(lipo -archs "release/mac/Alien Studio.app/$AUD")" = x86_64
+          echo "arm64 e x86_64 ok"
           echo "== Info.plist"
           plutil -extract NSMicrophoneUsageDescription raw "$APP/Contents/Info.plist"
           echo "== assinatura"
@@ -128,6 +137,10 @@ jobs:
           else
             echo "o app fechou sozinho:"; cat app.log; exit 1
           fi
+
+      - name: Testar a atualização automática do Mac (baixa, confere, troca o app e abre)
+        if: runner.os == 'macOS'
+        run: node build/test-mac-update.cjs
 
       - name: Guardar o instalador
         uses: actions/upload-artifact@v4
