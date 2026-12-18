@@ -1265,3 +1265,10 @@ body.midi-learn .sg-dub { opacity: 0.7; }
 .tempo-edit { width: 54px; height: 16px; font: 600 10px var(--mono); padding: 0 3px; }
 .tempo-x { padding: 0 4px; font-size: 11px; line-height: 14px; opacity: 0; }
 .tempo-flag:hover .tempo-x { opacity: 1; }
+/* follow action: marca no clipe e controles no menu */
+.sg-follow { font-size: 11px; color: var(--accent); opacity: 0.85; margin-right: 2px; }
+.sg-follow-box { border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); padding: 2px 0; margin: 2px 0; }
+.sg-follow-box select { font-size: 11px; padding: 1px 4px; max-width: 130px; }
+.sg-follow-box input[type='range'] { width: 90px; }
+.sg-follow-pct { font-style: normal; font: 10px var(--mono); width: 32px; text-align: right; }
+.sg-follow-all { display: block; width: calc(100% - 16px); margin: 3px 8px; font-size: 11px; padding: 2px 6px; }

@@ -1,6 +1,6 @@
 import { tr } from '../i18n';
 import { ClipPlay, pref, savePref, useStore } from '../store';
-import { MasterSettings, barBeats, barClicks, meterOf, Note, Project, Region, Track, freezeKey, projectEnd, regionGainAt, regionLen, uid, Tempo, beatAt, beatAfter, bpmAt, secAt } from '../types';
+import { MasterSettings, barBeats, barClicks, meterOf, Note, Project, Region, Track, freezeKey, projectEnd, regionGainAt, regionLen, uid, hasFollow, followTarget, Tempo, beatAt, beatAfter, bpmAt, secAt } from '../types';
 import { PRESETS, Voice, loadInstruments, playDrum, startVoice, triggerNote } from './instruments';
 import { loadDrumSamples, warmDrumKit } from './drumKit';
 import { DEFAULT_MASTER, ensureWorklets, masterOf } from './master';
@@ -678,6 +678,7 @@ class Engine {
   /** Começo da reprodução: os clipes pedidos com o transporte parado entram já no primeiro tempo. */
   private startSession() {
     this.contOff = 0;
+    this.followDone.clear();
     this.prevOff = 0;
     this.override.clear();
     this.clipSrc.clear();
@@ -711,7 +712,8 @@ class Engine {
       const track = s.project.tracks.find((t) => t.id === id);
       const strip = this.mixer.strips.get(id);
       if (!track || !strip) continue;
-      const next = st.next;
+      // sem troca pedida: a follow action do clipe que vence neste trecho vira a troca
+      const next = st.next ?? (st.clip ? this.followNext(id, st, cf, cu) : null);
       if (next && next.at >= 0 && next.at < cu) {
         if (st.clip) this.playClip(track, strip.input, st.clip, st.at, cf, next.at);
         this.cutClip(id, next.at);
@@ -726,6 +728,31 @@ class Engine {
       } else if (st.clip) this.playClip(track, strip.input, st.clip, st.at, cf, cu);
     }
     if (session) s.set({ session });
+  }
+
+  /** trilha → o `at` do clipe cuja follow action já foi decidida (decide uma vez por vez que o clipe começa) */
+  private followDone = new Map<string, number>();
+
+  /**
+   * Follow action do clipe que a trilha toca, se o tempo dela vence em [cf, cu): sorteia a ação A ou B e devolve a
+   * troca (o clipe para onde ir, ou null = parar) no tempo em que venceu. Gravando ou fazendo overdub, não age.
+   */
+  private followNext(trackId: string, st: ClipPlay, cf: number, cu: number): { clip: string | null; at: number } | null {
+    const s = useStore.getState();
+    const clip = s.project.clips?.find((c) => c.id === st.clip);
+    if (!clip?.follow || !hasFollow(clip) || this.followDone.get(trackId) === st.at) return null;
+    if (s.overdub?.clipId === clip.id || s.clipRec?.trackId === trackId) return null;
+    const f = clip.follow;
+    const after = f.bars ? f.bars * barBeats(s.project) : regionLen(clip, this.bpm);
+    if (after < 0.05) return null;
+    // o primeiro vencimento que ainda não passou (mudou a follow action com o clipe tocando: o próximo)
+    const at = st.at + Math.max(1, Math.ceil((cf - st.at - 1e-9) / after)) * after;
+    if (at >= cu) return null;
+    this.followDone.set(trackId, st.at);
+    const action = Math.random() < f.chance ? f.a : f.b;
+    if (action === 'none') return null;
+    const list = (s.project.clips ?? []).filter((c) => c.trackId === trackId).sort((x, y) => (x.slot ?? 0) - (y.slot ?? 0));
+    return { clip: followTarget(action, clip, list), at };
   }
 
   /** Agenda as voltas do clipe que começou em `at` (tempo contínuo) que caem em [cf, cu). */

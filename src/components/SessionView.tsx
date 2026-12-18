@@ -7,7 +7,7 @@ import { midiTarget } from '../audio/midiMap';
 import { fitBeats, guessBars, needsStretch, originalTempo, setOriginalTempo, setRatio } from '../audio/tempo';
 import { clearWarp, needsWarp, rebaseWarp } from '../audio/warp';
 import { useStore } from '../store';
-import { Region, Track, barBeats, regionLen, sceneCount, uid } from '../types';
+import { FOLLOW_ACTIONS, FollowAction, FollowActions, Region, Track, barBeats, hasFollow, regionLen, sceneCount, uid } from '../types';
 import { useT } from '../i18n';
 import { KIND_ICON, useRaf } from './ui';
 
@@ -223,6 +223,11 @@ export function SessionView() {
                       ▶
                     </button>
                     <span className="sg-name">{c.name}</span>
+                    {hasFollow(c) && (
+                      <span className="sg-follow" title={t.follow.badge(t.follow.actions[c.follow!.a], t.follow.actions[c.follow!.b], Math.round(c.follow!.chance * 100))}>
+                        ↪
+                      </span>
+                    )}
                     {(c.notes || c.bufferId) && (
                       <button
                         className={`sg-dub ${overdub?.clipId === c.id ? 'on' : ''}`}
@@ -318,6 +323,7 @@ function ClipMenu({ clip, bb, close, onDuplicate }: { clip: Region; bb: number; 
       )}
       {clip.notes && <button onClick={run(() => st.set({ editingRegionId: clip.id, bottomTab: 'editor' }))}>{t.session.edit}</button>}
       {clip.bufferId && <WarpControls clipId={clip.id} bb={bb} close={close} />}
+      <FollowControls clipId={clip.id} />
       {clip.notes && (
         <div className="sg-menu-row">
           <span>{t.session.length}</span>
@@ -417,5 +423,70 @@ function WarpControls({ clipId, bb, close }: { clipId: string; bb: number; close
         </>
       )}
     </>
+  );
+}
+
+const FOLLOW_BARS = [1, 2, 4, 8, 16];
+
+/**
+ * Follow action do clipe: depois de um tempo (uma volta ou N compassos), sorteia entre a ação A e a B (com a
+ * chance da A) e faz: parar, tocar de novo ou passar para outro clipe da mesma trilha.
+ */
+function FollowControls({ clipId }: { clipId: string }) {
+  const t = useT();
+  const clip = useStore((s) => s.project.clips?.find((c) => c.id === clipId));
+  if (!clip) return null;
+  const f = clip.follow;
+  const on = !!f && hasFollow(clip);
+  const put = (patch: Partial<FollowActions> | null) =>
+    useStore.getState().updateRegion(clip.id, { follow: patch === null ? undefined : { a: 'next', b: 'none', chance: 1, ...f, ...patch } });
+  const pick = (k: 'a' | 'b') => (
+    <select value={f?.[k] ?? 'none'} onChange={(e) => put({ [k]: e.target.value as FollowAction })}>
+      {FOLLOW_ACTIONS.map((a) => (
+        <option key={a} value={a}>{t.follow.actions[a]}</option>
+      ))}
+    </select>
+  );
+  return (
+    <div className="sg-follow-box">
+      <label className="sg-menu-row" title={t.follow.onTitle}>
+        <input type="checkbox" checked={on} onChange={(e) => put(e.target.checked ? { a: f?.a && f.a !== 'none' ? f.a : 'next' } : null)} />
+        <span>↪ {t.follow.title}</span>
+      </label>
+      {on && f && (
+        <>
+          <div className="sg-menu-row">
+            <span>{t.follow.a}</span>
+            {pick('a')}
+          </div>
+          <div className="sg-menu-row">
+            <span>{t.follow.b}</span>
+            {pick('b')}
+          </div>
+          <div className="sg-menu-row" title={t.follow.chanceTitle}>
+            <span>{t.follow.chance}</span>
+            <input type="range" min={0} max={100} step={5} value={Math.round(f.chance * 100)} onChange={(e) => put({ chance: +e.target.value / 100 })} />
+            <em className="sg-follow-pct">{Math.round(f.chance * 100)}%</em>
+          </div>
+          <div className="sg-menu-row">
+            <span>{t.follow.after}</span>
+            <button className={!f.bars ? 'on' : ''} title={t.follow.loopTitle} onClick={() => put({ bars: undefined })}>{t.follow.loop}</button>
+            {FOLLOW_BARS.map((n) => (
+              <button key={n} className={f.bars === n ? 'on' : ''} title={t.session.bars(n)} onClick={() => put({ bars: n })}>
+                {n}
+              </button>
+            ))}
+          </div>
+          <button
+            className="sg-follow-all"
+            onClick={() =>
+              useStore.getState().update((p) => ({ ...p, clips: (p.clips ?? []).map((c) => (c.trackId === clip.trackId ? { ...c, follow: { ...f } } : c)) }))
+            }
+          >
+            {t.follow.allTrack}
+          </button>
+        </>
+      )}
+    </div>
   );
 }
