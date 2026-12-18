@@ -90,6 +90,9 @@ export async function importMidi(file: File, beat: number, trackId?: string) {
     return {
       ...p,
       ...(empty && song.bpm ? { bpm: Math.max(40, Math.min(240, Math.round(song.bpm))) } : {}),
+      ...(empty && song.tempoChanges?.length
+        ? { tempoChanges: [...song.tempoChanges].sort((a, b) => a.beat - b.beat).map((c) => ({ beat: c.beat, bpm: Math.max(40, Math.min(240, Math.round(c.bpm))) })) }
+        : {}),
       ...(empty ? { meter: meter && (meter.num !== 4 || meter.den !== 4) ? meter : undefined } : {}),
       ...(empty && song.markers.length ? { markers: song.markers.map((m) => ({ id: uid(), beat: m.beat, name: m.name })) } : {}),
       tracks,

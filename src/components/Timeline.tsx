@@ -5,12 +5,13 @@ import { importFiles } from '../audio/importFiles';
 import { DRUM_STYLES, FILL_CHOICES, LOOPS, PERC_STYLES, addLoop, applyDrumStyle, extendPattern, loopNamed, setTrackFills, styleGroupName } from '../audio/loops';
 import { PERC_INSTRUMENT, presetGroups } from '../audio/instruments';
 import { savePref, useStore } from '../store';
-import { AutoPoint, Region, barBeatLabel, barBeats, Track, TrackKind, activeFreeze, fitFades, projectEnd, regionLen, uid } from '../types';
+import { AutoPoint, Region, barBeatLabel, barBeats, Track, TrackKind, activeFreeze, fitFades, projectEnd, regionLen, uid, beatAfter, bpmAt, secBetween } from '../types';
 import { activeLanes, autoParams, laneOf } from '../audio/routing';
 import { fxAutoParams } from '../audio/fxAuto';
 import { KIND_ICON, Meter, Slider, Spectrum, useRaf } from './ui';
 import { MarkerLane, MarkerLines, jumpMarker } from './Markers';
 import { ChordLane, ChordTools } from './ChordLane';
+import { TempoLane, addTempoChange } from './TempoLane';
 import { clearUnusedTakes, compRange, deleteTake, openTakeWarp, takePieces, takeWarpKey, takeWarped, trackTakes, pickWholeTake } from '../audio/takes';
 import { useT } from '../i18n';
 
@@ -125,7 +126,6 @@ export function Timeline() {
     // região de áudio: abre no editor de áudio (forma de onda com zoom, para cortes precisos)
     if (r.bufferId) st.set({ audioEditId: r.id, bottomTab: 'audio' });
     const x0 = e.clientX;
-    const bpm = project.bpm;
     const trackKind = project.tracks.find((t) => t.id === r.trackId)?.kind;
     let snapped = false;
     /**
@@ -134,7 +134,7 @@ export function Timeline() {
      * elas são refeitas a cada movimento (voltar o mouse apaga as que sobraram).
      */
     const unit = r.duration ?? 0;
-    const unitBeats = (unit * bpm) / 60;
+    const lenBeats = regionLen(r, project);
     const loopIds: string[] = [];
     const stretchAudio = (total: number) => {
       const n = Math.max(1, Math.ceil(total / unit - 1e-6)); // quantas vezes o clipe aparece
@@ -145,7 +145,7 @@ export function Timeline() {
           .filter((x) => !loopIds.includes(x.id))
           .map((x) => (x.id === r.id ? fitFades({ ...x, duration: n === 1 ? total : unit }) : x));
         const copies = keep.map((id, k) =>
-          fitFades({ ...r, id, start: r.start + (k + 1) * unitBeats, duration: k === n - 2 ? total - (n - 1) * unit : unit }),
+          fitFades({ ...r, id, start: beatAfter(p, r.start, (k + 1) * unit), duration: k === n - 2 ? total - (n - 1) * unit : unit }),
         );
         return { ...p, regions: [...base, ...copies] };
       }, false);
@@ -160,7 +160,7 @@ export function Timeline() {
           st.snapshot();
           snapped = true;
         }
-        if (snapped && unit > 0) stretchAudio(Math.max(0.1, unit + (d * 60) / bpm));
+        if (snapped && unit > 0) stretchAudio(Math.max(0.1, secBetween(project, r.start, r.start + lenBeats + d)));
         return;
       } else {
         const length = Math.max(1, r.length + d);
@@ -238,6 +238,10 @@ export function Timeline() {
               <span>{T.timeline.chords}</span>
               <ChordTools />
             </div>
+            <div className="corner-line">
+              <span>{T.tempo.label}</span>
+              <button title={T.tempo.addTitle} onClick={() => addTempoChange(engine.getBeat())}>{T.tempo.add}</button>
+            </div>
           </div>
           <div className="ruler" style={{ width }} onPointerDown={scrub}>
             {Array.from({ length: Math.ceil(bars / barStep) }, (_, i) => (
@@ -269,6 +273,7 @@ export function Timeline() {
             )}
             <MarkerLane ppb={ppb} beatAt={beatAt} />
             <ChordLane ppb={ppb} beatAt={beatAt} />
+            <TempoLane ppb={ppb} beatAt={beatAt} />
             <div className="ruler-head" ref={rulerHead} />
           </div>
         </div>
@@ -292,7 +297,7 @@ export function Timeline() {
                 <div
                   key={r.id}
                   className={`region ${r.id === selectedRegionId ? 'sel' : ''}`}
-                  style={{ left: r.start * ppb, width: Math.max(6, regionLen(r, project.bpm) * ppb), ['--c' as string]: t.color }}
+                  style={{ left: r.start * ppb, width: Math.max(6, regionLen(r, project) * ppb), ['--c' as string]: t.color }}
                   onPointerDown={(e) => dragRegion(e, r, 'move')}
                   onDoubleClick={(e) => {
                     e.stopPropagation();
@@ -305,7 +310,7 @@ export function Timeline() {
                     {r.gain !== undefined && r.gain !== 1 && <small> · {gainDb(r.gain)}</small>}
                   </div>
                   {r.notes ? <NotePreview region={r} /> : <Wave region={r} color={t.color} />}
-                  {r.bufferId && <Fades region={r} pxPerSec={(ppb * project.bpm) / 60} />}
+                  {r.bufferId && <Fades region={r} pxPerSec={(ppb * bpmAt(project, r.start)) / 60} />}
                   <div className="region-grip" onPointerDown={(e) => dragRegion(e, r, 'resize')} />
                 </div>
               ))}
@@ -685,9 +690,9 @@ function TakeRows({ track: t, width, ppb }: { track: Track; width: number; ppb: 
       // clique: usa o pedaço inteiro sob o mouse
       const beat = Math.max(0, (ev.clientX - left) / ppb);
       const hit = takePieces(useStore.getState().project, t.id, n).find(
-        ({ region: r }) => beat >= r.start && beat <= r.start + regionLen(r, project.bpm),
+        ({ region: r }) => beat >= r.start && beat <= r.start + regionLen(r, project),
       );
-      if (hit && !hit.active) st.update((p) => compRange(p, t.id, n, hit.region.start, hit.region.start + regionLen(hit.region, p.bpm)));
+      if (hit && !hit.active) st.update((p) => compRange(p, t.id, n, hit.region.start, hit.region.start + regionLen(hit.region, p)));
     };
     window.addEventListener('pointermove', move);
     window.addEventListener('pointerup', up, { once: true });
@@ -725,7 +730,7 @@ function TakeRows({ track: t, width, ppb }: { track: Track; width: number; ppb: 
                 <div
                   key={r.id}
                   className={`take-piece ${active ? 'on' : ''}`}
-                  style={{ left: r.start * ppb, width: Math.max(3, regionLen(r, project.bpm) * ppb), ['--c' as string]: t.color }}
+                  style={{ left: r.start * ppb, width: Math.max(3, regionLen(r, project) * ppb), ['--c' as string]: t.color }}
                   title={active ? T.timeline.takePlaying : T.timeline.takePick}
                 >
                   <Wave region={r} color={t.color} />

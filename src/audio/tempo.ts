@@ -5,7 +5,7 @@
 // duração nova ÷ original). O áudio esticado é sempre feito a partir do original (mudar o BPM várias vezes
 // não acumula perdas) e fica guardado com um id que diz de onde veio e quanto foi esticado; `bufRatio` diz
 // quanto o áudio que a região usa agora (`bufferId`) já está esticado.
-import { Project, Region } from '../types';
+import { Project, Region, TempoChange, bpmAt, hasTempoChanges } from '../types';
 import { wsola } from './wsola';
 
 /** Precisa (re)esticar: o áudio que a região usa não está na proporção pedida. */
@@ -14,28 +14,44 @@ export const needsStretch = (r: Region) => !!r.src && Math.abs((r.bufRatio ?? 1)
 /** Id do áudio esticado: o original na proporção 1. */
 export const stretchedId = (src: string, ratio: number) => (Math.abs(ratio - 1) < 1e-6 ? src : `${src}~${ratio.toFixed(6)}`);
 
+/** Estica (f > 1) ou encolhe a região em `f` vezes, sem mudar o ponto do original onde ela começa. */
+function scaleRegion(r: Region, f: number): Region {
+  if (Math.abs(f - 1) < 1e-9) return r;
+  const base = { ...r, offset: (r.offset ?? 0) * f, duration: (r.duration ?? 0) * f, fadeIn: r.fadeIn && r.fadeIn * f, fadeOut: r.fadeOut && r.fadeOut * f };
+  if (r.warp) return base; // com marcadores: o áudio é refeito pelos marcadores no andamento novo
+  return { ...base, src: { bufferId: r.src?.bufferId ?? r.bufferId!, ratio: (r.src?.ratio ?? 1) * f } };
+}
+
+/** Andamento para o qual a região está esticada agora (sem `tempoAt`: o do lugar onde ela está). */
+export const regionTempo = (p: Pick<Project, 'bpm' | 'tempoChanges'>, r: Region) => r.tempoAt ?? (r.slot !== undefined ? p.bpm : bpmAt(p, r.start));
+
 /**
- * Muda o andamento do projeto para `bpm` levando o áudio junto: cada região de áudio (que segue o
- * andamento) continua começando no mesmo tempo da grade e dura os mesmos tempos — em segundos, encolhe ou
- * estica (o áudio de verdade é refeito depois, em segundo plano).
+ * Muda o andamento (o BPM do começo e/ou as mudanças ao longo da música) levando o áudio junto: cada região de
+ * áudio que segue o andamento continua no mesmo tempo da grade e é esticada para o BPM do lugar onde está (o
+ * áudio de verdade é refeito depois, em segundo plano). Sem mudança nenhuma em `next`, só acerta as regiões
+ * que foram movidas para um trecho de outro andamento. Os clipes da Session View seguem o BPM do começo.
  */
-export function retimeAudio(p: Project, bpm: number): Project {
-  if (bpm === p.bpm) return p;
-  const f = p.bpm / bpm; // segundos novos por segundo antigo
+export function retimeTo(p: Project, next: { bpm?: number; tempoChanges?: TempoChange[] }): Project {
+  const q: Project = { ...p, ...next };
+  if (!next.tempoChanges && !hasTempoChanges(q) && q.bpm === p.bpm && !p.regions.some((r) => r.tempoAt)) return p.bpm === q.bpm ? p : q;
+  const map = hasTempoChanges(q);
+  let changed = q.bpm !== p.bpm || !!next.tempoChanges;
   const fix = (r: Region): Region => {
     if (!r.bufferId || r.fixedTempo) return r;
-    if (r.warp) return { ...r, offset: (r.offset ?? 0) * f, duration: (r.duration ?? 0) * f, fadeIn: r.fadeIn && r.fadeIn * f, fadeOut: r.fadeOut && r.fadeOut * f };
-    return {
-      ...r,
-      offset: (r.offset ?? 0) * f,
-      duration: (r.duration ?? 0) * f,
-      fadeIn: r.fadeIn && r.fadeIn * f,
-      fadeOut: r.fadeOut && r.fadeOut * f,
-      src: { bufferId: r.src?.bufferId ?? r.bufferId, ratio: (r.src?.ratio ?? 1) * f },
-    };
+    const clip = r.slot !== undefined;
+    const from = r.tempoAt ?? (clip ? p.bpm : bpmAt(p, r.start));
+    const to = clip ? q.bpm : bpmAt(q, r.start);
+    const tempoAt = map && !clip ? to : undefined;
+    if (Math.abs(from - to) < 1e-9 && r.tempoAt === tempoAt) return r;
+    changed = true;
+    return { ...scaleRegion(r, from / to), tempoAt };
   };
-  return { ...p, bpm, regions: p.regions.map(fix), takes: p.takes?.map(fix), clips: p.clips?.map(fix) };
+  const out = { ...q, regions: q.regions.map(fix), takes: q.takes?.map(fix), clips: q.clips?.map(fix) };
+  return changed ? out : p;
 }
+
+/** Muda o BPM do começo da música levando o áudio junto (ver retimeTo). */
+export const retimeAudio = (p: Project, bpm: number): Project => (bpm === p.bpm ? p : retimeTo(p, { bpm }));
 
 /** Troca, nas regiões que esperavam por ele, o áudio pelo esticado (`id`, feito de `src` na proporção `ratio`). */
 export function applyStretched(p: Project, src: string, ratio: number, id: string): Project {
@@ -148,4 +164,30 @@ export function guessBars(r: Region, bpm: number, barBeats: number): number {
     if (err < bestErr) [best, bestErr] = [n, err];
   }
   return best;
+}
+
+// ---------- mudanças de BPM ao longo da música ----------
+
+/** Troca as mudanças de andamento (o áudio que segue o andamento vai junto). Lista vazia = um BPM só. */
+export function setTempoChanges(p: Project, list: TempoChange[]): Project {
+  const sorted = [...list].filter((c) => c.beat > 1e-6).sort((a, b) => a.beat - b.beat);
+  // duas mudanças no mesmo tempo: fica a última da lista
+  const clean = sorted.filter((c, i) => !sorted.slice(i + 1).some((d) => Math.abs(d.beat - c.beat) < 1e-6));
+  return retimeTo(p, { tempoChanges: clean.length ? clean : undefined });
+}
+
+/** Índice da mudança que vale no tempo `beat` (-1 = o BPM do começo). */
+export function tempoChangeAt(p: Pick<Project, 'tempoChanges'>, beat: number): number {
+  let i = -1;
+  (p.tempoChanges ?? []).forEach((c, j) => {
+    if (c.beat <= beat + 1e-9) i = j;
+  });
+  return i;
+}
+
+/** Muda o andamento do trecho em que fica o tempo `beat` (o do começo ou o de uma mudança). */
+export function setTempoAt(p: Project, beat: number, bpm: number): Project {
+  const i = tempoChangeAt(p, beat);
+  if (i < 0) return retimeAudio(p, bpm);
+  return setTempoChanges(p, p.tempoChanges!.map((c, j) => (j === i ? { ...c, bpm } : c)));
 }

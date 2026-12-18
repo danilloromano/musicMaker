@@ -94,7 +94,7 @@ input:not([type]):hover, input:not([type]):focus { border-color: var(--line); ba
 /* ---------- Timeline ---------- */
 .arrange { flex: 1; overflow: auto; background: var(--bg); min-height: 120px; }
 .arr-inner { position: relative; min-height: 100%; display: flex; flex-direction: column; }
-.ruler-row { display: flex; position: sticky; top: 0; z-index: 6; height: 70px; flex: none; }
+.ruler-row { display: flex; position: sticky; top: 0; z-index: 6; height: 90px; flex: none; }
 .corner {
   position: sticky; left: 0; z-index: 7; flex: none;
   display: flex; flex-direction: column; justify-content: center; gap: 3px; padding: 0 8px;
@@ -126,7 +126,7 @@ input:not([type]):hover, input:not([type]):focus { border-color: var(--line); ba
 .marker:hover .marker-tools { display: flex; }
 .marker-tools button { padding: 0 4px; line-height: 13px; font-size: 11px; background: rgba(0, 0, 0, 0.35); border: none; }
 .marker-tools button:hover { background: var(--c); color: #111; }
-.marker-line { position: absolute; top: 70px; bottom: 0; width: 0; border-left: 1px dashed color-mix(in srgb, var(--c) 55%, transparent); z-index: 3; pointer-events: none; }
+.marker-line { position: absolute; top: 90px; bottom: 0; width: 0; border-left: 1px dashed color-mix(in srgb, var(--c) 55%, transparent); z-index: 3; pointer-events: none; }
 .ruler > span { position: absolute; top: 7px; padding-left: 4px; color: var(--dim); font: 10px var(--mono); pointer-events: none; }
 
 .row { display: flex; height: 100px; flex: none; }
@@ -349,7 +349,7 @@ body.resizing-v, body.resizing-v * { cursor: ns-resize !important; user-select: 
 }
 .punch-band.on { background: rgba(255, 70, 60, 0.85); }
 .punch-shade {
-  position: absolute; top: 70px; bottom: 0; z-index: 3; pointer-events: none;
+  position: absolute; top: 90px; bottom: 0; z-index: 3; pointer-events: none;
   background: rgba(255, 70, 60, 0.06); border-left: 1px solid rgba(255, 70, 60, 0.55); border-right: 1px solid rgba(255, 70, 60, 0.55);
 }
 .toggle.on.punch { border-color: rgba(255, 70, 60, 0.8); color: #ff7a6e; }
@@ -357,7 +357,7 @@ body.resizing-v, body.resizing-v * { cursor: ns-resize !important; user-select: 
 .loop-edge.l { left: -3px; }
 .loop-edge.r { right: -3px; }
 .loop-shade {
-  position: absolute; top: 70px; bottom: 0; z-index: 3; pointer-events: none;
+  position: absolute; top: 90px; bottom: 0; z-index: 3; pointer-events: none;
   background: rgba(245, 192, 78, 0.06); border-left: 1px solid rgba(245, 192, 78, 0.5); border-right: 1px solid rgba(245, 192, 78, 0.5);
 }
 
@@ -1252,3 +1252,16 @@ body.midi-learn .sg-dub { opacity: 0.7; }
 .sg-warp-open { text-align: left; }
 .aed-tempo button.on { border-color: #ffd65a; color: #ffd65a; }
 .take-th button.on { border-color: #ffd65a; color: #ffd65a; }
+/* andamento: faixa embaixo dos acordes; cada bandeira é um BPM que vale até a próxima */
+.tempo-lane { position: absolute; left: 0; right: 0; top: 70px; height: 20px; background: var(--panel2); border-top: 1px solid var(--line); cursor: copy; }
+.tempo-flag {
+  position: absolute; top: 0; bottom: 0; display: flex; align-items: center; gap: 4px; padding-left: 4px;
+  border-left: 2px solid #ffb347; background: linear-gradient(to right, rgba(255,179,71,0.16), rgba(255,179,71,0.03) 60px, transparent 120px);
+  cursor: grab; overflow: hidden; white-space: nowrap;
+}
+.tempo-flag.base { border-left-color: rgba(255,179,71,0.5); cursor: default; }
+.tempo-val { font: 600 10px var(--mono); color: #ffcf8a; cursor: text; }
+.tempo-val i { font-style: normal; margin-right: 2px; font-size: 8px; color: #ffb347; }
+.tempo-edit { width: 54px; height: 16px; font: 600 10px var(--mono); padding: 0 3px; }
+.tempo-x { padding: 0 4px; font-size: 11px; line-height: 14px; opacity: 0; }
+.tempo-flag:hover .tempo-x { opacity: 1; }

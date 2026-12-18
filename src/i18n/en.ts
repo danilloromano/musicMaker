@@ -698,6 +698,17 @@ export const en: Messages = {
     write: 'Write the lyrics',
     song: 'Song',
   },
+  tempo: {
+    label: 'Tempo',
+    add: '+ BPM',
+    addTitle: 'Adds a tempo change at the cursor bar (the song changes tempo from there on)',
+    lane: 'Song tempo · double-click: add a tempo change at the bar · click the number: edit · drag: move (Alt: by beat)',
+    baseTitle: (bpm: number) => `Starting tempo: ${bpm} BPM (click the number to change)`,
+    changeTitle: (bpm: number, bar: string) => `${bpm} BPM from bar ${bar} · drag to move`,
+    editTitle: 'Click to change the BPM',
+    remove: 'Delete this tempo change',
+    transportTitle: 'BPM of the section under the cursor (with tempo changes, only that section changes)',
+  },
   markers: {
     lane: 'Sections: double-click to create a marker (or press M at the cursor)',
     title: (name: string, bar: string) =>

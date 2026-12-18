@@ -699,6 +699,17 @@ export const pt = {
     write: 'Escrever a letra',
     song: 'Música',
   },
+  tempo: {
+    label: 'Tempo',
+    add: '+ BPM',
+    addTitle: 'Cria uma mudança de BPM no compasso do cursor (a partir dali a música muda de andamento)',
+    lane: 'Andamento da música · duplo clique: cria uma mudança de BPM no compasso · clique no número: edita · arrastar: move (Alt: no tempo)',
+    baseTitle: (bpm: number) => `Andamento do começo: ${bpm} BPM (clique no número para mudar)`,
+    changeTitle: (bpm: number, bar: string) => `${bpm} BPM a partir do compasso ${bar} · arraste para mover`,
+    editTitle: 'Clique para mudar o BPM',
+    remove: 'Apagar esta mudança de BPM',
+    transportTitle: 'BPM do trecho onde o cursor está (com mudanças de BPM, muda só esse trecho)',
+  },
   markers: {
     lane: 'Seções: duplo clique para criar um marcador (ou tecla M no cursor)',
     title: (name: string, bar: string) =>

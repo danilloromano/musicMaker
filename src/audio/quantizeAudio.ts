@@ -3,7 +3,7 @@
 // fatia é encurtada (com um fade curto); se foi para depois, fica um silêncio pequeno no lugar (esticar a
 // fatia faria o ataque seguinte soar duas vezes).
 import { tlAll } from '../i18n/catalog';
-import { Project, Region, uid } from '../types';
+import { Project, Region, beatAfter, bpmAt, secBetween, uid } from '../types';
 import { onsetsOf } from './wsola';
 
 /** Grades da quantização (em tempos). */
@@ -43,15 +43,15 @@ export function quantizeAudioRegion(
 ): { project: Project; slices: number } {
   const r = p.regions.find((x) => x.id === regionId);
   if (!r?.bufferId) return { project: p, slices: 0 };
-  const bpm = p.bpm;
-  const spb = 60 / bpm;
+  // pelo mapa de tempo: com mudanças de BPM, cada ataque vira tempo pelo andamento do lugar dele
+  const spb = 60 / bpmAt(p, r.start);
   const dur = r.duration ?? 0;
   const onsets = detectOnsets(buf, r.offset ?? 0, dur, sens).filter((t) => t > PRE && t < dur - 0.02);
 
   // pontos de corte: (posição no áudio da região, s) → (novo começo na timeline, tempos)
   const cuts: { src: number; at: number }[] = [{ src: 0, at: r.start }];
   for (const t of onsets) {
-    const beat = r.start + t / spb;
+    const beat = beatAfter(p, r.start, t);
     const target = Math.round(beat / grid) * grid;
     const at = Math.max(0, beat + (target - beat) * strength - PRE / spb);
     const prev = cuts[cuts.length - 1];
@@ -66,7 +66,7 @@ export function quantizeAudioRegion(
   cuts.forEach((c, i) => {
     const next = cuts[i + 1];
     const srcLen = (next ? next.src : dur) - c.src;
-    const room = next ? (next.at - c.at) * spb : Infinity;
+    const room = next ? secBetween(p, c.at, next.at) : Infinity;
     const d = Math.min(srcLen, room);
     if (d < 0.005) return;
     const first = pieces.length === 0;

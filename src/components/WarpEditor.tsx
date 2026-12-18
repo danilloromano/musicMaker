@@ -6,7 +6,8 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { engine } from '../audio/engine';
 import { addMarker, markTransients, moveMarker, needsWarp, quantizeMarkers, removeMarker, timeAtBeat } from '../audio/warp';
 import { useStore } from '../store';
-import { Project, Region, barBeats, findRegion } from '../types';
+import { Project, Region, barBeats, findRegion, regionLen } from '../types';
+import { regionTempo } from '../audio/tempo';
 import { parseTakeWarpKey, takeWhole, warpTake } from '../audio/takes';
 import { useT } from '../i18n';
 import { useRaf } from './ui';
@@ -40,7 +41,8 @@ export function WarpEditor({ clipId, onClose }: { clipId: string; onClose: () =>
   const [width, setWidth] = useState(900);
   /** escala travada durante o arrasto (mexer no último marcador muda o tamanho do clipe) */
   const [lockedLen, setLockedLen] = useState<number | null>(null);
-  const bpm = project.bpm;
+  // o áudio com marcadores é renderizado no andamento da região (com mudanças de BPM, o do lugar dela)
+  const bpm = clip ? regionTempo(project, clip) : project.bpm;
   const bb = barBeats(project);
   const markers = clip?.warp?.markers;
   const len = markers ? markers[markers.length - 1].beat : 0;
@@ -69,7 +71,7 @@ export function WarpEditor({ clipId, onClose }: { clipId: string; onClose: () =>
         e.preventDefault();
         const c = target(useStore.getState().project, clipId);
         const i = hoverRef.current;
-        if (c && i !== null) save(removeMarker(c, i, useStore.getState().project.bpm));
+        if (c && i !== null) save(removeMarker(c, i, regionTempo(useStore.getState().project, c)));
       }
     };
     window.addEventListener('keydown', key, true);
@@ -153,7 +155,7 @@ export function WarpEditor({ clipId, onClose }: { clipId: string; onClose: () =>
     if (r?.slot !== undefined) b = engine.clipBeat(clipId);
     else if (r && useStore.getState().playing) {
       const x = engine.getBeat() - r.start;
-      b = x >= 0 && x < ((r.duration ?? 0) * useStore.getState().project.bpm) / 60 ? x : null;
+      b = x >= 0 && x < regionLen(r, useStore.getState().project) ? x : null;
     }
     el.style.display = b === null ? 'none' : 'block';
     if (b !== null) el.style.transform = `translateX(${b * ppb}px)`;

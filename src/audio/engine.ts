@@ -1,6 +1,6 @@
 import { tr } from '../i18n';
 import { ClipPlay, pref, savePref, useStore } from '../store';
-import { MasterSettings, barBeats, barClicks, meterOf, Note, Project, Region, Track, freezeKey, projectEnd, regionGainAt, regionLen, uid } from '../types';
+import { MasterSettings, barBeats, barClicks, meterOf, Note, Project, Region, Track, freezeKey, projectEnd, regionGainAt, regionLen, uid, Tempo, beatAt, beatAfter, bpmAt, secAt } from '../types';
 import { PRESETS, Voice, loadInstruments, playDrum, startVoice, triggerNote } from './instruments';
 import { loadDrumSamples, warmDrumKit } from './drumKit';
 import { DEFAULT_MASTER, ensureWorklets, masterOf } from './master';
@@ -18,7 +18,7 @@ import { SessionMute, SessionSeg, writeSessionTake } from './sessionRecord';
 import { applyWarped, needsWarp, renderWarp, warpId } from './warp';
 import { fxLanes, isRigParam } from './fxAuto';
 import { IrEntry, addIrFiles, loadIrBuffer } from './irLibrary';
-import { applyStretched, needsStretch, retimeAudio, stretchBuffer, stretchedId } from './tempo';
+import { applyStretched, needsStretch, regionTempo, retimeAudio, retimeTo, stretchBuffer, stretchedId } from './tempo';
 import { micSettingsPath } from '../platform';
 import { lowLatencyActive, setLowLatencyMuted } from './lowLatency';
 
@@ -52,7 +52,10 @@ class Engine {
   private startBeat = 0;
   private scheduledUntil = 0;
   private timer = 0;
+  /** BPM do começo da música (Session View e conversões sem posição) */
   private bpm = 120;
+  /** andamento da música (com as mudanças ao longo dela): é por ele que tempo da música vira segundo */
+  private tempo: Tempo = 120;
   private sources: AudioBufferSourceNode[] = [];
   private live = new Map<string, Voice>();
   private preview: GainNode | null = null;
@@ -97,6 +100,7 @@ class Engine {
       this.mixer = new Mixer(this.ctx, this.mixOut, (id) => this.buffers.get(id));
       const p = useStore.getState().project;
       this.bpm = p.bpm;
+      this.tempo = { bpm: p.bpm, tempoChanges: p.tempoChanges };
       this.mixer.sync(p);
       this.mixer.chain.update(masterOf(p.master));
 
@@ -114,10 +118,10 @@ class Engine {
 
       useStore.subscribe((s, prev) => {
         const a = s.project, b = prev.project;
-        if (a.bpm !== b.bpm) this.retime(a.bpm);
+        if (a.bpm !== b.bpm || a.tempoChanges !== b.tempoChanges) this.retime(a);
         // instrumento novo numa trilha: carrega as gravações dele
         if (a.tracks !== b.tracks) void loadInstruments(this.ctx, a.tracks.map((t) => t.instrument));
-        if (a.tracks !== b.tracks || a.bpm !== b.bpm || a.sends !== b.sends || a.key !== b.key) {
+        if (a.tracks !== b.tracks || a.bpm !== b.bpm || a.tempoChanges !== b.tempoChanges || a.sends !== b.sends || a.key !== b.key) {
           this.mixer.sync(a);
           // tocando: reagenda a automação (curva editada, trilha ligada/desligada, andamento)
           if (this.playing) this.mixer.automate(a, this.getBeat(), this.ctx.currentTime, (beat) => this.timeAt(beat));
@@ -141,13 +145,17 @@ class Engine {
     if (this.ctx.state === 'suspended') void this.ctx.resume();
   }
 
-  private retime(bpm: number) {
+  /** Andamento mudou (BPM do começo ou mudanças ao longo da música): tocando, continua do ponto em que está. */
+  private retime(p: Project) {
     if (this.playing) {
       const now = this.ctx.currentTime;
-      this.startBeat += ((now - this.startTime) * this.bpm) / 60;
-      this.startTime = now;
+      if (now >= this.startTime) {
+        this.startBeat = this.beatAtTime(now);
+        this.startTime = now;
+      }
     }
-    this.bpm = bpm;
+    this.bpm = p.bpm;
+    this.tempo = { bpm: p.bpm, tempoChanges: p.tempoChanges };
   }
 
   getBeat(): number {
@@ -155,11 +163,21 @@ class Engine {
     const now = this.ctx.currentTime;
     // volta do loop já agendada mas ainda não alcançada: continua no trecho anterior
     const seg = this.prevSeg && now < this.startTime ? this.prevSeg : { t: this.startTime, b: this.startBeat };
-    return Math.max(0, seg.b + ((now - seg.t) * this.bpm) / 60);
+    return Math.max(0, beatAt(this.tempo, secAt(this.tempo, seg.b) + now - seg.t));
+  }
+
+  /** Andamento no ponto que está tocando agora. */
+  bpmNow(): number {
+    return bpmAt(this.tempo, this.getBeat());
   }
 
   private timeAt(beat: number) {
-    return this.startTime + ((beat - this.startBeat) * 60) / this.bpm;
+    return this.startTime + secAt(this.tempo, beat) - secAt(this.tempo, this.startBeat);
+  }
+
+  /** Tempo da música que toca no instante `t` do áudio (no trecho de reprodução atual). */
+  private beatAtTime(t: number) {
+    return beatAt(this.tempo, secAt(this.tempo, this.startBeat) + t - this.startTime);
   }
 
   /** Trecho de reprodução anterior à última volta do loop (até a volta acontecer de fato). */
@@ -179,6 +197,12 @@ class Engine {
   /** Estica, em segundo plano, o áudio das regiões que não está na proporção pedida pelo andamento. */
   private syncStretch() {
     const p = useStore.getState().project;
+    // música com mudanças de BPM: região movida para um trecho de outro andamento é esticada para ele
+    const fitted = retimeTo(p, {});
+    if (fitted !== p) {
+      useStore.getState().update(() => fitted, false);
+      return; // a mudança chama esta verificação de novo
+    }
     const todo = new Map<string, { src: string; ratio: number }>();
     for (const r of [...p.regions, ...(p.takes ?? []), ...(p.clips ?? [])]) {
       if (!needsStretch(r)) continue;
@@ -209,8 +233,9 @@ class Engine {
     // regiões e clipes com marcadores de warp: o áudio é renderizado trecho a trecho a partir do original
     const warped = new Set<string>();
     for (const r of [...p.regions, ...(p.takes ?? []), ...(p.clips ?? [])]) {
-      if (!r.warp || !needsWarp(r, p.bpm)) continue;
-      const id = warpId(r.warp, p.bpm);
+      const rt = regionTempo(p, r);
+      if (!r.warp || !needsWarp(r, rt)) continue;
+      const id = warpId(r.warp, rt);
       if (warped.has(id)) continue; // pedaços da mesma região dividida usam o mesmo áudio
       warped.add(id);
       const apply = () => useStore.getState().update((pr) => applyWarped(pr, id), false);
@@ -220,7 +245,7 @@ class Engine {
       }
       const orig = this.buffers.get(r.warp.src);
       if (this.stretchJobs.has(id) || !orig) continue;
-      const job = renderWarp(orig, r.warp.markers, p.bpm)
+      const job = renderWarp(orig, r.warp.markers, rt)
         .then((buf) => {
           this.buffers.set(id, buf);
           void saveBufferLocal(id, buf);
@@ -486,14 +511,14 @@ class Engine {
     // fim do trecho de punch-in: encerra a gravação (a música continua tocando). Espera a latência da placa e
     // um pouco mais passar do fim, para o áudio do finzinho do trecho já ter chegado ao gravador.
     const punch = useStore.getState().recording?.punch;
-    const tail = ((this.ctx.baseLatency + (this.ctx.outputLatency || 0) + 0.15) * this.bpm) / 60;
+    const tail = ((this.ctx.baseLatency + (this.ctx.outputLatency || 0) + 0.15) * this.bpmNow()) / 60;
     if (punch && this.getBeat() >= punch.end + tail) this.finishRecording();
     // fim da gravação do clipe (no áudio, espera a latência para o finzinho chegar ao gravador)
     const cr = useStore.getState().clipRec;
     if (cr?.stopAt !== undefined && this.contBeat() >= cr.stopAt + (this.clipRecorder ? tail : 0)) this.finishClipRecord();
     this.dubTick(tail);
     let loop = this.activeLoop();
-    let until = this.startBeat + ((this.ctx.currentTime + LOOKAHEAD - this.startTime) * this.bpm) / 60;
+    let until = this.beatAtTime(this.ctx.currentTime + LOOKAHEAD);
     // agenda até o fim do trecho e já emenda a próxima volta, sem buraco no som
     for (let guard = 0; loop && until >= loop.end && guard < 8; guard++) {
       this.schedule(this.scheduledUntil, loop.end);
@@ -516,7 +541,7 @@ class Engine {
       this.scheduledUntil = loop.start;
       this.mixer.automate(useStore.getState().project, loop.start, wrap, (b) => this.timeAt(b));
       this.startAudioRegions(wrap);
-      until = this.startBeat + ((this.ctx.currentTime + LOOKAHEAD - this.startTime) * this.bpm) / 60;
+      until = this.beatAtTime(this.ctx.currentTime + LOOKAHEAD);
       loop = this.activeLoop();
     }
     this.schedule(this.scheduledUntil, until);
@@ -526,7 +551,6 @@ class Engine {
   private schedule(from: number, until: number) {
     if (until <= from) return;
     const { project } = useStore.getState();
-    const spb = 60 / this.bpm;
     const tracks = new Map(project.tracks.map((t) => [t.id, t]));
     // antes do arranjo: um clipe que começa neste trecho já tira a trilha do arranjo
     this.scheduleSession(from + this.contOff, until + this.contOff);
@@ -537,14 +561,15 @@ class Engine {
       const strip = this.mixer.strips.get(r.trackId);
       if (!track || !strip || this.mixer.frozenOf(project, track)) continue;
       const muteFrom = this.override.get(r.trackId);
-      for (const n of playedNotes(r, track, this.bpm, project.chords)) {
+      for (const n of playedNotes(r, track, bpmAt(this.tempo, r.start), project.chords)) {
         const abs = r.start + n.start;
         if (abs < from || abs >= until || n.start >= r.length) continue;
         if (muteFrom !== undefined && abs + this.contOff >= muteFrom) continue;
         const pm = this.punchMute;
         if (pm && pm.trackId === r.trackId && abs >= pm.start && abs < pm.end) continue;
-        const dur = Math.min(n.duration, r.length - n.start) * spb;
-        triggerNote(this.ctx, strip.input, track.kind, track.instrument, n.pitch, this.timeAt(abs), dur, n.velocity);
+        const at = this.timeAt(abs);
+        const dur = this.timeAt(abs + Math.min(n.duration, r.length - n.start)) - at;
+        triggerNote(this.ctx, strip.input, track.kind, track.instrument, n.pitch, at, dur, n.velocity);
       }
     }
 
@@ -744,7 +769,9 @@ class Engine {
 
   /** Tempo contínuo → instante no relógio do áudio (o tempo contínuo não volta no loop, então é uma reta). */
   private contTime(c: number) {
-    return this.ctx.currentTime + ((c - this.contBeat()) * 60) / this.bpm;
+    // pelo mapa de tempo, a partir do ponto que está tocando (o tempo contínuo anda junto com o da timeline)
+    const b = this.getBeat();
+    return this.ctx.currentTime + secAt(this.tempo, b + c - this.contBeat()) - secAt(this.tempo, b);
   }
 
   /** Próximo compasso (no tempo contínuo) que ainda não foi agendado. */
@@ -1135,7 +1162,7 @@ class Engine {
       // o que já chegou ao gravador (até agora menos a latência) entra no clipe
       const clip = useStore.getState().project.clips?.find((c) => c.id === od.clipId);
       if (clip && this.dubFrom !== null && this.playing) {
-        const lat = ((this.ctx.baseLatency + (this.ctx.outputLatency || 0) + 0.05) * this.bpm) / 60;
+        const lat = ((this.ctx.baseLatency + (this.ctx.outputLatency || 0) + 0.05) * this.bpmNow()) / 60;
         const len = regionLen(clip, this.bpm);
         const lapEnd = this.dubAt + (Math.floor((this.dubFrom - this.dubAt) / len + 1e-9) + 1) * len;
         const end = Math.min(lapEnd, this.contBeat() - lat);
@@ -1253,7 +1280,7 @@ class Engine {
     const arp = track?.arp;
     if (!track || !strip || !arp?.on || !this.arpHeld.size) return this.stopArp();
     const step = Math.max(1 / 16, arp.rate);
-    const spb = 60 / this.bpm;
+    const spb = 60 / this.bpmNow();
     const horizon = this.ctx.currentTime + 0.06;
     // começou ou parou de tocar: reancora o relógio (tocando, no próximo passo da grade)
     // (e também se o cursor pulou: seek, volta do loop — o passo previsto ficou longe de agora)
@@ -1411,7 +1438,7 @@ class Engine {
     }
     if (s.countIn) {
       // contagem: 4 cliques, um por tempo (o 1º acentuado), antes de a música e a gravação começarem
-      const spb = 60 / this.bpm;
+      const spb = 60 / bpmAt(this.tempo, this.position);
       const t0 = this.ctx.currentTime + 0.1;
       for (let i = 0; i < COUNT_IN_CLICKS; i++) this.click(t0 + i * spb, i === 0 ? 0 : 1);
       this.play(0.1 + COUNT_IN_CLICKS * spb);
@@ -1450,7 +1477,7 @@ class Engine {
       const recs: Region[] = [];
       bufs.forEach((buf, i) => {
         // sobra curta no fim (parou logo depois de o loop voltar): descarta
-        if (!buf || (i > 0 && i === bufs.length - 1 && (buf.duration * this.bpm) / 60 < 1)) return;
+        if (!buf || (i > 0 && i === bufs.length - 1 && beatAfter(this.tempo, passes[i].beat, buf.duration) - passes[i].beat < 1)) return;
         const bufferId = uid();
         this.buffers.set(bufferId, buf);
         void saveBufferLocal(bufferId, buf);
@@ -1493,7 +1520,7 @@ class Engine {
       const bufferId = uid();
       this.buffers.set(bufferId, buf);
       void saveBufferLocal(bufferId, buf);
-      s.deleteAudioRange(trackId, start, start + (buf.duration * this.bpm) / 60);
+      s.deleteAudioRange(trackId, start, beatAfter(this.tempo, start, buf.duration));
       const r = s.addRegion({ trackId, name: tr().engine.punch, start, length: 0, bufferId, offset: 0, duration: buf.duration });
       mergeHistory();
       useStore.getState().set({ selectedRegionId: r.id, audioEditId: r.id });
@@ -1928,7 +1955,7 @@ type NoteJob = { t: number; run: () => void };
  * Agenda o áudio (regiões e trilhas congeladas) e devolve as notas como tarefas: elas são criadas aos
  * poucos durante a renderização (ver renderProgressive).
  */
-function scheduleAll(off: BaseAudioContext, mixer: Mixer, project: Project, buffers: Map<string, AudioBuffer>, spb: number): NoteJob[] {
+function scheduleAll(off: BaseAudioContext, mixer: Mixer, project: Project, buffers: Map<string, AudioBuffer>): NoteJob[] {
   const jobs: NoteJob[] = [];
   const tracks = new Map(project.tracks.map((t) => [t.id, t]));
   const frozen = new Set<string>();
@@ -1944,11 +1971,11 @@ function scheduleAll(off: BaseAudioContext, mixer: Mixer, project: Project, buff
     const strip = mixer.strips.get(r.trackId);
     if (!track || !strip || frozen.has(r.trackId)) continue;
     const buf = r.bufferId && buffers.get(r.bufferId);
-    if (buf) playAudioRegion(off, strip.input, r, buf, r.start * spb);
-    for (const n of playedNotes(r, track, project.bpm, project.chords)) {
+    if (buf) playAudioRegion(off, strip.input, r, buf, secAt(project, r.start));
+    for (const n of playedNotes(r, track, bpmAt(project, r.start), project.chords)) {
       if (n.start >= r.length) continue;
-      const dur = Math.min(n.duration, r.length - n.start) * spb;
-      const t = (r.start + n.start) * spb;
+      const t = secAt(project, r.start + n.start);
+      const dur = secAt(project, r.start + n.start + Math.min(n.duration, r.length - n.start)) - t;
       jobs.push({ t, run: () => triggerNote(off, strip.input, track.kind, track.instrument, n.pitch, t, dur, n.velocity) });
     }
   }
@@ -2006,9 +2033,8 @@ export async function renderFrozen(project: Project, trackId: string, buffers: M
   if (!t || t.kind === 'bus') return null;
   const regions = project.regions.filter((r) => r.trackId === trackId);
   if (!regions.length) return null;
-  const spb = 60 / project.bpm;
-  const end = Math.max(...regions.map((r) => r.start + regionLen(r, project.bpm)));
-  const length = Math.ceil((end * spb + FREEZE_TAIL) * sampleRate);
+  const end = Math.max(...regions.map((r) => r.start + regionLen(r, project)));
+  const length = Math.ceil((secAt(project, end) + FREEZE_TAIL) * sampleRate);
   const off = new OfflineAudioContext(2, length, sampleRate);
   await Promise.all([loadDrumSamples(off), loadInstruments(off, project.tracks.map((t) => t.instrument)), ensureWorklets(off).catch(() => {})]);
   // só esta trilha, ao vivo (sem o congelamento antigo), audível e indo para o master
@@ -2019,17 +2045,17 @@ export async function renderFrozen(project: Project, trackId: string, buffers: M
   };
   const mixer = new Mixer(off, off.destination, (id) => buffers.get(id), false);
   mixer.sync(solo);
-  mixer.automate(solo, 0, 0, (b) => b * spb);
+  mixer.automate(solo, 0, 0, (b) => secAt(solo, b));
   const strip = mixer.strips.get(t.id)!;
   // a saída do rack (ou a entrada do canal, sem rack) vai direto para o resultado
   const tap: AudioNode = strip.rig?.output ?? strip.input;
   tap.disconnect();
   tap.connect(off.destination);
-  const auto = solo.tracks.some((x) => fxLanes(x).some((l) => isRigParam(l.param))) ? (sec: number) => mixer.tickAuto(solo, sec / spb) : undefined;
-  const out = await renderProgressive(off, scheduleAll(off, mixer, solo, buffers, spb), undefined, auto);
+  const auto = solo.tracks.some((x) => fxLanes(x).some((l) => isRigParam(l.param))) ? (sec: number) => mixer.tickAuto(solo, beatAt(solo, sec)) : undefined;
+  const out = await renderProgressive(off, scheduleAll(off, mixer, solo, buffers), undefined, auto);
   // corta o silêncio depois do fim (mantém pelo menos o fim da última região)
   const L = out.getChannelData(0), R = out.getChannelData(1);
-  let last = Math.ceil(end * spb * sampleRate);
+  let last = Math.ceil(secAt(project, end) * sampleRate);
   for (let i = length - 1; i > last; i--) {
     if (Math.abs(L[i]) > 1e-4 || Math.abs(R[i]) > 1e-4) {
       last = i;
@@ -2046,15 +2072,14 @@ export async function renderFrozen(project: Project, trackId: string, buffers: M
 /** Renderiza o projeto inteiro offline com o master dado, até a entrada do limitador. */
 async function renderMix(project: Project, buffers: Map<string, AudioBuffer>, master: MasterSettings, onProgress?: (p: number) => void): Promise<AudioBuffer> {
   const sr = 44100;
-  const spb = 60 / project.bpm;
-  const seconds = projectEnd(project) * spb + 3;
+  const seconds = secAt(project, projectEnd(project)) + 3;
   const off = new OfflineAudioContext(2, Math.ceil(seconds * sr), sr);
   await Promise.all([loadDrumSamples(off), loadInstruments(off, project.tracks.map((t) => t.instrument)), ensureWorklets(off).catch(() => {})]);
   const mixer = new Mixer(off, off.destination, (id) => buffers.get(id), false);
   mixer.sync(project);
-  mixer.automate(project, 0, 0, (b) => b * spb);
+  mixer.automate(project, 0, 0, (b) => secAt(project, b));
   mixer.chain.update(master);
-  const auto = project.tracks.some((x) => fxLanes(x).length) ? (sec: number) => mixer.tickAuto(project, sec / spb) : undefined;
-  return renderProgressive(off, scheduleAll(off, mixer, project, buffers, spb), onProgress, auto);
+  const auto = project.tracks.some((x) => fxLanes(x).length) ? (sec: number) => mixer.tickAuto(project, beatAt(project, sec)) : undefined;
+  return renderProgressive(off, scheduleAll(off, mixer, project, buffers), onProgress, auto);
 }
 

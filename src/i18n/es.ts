@@ -698,6 +698,17 @@ export const es: Messages = {
     write: 'Escribir la letra',
     song: 'Canción',
   },
+  tempo: {
+    label: 'Tempo',
+    add: '+ BPM',
+    addTitle: 'Crea un cambio de BPM en el compás del cursor (desde ahí la canción cambia de tempo)',
+    lane: 'Tempo de la canción · doble clic: crea un cambio de BPM en el compás · clic en el número: edita · arrastrar: mueve (Alt: por tiempo)',
+    baseTitle: (bpm: number) => `Tempo inicial: ${bpm} BPM (clic en el número para cambiar)`,
+    changeTitle: (bpm: number, bar: string) => `${bpm} BPM desde el compás ${bar} · arrastra para mover`,
+    editTitle: 'Clic para cambiar el BPM',
+    remove: 'Borrar este cambio de BPM',
+    transportTitle: 'BPM de la sección donde está el cursor (con cambios de BPM, solo cambia esa sección)',
+  },
   markers: {
     lane: 'Secciones: doble clic para crear un marcador (o tecla M en el cursor)',
     title: (name: string, bar: string) =>
