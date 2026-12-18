@@ -99,7 +99,8 @@
     "asarUnpack": [
       "node_modules/audify/**"
     ],
-    "npmRebuild": false
+    "npmRebuild": false,
+    "beforePack": "./build/before-pack.cjs"
   },
   "dependencies": {
     "audify": "^1.10.1",
