@@ -1,6 +1,7 @@
 const { app, BrowserWindow, Menu, ipcMain, session, systemPreferences } = require('electron');
 const { fork } = require('child_process');
 const path = require('path');
+const { setupUpdater } = require('./updater.cjs');
 
 // O app se chamava MusicMaker e os projetos salvos (IndexedDB) moram na pasta de dados com esse nome.
 // Mantém a pasta antiga para ninguém perder o que já fez depois da troca de nome para Alien Studio.
@@ -148,6 +149,7 @@ app.whenReady().then(() => {
   });
   startAudioHost();
   createWindow();
+  setupUpdater();
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();
   });

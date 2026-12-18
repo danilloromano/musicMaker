@@ -22,6 +22,17 @@ export const en: Messages = {
     inputSettingsMac: 'System Settings › Sound › Input',
     inputSettingsWin: 'with the microphone key on your keyboard or in Settings › System › Sound › Input',
   },
+  update: {
+    downloading: (v: string, pct: number) => `Downloading version ${v}… ${pct}%`,
+    downloadingTitle: 'A new version of Alien Studio is being downloaded in the background',
+    ready: (v: string) => `Alien Studio ${v} is ready to install.`,
+    available: (v: string) => `Alien Studio ${v} is out.`,
+    install: 'Restart and update',
+    installTitle: 'Save your project first: the app closes, installs the new version and opens again',
+    download: 'Download',
+    later: 'Later',
+    laterReadyTitle: 'The update is installed when you close the app',
+  },
   transport: {
     projectName: 'Project name',
     toStart: 'Back to start (Enter or Esc)',
